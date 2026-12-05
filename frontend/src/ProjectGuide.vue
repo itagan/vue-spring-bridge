@@ -2,7 +2,7 @@
 import { engineeringTopics, featureTrees } from './engineeringTopics'
 import CodeCompare from './CodeCompare.vue'
 import SourceCode from './SourceCode.vue'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { filePairs, findProjectFile, projects } from './projectGuide'
 
 const props = defineProps({
@@ -19,29 +19,38 @@ const projectViews = [
   { label: '工程专题', target: { topic: topic.value.id } },
   { label: '文件对照', target: { pair: activePair } },
 ]
-const selectedFiles = ref({ vue: null, spring: null })
-if (props.location && Object.hasOwn(projects, props.location.side)) {
-  const { side, file } = props.location
-  selectedFiles.value[side] = findProjectFile(side, file)
-}
+const selectedFiles = computed(() => Object.fromEntries(['vue', 'spring'].map(side => [
+  side, findProjectFile(side, props.location?.[side] || (props.location?.side === side ? props.location.file : null)),
+])))
 const sides = computed(() => props.route === 'backend' ? ['vue', 'spring'] : ['spring', 'vue'])
 const pair = computed(() => filePairs[activePair])
 const pairedFiles = computed(() => sides.value.map(side => findProjectFile(side, pair.value[side])))
 
 function openFile(side, file) {
-  emit('open', { side, file: file.path.split('/').at(-1) })
+  const selection = Object.fromEntries(Object.entries(selectedFiles.value)
+    .filter(([, selected]) => selected)
+    .map(([key, selected]) => [key, selected.path.split('/').at(-1)]))
+  emit('open', {
+    ...selection, [side]: file.path.split('/').at(-1), side,
+    ...(props.location?.from && { from: props.location.from }),
+  })
 }
 </script>
 
 <template>
   <section class="pane">
-    <h2>工程导览</h2>
-    <button v-if="location?.from" @click="emit('return', location.from)">返回业务步骤</button>
-    <div class="choices" aria-label="工程导览视图">
+    <div class="section-heading">
+      <div>
+        <h2>工程导览</h2>
+        <p>并排查看 Vue 与 Spring Boot 的目录、职责和源码。</p>
+      </div>
+      <button v-if="location?.from" class="quiet-button" @click="emit('return', location.from)">返回业务步骤</button>
+    </div>
+    <div class="choices view-nav" role="group" aria-label="工程导览视图">
       <button v-for="item in projectViews" :key="item.label" :aria-pressed="view === item.label" @click="emit('open', item.target)">{{ item.label }}</button>
     </div>
     <template v-if="view === '工程专题'">
-      <div class="choices pair-choices" aria-label="工程专题">
+      <div class="choices pair-choices topic-nav" role="group" aria-label="工程专题">
         <button v-for="item in engineeringTopics" :key="item.id" :aria-pressed="topic.id === item.id" @click="emit('open', { topic: item.id })">{{ item.title }}</button>
       </div>
       <template v-if="topic.id === 'structure'">
@@ -66,9 +75,11 @@ function openFile(side, file) {
       </section>
       <button @click="emit('open', { pair: filePairs.findIndex(item => item.title === topic.pair) })">查看源码对照 · {{ topic.pair }}</button>
     </template>
-    <div v-else-if="view === '工程全景'" class="comparison">
+    <template v-else-if="view === '工程全景'">
+      <CodeCompare :labels="sides.map(side => projects[side].title)" group-label="工程目录"
+        :initial-side="Math.max(0, sides.indexOf(location?.side))">
       <section v-for="side in sides" :key="side" class="project-column">
-        <h3>{{ projects[side].title }}</h3>
+        <h3 class="project-title">{{ projects[side].title }}</h3>
         <dl class="project-summary">
           <dt>启动</dt><dd><code>{{ projects[side].dev }}</code></dd>
           <dt>构建</dt><dd><code>{{ projects[side].build }}</code></dd>
@@ -84,14 +95,24 @@ function openFile(side, file) {
             </ul>
           </li>
         </ul>
-        <template v-if="selectedFiles[side]">
-          <p>{{ selectedFiles[side].detail }}</p>
-          <SourceCode :source="selectedFiles[side].source" :line="location?.side === side ? location.line : undefined" />
-        </template>
       </section>
-    </div>
+      </CodeCompare>
+      <section v-if="selectedFiles.vue || selectedFiles.spring" class="source-workspace" aria-label="已选源码">
+        <CodeCompare :labels="sides.map(side => projects[side].title)" :initial-side="Math.max(0, sides.indexOf(location?.side))">
+          <div v-for="side in sides" :key="side">
+            <template v-if="selectedFiles[side]">
+              <h3><code>{{ selectedFiles[side].path }}</code></h3>
+              <p>{{ selectedFiles[side].detail }}</p>
+              <SourceCode :source="selectedFiles[side].source" :line="location?.side === side ? location.line : undefined"
+                :focus-on-mount="location?.side === side" />
+            </template>
+            <p v-else class="source-empty">从 {{ projects[side].title }} 的目录选择文件，开始并排比较。</p>
+          </div>
+        </CodeCompare>
+      </section>
+    </template>
     <template v-else>
-      <div class="choices pair-choices" aria-label="文件对照主题">
+      <div class="choices pair-choices topic-nav" role="group" aria-label="文件对照主题">
         <button v-for="(item, index) in filePairs" :key="item.title" :aria-pressed="activePair === index" @click="emit('open', { pair: index })">{{ item.title }}</button>
       </div>
       <p class="note">{{ pair.detail }}</p>

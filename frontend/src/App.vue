@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { lessons, lessonGroups } from './lessons'
 import CodeCompare from './CodeCompare.vue'
 import SourceCode from './SourceCode.vue'
@@ -8,6 +8,7 @@ import ProjectGuide from './ProjectGuide.vue'
 import { findProjectFile } from './projectGuide'
 import { cases, sourceExcerpt } from './scenarios'
 
+const flowSection = ref(null)
 const route = ref('backend')
 const section = ref('工程导览')
 const selected = ref(3)
@@ -68,6 +69,8 @@ function readLocation() {
   } else {
     sourceLocation.value = {
       topic: params.get('topic'),
+      vue: params.get('vue'),
+      spring: params.get('spring'),
       side: params.get('side'),
       file: params.get('file'),
       line: Number(params.get('line')),
@@ -85,8 +88,17 @@ function viewSource(snippet) {
   })
 }
 
-function restoreFlow(from) {
-  if (from?.startsWith('flow?')) go('flow', Object.fromEntries(new URLSearchParams(from.slice(5))))
+async function restoreFlow(from) {
+  if (from !== 'flow' && !from?.startsWith('flow?')) return
+  go('flow', Object.fromEntries(new URLSearchParams(from.slice(5))))
+  await nextTick()
+  flowSection.value?.querySelector('.steps [aria-pressed="true"]')?.focus()
+}
+
+function selectLesson(index) {
+  go('syntax', { topic: index })
+  directoryOpen.value = false
+  nextTick(() => document.getElementById('lesson-title')?.focus())
 }
 function navigate(item) {
   if (item === '工程导览') go('project')
@@ -106,17 +118,21 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <a class="skip-link" href="#main-content" @click.prevent="$event.currentTarget.ownerDocument.getElementById('main-content').focus()">跳到正文</a>
   <header class="shell">
     <h1 class="brand">双向代码课</h1>
     <nav aria-label="学习内容">
       <button v-for="item in sections" :key="item" :aria-pressed="section === item" @click="navigate(item)">{{ item }}</button>
     </nav>
-    <div class="choices direction" aria-label="学习方向">
-      <button :aria-pressed="route === 'backend'" @click="route = 'backend'">我是前端，想学后端</button>
-      <button :aria-pressed="route === 'frontend'" @click="route = 'frontend'">我是后端，想学 Vue</button>
-    </div>
+    <label class="direction">
+      阅读顺序
+      <select v-model="route">
+        <option value="backend">Vue 在前</option>
+        <option value="frontend">Java 在前</option>
+      </select>
+    </label>
   </header>
-  <main>
+  <main id="main-content" tabindex="-1">
     <section v-if="section === '语法速查'" class="workspace">
       <aside aria-label="语法主题">
         <button class="directory-toggle" :aria-expanded="directoryOpen" @click="directoryOpen = !directoryOpen">{{ directoryOpen ? '收起目录' : '展开语法目录' }}</button>
@@ -127,12 +143,12 @@ onUnmounted(() => {
         <div v-for="group in matchingGroups" :key="group.title" class="lesson-group">
           <h3>{{ group.title }}</h3>
           <button v-for="index in group.indices" :key="index" :aria-pressed="visibleLesson === index"
-            @click="go('syntax', { topic: index })">{{ lessons[index][0] }}</button>
+            @click="selectLesson(index)">{{ lessons[index][0] }}</button>
         </div>
         </div>
       </aside>
       <article v-if="lesson">
-        <h2>{{ lesson[0] }}</h2>
+        <h2 id="lesson-title" tabindex="-1">{{ lesson[0] }}</h2>
         <p>{{ lesson[1] }}</p>
         <CodeCompare :labels="route === 'backend' ? ['JavaScript', 'Java'] : ['Java', 'JavaScript']">
           <div v-for="lang in route === 'backend' ? ['JavaScript', 'Java'] : ['Java', 'JavaScript']" :key="lang">
@@ -146,15 +162,8 @@ onUnmounted(() => {
     </section>
     <ProjectGuide v-if="section === '工程导览'" :key="JSON.stringify(sourceLocation)" :route="route" :location="sourceLocation"
       @open="go('project', $event)" @return="restoreFlow($event)" />
-    <section v-show="section === '业务链路'" class="pane">
+    <section v-show="section === '业务链路'" ref="flowSection" class="pane">
       <h2>业务链路</h2>
-      <details class="exercise" :key="route">
-        <summary>{{ route === 'backend' ? '前端练习路线' : '后端练习路线' }}</summary>
-        <p v-if="route === 'backend'">新增任务后，从 api.js 找到请求体，再追踪 Controller 的 DTO、Service 和 Repository。试着限制标题最多 40 字。</p>
-        <p v-else>从查询列表的 200 响应出发，找到 TaskDemo.vue 的 ref、v-for 和表单绑定。试着只显示待完成任务。</p>
-        <details><summary>提示</summary><p>{{ route === 'backend' ? '从 CreateTask 的 @Size 和 Vue 表单的 maxlength 入手。' : '先从 tasks 派生一个列表，再修改 v-for 的输入。' }}</p></details>
-        <details><summary>参考答案</summary><p>{{ route === 'backend' ? '同步调整 @Size、PATCH 校验、表单和 Pages 模拟校验的长度限制，验证 40 字通过、41 字返回 400。' : '添加 computed(() => tasks.value.filter(task => !task.done))，将 v-for 改为遍历派生列表，保留原始响应数据。' }}</p></details>
-      </details>
       <div class="choices">
         <button v-for="(item, index) in cases" :key="item.title" :aria-pressed="index === activeCase"
           @click="go('flow', { case: index, step: 0 })">{{ item.title }}</button>
@@ -173,6 +182,13 @@ onUnmounted(() => {
         </div>
       </div>
       <TaskDemo :key="activeCase" :method="scenario.method" :invalid="scenario.invalid" :operation="scenario.operation" />
+      <details class="exercise" :key="route">
+        <summary>{{ route === 'backend' ? '前端练习路线' : '后端练习路线' }}</summary>
+        <p v-if="route === 'backend'">新增任务后，从 api.js 找到请求体，再追踪 Controller 的 DTO、Service 和 Repository。试着限制标题最多 40 字。</p>
+        <p v-else>从查询列表的 200 响应出发，找到 TaskDemo.vue 的 ref、v-for 和表单绑定。试着只显示待完成任务。</p>
+        <details><summary>提示</summary><p>{{ route === 'backend' ? '从 CreateTask 的 @Size 和 Vue 表单的 maxlength 入手。' : '先从 tasks 派生一个列表，再修改 v-for 的输入。' }}</p></details>
+        <details><summary>参考答案</summary><p>{{ route === 'backend' ? '同步调整 @Size、PATCH 校验、表单和 Pages 模拟校验的长度限制，验证 40 字通过、41 字返回 400。' : '添加 computed(() => tasks.value.filter(task => !task.done))，将 v-for 改为遍历派生列表，保留原始响应数据。' }}</p></details>
+      </details>
       <details :key="activeCase" class="exercise">
         <summary>练习 · {{ scenario.exercise[0] }}</summary>
         <details><summary>提示</summary><p>执行请求后，先看 HTTP 状态，再核对响应体和对应源码。</p></details>
