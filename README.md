@@ -1,0 +1,46 @@
+# 双向代码课 · Vue × Spring Boot
+
+面向想学 Java 后端的前端开发者，以及想上手 Vue 的 Java 开发者。用同一个任务清单理解语法、目录结构和 HTTP 请求。
+
+- **语法速查**提供 8 张 JavaScript / Java 对照卡片。切换学习方向可以交换代码栏顺序。
+- **工程导览**并排展示 Vue 组件与请求模块、Spring Controller / Service / Repository 及任务模型的实际源码。
+- **业务链路**通过真实请求观察新增任务（201）、查询列表（200）和空标题校验（400）。
+
+## 本地运行
+
+需要 Node.js 22.12+（22 LTS）、npm、JDK 17+ 和 Maven 3.6.3+。
+
+在仓库根目录启动后端：
+
+```bash
+mvn -f backend/pom.xml spring-boot:run
+```
+
+另开一个终端启动前端：
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+打开 http://localhost:5173。Vite 会将 `/api` 请求代理到本机 8080 端口。后端使用内存存储，重启后任务会恢复为初始示例。
+
+## 第一课：新增任务
+
+1. 打开「业务链路 → 新增任务」，输入标题，点击「发送真实请求」。
+2. 在「工程导览」打开 `TaskDemo.vue`，沿 `run` → `createTask` 找到 `api.js` 中发出的 `POST /api/tasks`。
+3. 在 `TaskController.java` 找到 `@PostMapping`。Spring 将 JSON 绑定到 `CreateTask`，通过 `@Valid` 校验后交给 `TaskService`。
+4. Service 清理标题首尾空白，Repository 分配 ID 并保存。浏览器读取 201 响应并显示任务。
+5. 切到「校验失败」，发送空标题。查看 400 响应中的 `message` 如何显示到页面。
+
+练习：给任务增加优先级，再检查表单、请求 JSON、Java DTO、返回值和列表是否一起更新。
+
+## 构建
+
+```bash
+mvn -f backend/pom.xml package
+npm --prefix frontend run build
+```
+
+前端产物位于 `frontend/dist`，部署时需将同源的 `/api` 转发给后端。
