@@ -22,10 +22,16 @@ lessons.push(
   ['捕获异常', '在读取失败时提供提示', 'try {\n  throw new Error("读取失败")\n} catch (error) {\n  console.log(error.message)\n}', 'try {\n    throw new IllegalStateException("读取失败");\n} catch (IllegalStateException error) {\n    System.out.println(error.getMessage());\n}', '读取失败', 'Java catch 可按异常类型匹配。JS 的 catch 接收被抛出的值，业务代码通常抛 Error 对象。'],
   ['空值访问', '安全地读取任务标题', 'const label = task?.title ?? "未命名"', 'String label = task == null || task.title() == null\n    ? "未命名" : task.title();', 'task 或标题为空时得到「未命名」', '这里 Java 的 task 是 Task record。Java 也可以用 Optional 组合多步读取。'],
   ['相等比较', '判断两个标题内容相同', 'const same = firstTitle === secondTitle', 'boolean same = Objects.equals(firstTitle, secondTitle);', '按字符串内容比较', 'JS 的 === 比较原始字符串内容。Java 对象上的 == 比较引用，Objects.equals 支持空值。'],
+  ['模块导入', '使用另一个文件定义的工具', 'import { cleanTitle } from "./titles.js"\nconst title = cleanTitle(" 读文档 ")', 'import learn.bridge.Titles;\n// 在方法中使用 Titles.cleanTitle(" 读文档 ")', '读文档', 'JS 导入模块导出的绑定。Java 的 import 让当前源文件可以用类的简单名称。'],
+  ['排序', '按预计耗时从小到大排序', 'const order = [...minutes].sort((a, b) => a - b)', 'var order = minutes.stream().sorted().toList();', '[10, 15, 30]', '输入为 30、10、15。JS sort 原地修改数组，所以先复制。Java 的 Stream.sorted 返回排序后的流。'],
+  ['分组', '按任务完成状态分组', 'const groups = Map.groupBy(tasks, task => task.done)', 'var groups = tasks.stream().collect(Collectors.groupingBy(Task::done));', '以 true 和 false 为键的分组', 'Map.groupBy 需要支持该 API 的现代浏览器。Java 示例需要导入 java.util.stream.Collectors。'],
+  ['不可变更新', '保留原任务并创建完成版本', 'const updated = { ...task, done: true }', 'var updated = new Task(task.id(), task.title(), true);', '新任务的 done 为 true', 'JS 展开是浅复制。Java record 的组件引用固定，更新时可构造新值。'],
+  ['日期与时区', '读取同一时间点的 UTC 小时', 'const instant = new Date("2026-12-06T08:00:00Z")\nconst hour = instant.getUTCHours()', 'var instant = Instant.parse("2026-12-06T08:00:00Z");\nint hour = instant.atOffset(ZoneOffset.UTC).getHour();', '8', 'Java 示例需导入 java.time.Instant 和 java.time.ZoneOffset。展示给用户时应明确目标时区。'],
+  ['JSON 字段缺失', '区分未提交的字段与显式 null', 'const absent = !Object.hasOwn(patch, "done")', 'boolean absent = !patch.has("done");', '输入 {} 得到 true，输入 {"done":null} 得到 false', 'Java 示例使用 Spring 项目中 Jackson 的 JsonNode。PATCH 用字段是否存在来区分保留原值和校验输入。'],
 )
 
 export const lessonGroups = [
-  { title: '值与类型', indices: [0, 1, 4, 6, 8, 9, 18, 19] },
-  { title: '集合与数据处理', indices: [2, 3, 10, 11, 12, 13, 14] },
-  { title: '函数、异步与异常', indices: [5, 7, 15, 16, 17] },
+  { title: '值与类型', indices: [0, 1, 4, 6, 8, 9, 18, 19, 24, 25] },
+  { title: '集合与数据处理', indices: [2, 3, 10, 11, 12, 13, 14, 21, 22, 23] },
+  { title: '函数、异步与异常', indices: [5, 7, 15, 16, 17, 20] },
 ]

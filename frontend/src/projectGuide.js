@@ -7,6 +7,7 @@ const sources = import.meta.glob([
   './style.css',
   '!./projectGuide.js',
   '../../backend/pom.xml',
+  '../../backend/src/main/resources/application.properties',
   '../../backend/src/main/java/learn/bridge/*.java',
 ], { eager: true, query: '?raw', import: 'default' })
 
@@ -50,6 +51,9 @@ export const projects = {
       { dir: 'backend/', files: [
         spring('pom.xml', '声明 Maven 依赖、Java 版本和 Spring Boot 打包插件。'),
       ] },
+      { dir: 'backend/src/main/resources/', files: [
+        spring('src/main/resources/application.properties', '设置应用名称和嵌入式 HTTP 服务端口。'),
+      ] },
       { dir: 'backend/src/main/java/learn/bridge/', files: [
         spring('BridgeApplication.java', 'JVM 入口，启动 Spring 应用上下文和嵌入式 HTTP 服务。'),
         spring('TaskController.java', '对外定义 HTTP 路由、请求 DTO、校验和状态码。'),
@@ -62,6 +66,9 @@ export const projects = {
 }
 
 export const filePairs = [
+  { title: '开发代理', vue: 'vite.config.js', spring: 'application.properties', detail: 'Vite 将 /api 转发至后端。用 mvn -f backend/pom.xml spring-boot:run 启动监听 8080 的服务，再从业务链路查询列表。' },
+  { title: '样式与应用配置', vue: 'style.css', spring: 'application.properties', detail: 'style.css 控制浏览器界面，application.properties 控制 Spring 应用及服务端口。打开查询列表，观察页面样式与 API 地址各由哪边处理。' },
+  { title: '界面状态与持久层', vue: 'TaskDemo.vue', spring: 'TaskRepository.java', detail: 'Vue 用 ref 保存输入与页面结果，TaskService 负责调用 Repository，Repository 持有 JVM 中的任务。新增任务后再查询，观察两层数据如何更新。' },
   { title: '依赖与构建', vue: 'package.json', spring: 'pom.xml', detail: 'npm 从 package.json 读取依赖和脚本，Maven 从 pom.xml 读取依赖与插件，并运行标准生命周期。' },
   { title: '应用启动', vue: 'main.js', spring: 'BridgeApplication.java', detail: '浏览器执行 main.js 后把组件挂到页面；JVM 执行 main 方法后启动 Spring 容器和 HTTP 服务。' },
   { title: 'HTTP 契约', vue: 'api.js', spring: 'TaskController.java', detail: '沿 /api/tasks 阅读。Vue 决定发送的 method 和 JSON，Controller 决定接收的参数、校验和状态码。' },

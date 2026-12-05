@@ -20,4 +20,20 @@ class TaskRepository {
         tasks.add(task);
         return task;
     }
+
+    synchronized Task update(long id, String title, Boolean done) {
+        for (int index = 0; index < tasks.size(); index++) {
+            var task = tasks.get(index);
+            if (task.id() == id) {
+                var updated = new Task(id, title == null ? task.title() : title, done == null ? task.done() : done);
+                tasks.set(index, updated);
+                return updated;
+            }
+        }
+        return null;
+    }
+
+    synchronized boolean delete(long id) {
+        return tasks.removeIf(task -> task.id() == id);
+    }
 }

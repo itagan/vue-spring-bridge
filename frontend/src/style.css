@@ -99,3 +99,18 @@ input { padding: .5rem; border: 1px solid var(--line); border-radius: 6px; max-w
 .exercise { margin-block: 1rem; padding: .85rem; background: #eff0e6; border-radius: 7px; }
 .exercise summary { cursor: pointer; }
 .pane form { margin-top: 1rem; }
+main { padding-top: 0; }
+.code-switch { display: none; }
+.code-toolbar { display: flex; align-items: center; gap: .5rem; font-size: .85rem; }
+.code-toolbar button { padding: .3rem .55rem; }
+@media (max-width: 680px) {
+  .code-switch { display: flex; margin-top: .75rem; }
+  .switchable:not(.show-second) > :nth-child(2), .switchable.show-second > :first-child { display: none; }
+}
+.directory-toggle { display: none; }
+@media (max-width: 680px) {
+  .directory-toggle { display: block; }
+  .syntax-directory { width: 100%; display: none; }
+  .syntax-directory.expanded { display: block; }
+}
+.shell .brand { font: 750 1.12rem/1.3 system-ui, sans-serif; letter-spacing: 0; }

@@ -27,6 +27,30 @@ export const cases = [
     ],
     exercise: ['发送空标题，再查询列表。为什么列表里没有新增记录？', '请求参数校验发生在 Controller 方法执行前。校验失败时直接返回 400，因此 Service 与 Repository 没有执行写入。'],
   },
+  {
+    title: '修改标题', method: 'PATCH', operation: 'rename',
+    steps: [
+      { title: '发送部分更新', detail: 'PATCH 只发送需要修改的 title。', files: [['vue', 'api.js', 'export function mutateTask'], ['spring', 'TaskController.java', '@PatchMapping']] },
+      { title: '校验并保存', detail: '空标题返回 400，找不到任务返回 404，成功返回更新后的记录。', files: [['spring', 'TaskController.java', 'title.isTextual()'], ['spring', 'TaskRepository.java', 'synchronized Task update']] },
+    ],
+    exercise: ['试着清空标题后发送。', '服务端返回 400，原任务标题保留。'],
+  },
+  {
+    title: '标记完成', method: 'PATCH', operation: 'complete',
+    steps: [
+      { title: '绑定复选框', detail: '复选框把布尔值存进 done，再作为 JSON 发送。', files: [['vue', 'TaskDemo.vue', 'v-model="done"'], ['spring', 'TaskController.java', '!done.isBoolean()']] },
+      { title: '读取更新结果', detail: '只替换完成状态，标题沿用原值。', files: [['spring', 'TaskRepository.java', 'var updated = new Task']] },
+    ],
+    exercise: ['取消勾选后提交，响应会怎样？', 'done 变为 false，id 与 title 保持原值。'],
+  },
+  {
+    title: '删除任务', method: 'DELETE', operation: 'delete',
+    steps: [
+      { title: '按 ID 删除', detail: 'DELETE 将任务 ID 放在路径里。', files: [['vue', 'api.js', 'export function mutateTask'], ['spring', 'TaskController.java', '@DeleteMapping']] },
+      { title: '处理无响应体', detail: '成功返回 204，浏览器跳过 JSON 解析。', files: [['vue', 'api.js', 'response.status === 204'], ['spring', 'TaskRepository.java', 'synchronized boolean delete']] },
+    ],
+    exercise: ['用同一个 ID 连续删除两次。', '首次返回 204，第二次返回 404。'],
+  },
 ]
 
 export function sourceExcerpt(source, marker) {

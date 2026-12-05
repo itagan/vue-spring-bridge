@@ -1,6 +1,8 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { lessons, lessonGroups } from './lessons'
+import CodeCompare from './CodeCompare.vue'
+import SourceCode from './SourceCode.vue'
 import TaskDemo from './TaskDemo.vue'
 import ProjectGuide from './ProjectGuide.vue'
 import { findProjectFile } from './projectGuide'
@@ -9,6 +11,7 @@ import { cases, sourceExcerpt } from './scenarios'
 const route = ref('backend')
 const section = ref('语法速查')
 const selected = ref(3)
+const directoryOpen = ref(false)
 const query = ref('')
 const matchingGroups = computed(() => {
   const term = query.value.trim().toLowerCase()
@@ -38,65 +41,126 @@ const snippets = computed(() => {
     })
 })
 
-function viewSource(snippet) {
-  sourceLocation.value = { side: snippet.side, path: snippet.file.path }
-  section.value = '工程导览'
+const sectionsByKey = { syntax: '语法速查', project: '工程导览', flow: '业务链路' }
+
+function go(key, params = {}) {
+  const tail = new URLSearchParams(params).toString()
+  const hash = key + (tail ? '?' + tail : '')
+  if (location.hash.slice(1) !== hash) history.pushState(null, '', '#' + hash)
+  readLocation()
 }
 
-function navigate(item) {
-  sourceLocation.value = null
-  section.value = item
+function validIndex(value, length, fallback = 0) {
+  const index = Number(value)
+  return value !== null && Number.isInteger(index) && index >= 0 && index < length ? index : fallback
 }
+
+function readLocation() {
+  const [key, queryString] = location.hash.slice(1).split('?')
+  const params = new URLSearchParams(queryString)
+  section.value = Object.hasOwn(sectionsByKey, key) ? sectionsByKey[key] : '语法速查'
+  if (section.value === '语法速查') {
+    if (document.activeElement?.type !== 'search' && !matchingGroups.value.some(group => group.indices.includes(Number(params.get('topic'))))) query.value = ''
+    selected.value = validIndex(params.get('topic'), lessons.length, 3)
+  } else if (section.value === '业务链路') {
+    activeCase.value = validIndex(params.get('case'), cases.length)
+    step.value = validIndex(params.get('step'), scenario.value.steps.length)
+  } else {
+    sourceLocation.value = {
+      side: params.get('side'),
+      file: params.get('file'),
+      line: Number(params.get('line')),
+      pair: params.get('pair'),
+      from: params.get('from'),
+    }
+  }
+}
+
+function viewSource(snippet) {
+  go('project', {
+    side: snippet.side, file: snippet.file.path.split('/').at(-1),
+    line: snippet.lines.find(line => line.active).number,
+    from: location.hash.slice(1) || 'flow',
+  })
+}
+
+function restoreFlow(from) {
+  if (from?.startsWith('flow?')) go('flow', Object.fromEntries(new URLSearchParams(from.slice(5))))
+}
+function navigate(item) {
+  if (item === '工程导览') go('project')
+  else if (item === '业务链路') go('flow', { case: activeCase.value, step: step.value })
+  else go('syntax', { topic: selected.value })
+}
+
+onMounted(() => {
+  readLocation()
+  window.addEventListener('popstate', readLocation)
+  window.addEventListener('hashchange', readLocation)
+})
+onUnmounted(() => {
+  window.removeEventListener('popstate', readLocation)
+  window.removeEventListener('hashchange', readLocation)
+})
 </script>
 
 <template>
   <header class="shell">
-    <span class="brand">双向代码课</span>
+    <h1 class="brand">双向代码课</h1>
     <nav aria-label="学习内容">
       <button v-for="item in sections" :key="item" :aria-pressed="section === item" @click="navigate(item)">{{ item }}</button>
     </nav>
-  </header>
-  <main>
-    <h1>Vue <span>×</span> Spring Boot</h1>
-    <p class="intro">从熟悉的代码出发，学会读懂另一端。</p>
-    <div class="choices" aria-label="学习方向">
+    <div class="choices direction" aria-label="学习方向">
       <button :aria-pressed="route === 'backend'" @click="route = 'backend'">我是前端，想学后端</button>
       <button :aria-pressed="route === 'frontend'" @click="route = 'frontend'">我是后端，想学 Vue</button>
     </div>
+  </header>
+  <main>
     <section v-if="section === '语法速查'" class="workspace">
       <aside aria-label="语法主题">
+        <button class="directory-toggle" :aria-expanded="directoryOpen" @click="directoryOpen = !directoryOpen">{{ directoryOpen ? '收起目录' : '展开语法目录' }}</button>
+        <div class="syntax-directory" :class="{ expanded: directoryOpen }">
         <label class="search">查语法
           <input v-model="query" type="search" placeholder="例如 Stream">
         </label>
         <div v-for="group in matchingGroups" :key="group.title" class="lesson-group">
           <h3>{{ group.title }}</h3>
           <button v-for="index in group.indices" :key="index" :aria-pressed="visibleLesson === index"
-            @click="selected = index">{{ lessons[index][0] }}</button>
+            @click="go('syntax', { topic: index })">{{ lessons[index][0] }}</button>
+        </div>
         </div>
       </aside>
       <article v-if="lesson">
         <h2>{{ lesson[0] }}</h2>
         <p>{{ lesson[1] }}</p>
-        <div class="comparison">
+        <CodeCompare :labels="route === 'backend' ? ['JavaScript', 'Java'] : ['Java', 'JavaScript']">
           <div v-for="lang in route === 'backend' ? ['JavaScript', 'Java'] : ['Java', 'JavaScript']" :key="lang">
-            <h3>{{ lang }}</h3><pre><code>{{ lesson[lang === 'JavaScript' ? 2 : 3] }}</code></pre>
+            <h3>{{ lang }}</h3><SourceCode :key="visibleLesson" :source="lesson[lang === 'JavaScript' ? 2 : 3]" />
           </div>
-        </div>
+        </CodeCompare>
         <p><strong>结果</strong> <code>{{ lesson[4] }}</code></p>
         <p class="note">{{ lesson[5] }}</p>
       </article>
       <article v-else><p role="status">没有匹配的主题，试试「集合」或「Stream」。</p></article>
     </section>
-    <ProjectGuide v-else-if="section === '工程导览'" :route="route" :location="sourceLocation" />
-    <section v-else class="pane">
+    <ProjectGuide v-if="section === '工程导览'" :key="JSON.stringify(sourceLocation)" :route="route" :location="sourceLocation"
+      @open="go('project', $event)" @return="restoreFlow($event)" />
+    <section v-show="section === '业务链路'" class="pane">
       <h2>业务链路</h2>
+      <details class="exercise" :key="route">
+        <summary>{{ route === 'backend' ? '前端练习路线' : '后端练习路线' }}</summary>
+        <p v-if="route === 'backend'">新增任务后，从 api.js 找到请求体，再追踪 Controller 的 DTO、Service 和 Repository。试着限制标题最多 40 字。</p>
+        <p v-else>从查询列表的 200 响应出发，找到 TaskDemo.vue 的 ref、v-for 和表单绑定。试着只显示待完成任务。</p>
+        <details><summary>提示</summary><p>{{ route === 'backend' ? '从 CreateTask 的 @Size 和 Vue 表单的 maxlength 入手。' : '先从 tasks 派生一个列表，再修改 v-for 的输入。' }}</p></details>
+        <details><summary>参考答案</summary><p>{{ route === 'backend' ? '同步调整 @Size、PATCH 校验、表单和 Pages 模拟校验的长度限制，验证 40 字通过、41 字返回 400。' : '添加 computed(() => tasks.value.filter(task => !task.done))，将 v-for 改为遍历派生列表，保留原始响应数据。' }}</p></details>
+      </details>
       <div class="choices">
         <button v-for="(item, index) in cases" :key="item.title" :aria-pressed="index === activeCase"
-          @click="activeCase = index; step = 0">{{ item.title }}</button>
+          @click="go('flow', { case: index, step: 0 })">{{ item.title }}</button>
       </div>
       <ol class="steps">
         <li v-for="(item, index) in scenario.steps" :key="item.title">
-          <button :aria-pressed="step === index" @click="step = index">{{ item.title }}</button>
+          <button :aria-pressed="step === index" @click="go('flow', { case: activeCase, step: index })">{{ item.title }}</button>
         </li>
       </ol>
       <p class="note">{{ activeStep.detail }}</p>
@@ -107,10 +171,11 @@ function navigate(item) {
           <button class="source-link" @click="viewSource(snippet)">在工程导览打开文件</button>
         </div>
       </div>
-      <TaskDemo :key="activeCase" :method="scenario.method" :invalid="scenario.invalid" />
+      <TaskDemo :key="activeCase" :method="scenario.method" :invalid="scenario.invalid" :operation="scenario.operation" />
       <details :key="activeCase" class="exercise">
         <summary>练习 · {{ scenario.exercise[0] }}</summary>
-        <p>{{ scenario.exercise[1] }}</p>
+        <details><summary>提示</summary><p>执行请求后，先看 HTTP 状态，再核对响应体和对应源码。</p></details>
+        <details><summary>参考答案</summary><p>{{ scenario.exercise[1] }}</p></details>
       </details>
     </section>
   </main>
