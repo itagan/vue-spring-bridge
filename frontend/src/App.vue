@@ -1,32 +1,27 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { lessons } from './lessons'
+import { lessons, lessonGroups } from './lessons'
 import TaskDemo from './TaskDemo.vue'
-import demoSource from './TaskDemo.vue?raw'
-import apiSource from './api.js?raw'
-import controller from '../../backend/src/main/java/learn/bridge/TaskController.java?raw'
-import service from '../../backend/src/main/java/learn/bridge/TaskService.java?raw'
-import repository from '../../backend/src/main/java/learn/bridge/TaskRepository.java?raw'
-import model from '../../backend/src/main/java/learn/bridge/Task.java?raw'
+import ProjectGuide from './ProjectGuide.vue'
 
 const route = ref('backend')
 const section = ref('语法速查')
 const selected = ref(3)
-const frontendFile = ref(0)
-const backendFile = ref(0)
+const query = ref('')
+const matchingGroups = computed(() => {
+  const term = query.value.trim().toLowerCase()
+  return lessonGroups.map(group => ({
+    title: group.title,
+    indices: group.indices.filter(index => lessons[index].join(' ').toLowerCase().includes(term)),
+  })).filter(group => group.indices.length)
+})
+const visibleLesson = computed(() => {
+  const indices = matchingGroups.value.flatMap(group => group.indices)
+  return indices.includes(selected.value) ? selected.value : indices[0]
+})
 const activeCase = ref(0)
 const sections = ['语法速查', '工程导览', '业务链路']
-const lesson = computed(() => lessons[selected.value])
-const frontend = [
-  ['TaskDemo.vue', '表单输入、请求状态与列表渲染', demoSource],
-  ['api.js', '封装 HTTP 请求并读取 JSON', apiSource],
-]
-const backend = [
-  ['TaskController.java', '定义 HTTP 路由、请求校验与响应状态', controller],
-  ['TaskService.java', '清理标题并协调存储', service],
-  ['TaskRepository.java', '在内存中保存任务并分配 ID', repository],
-  ['Task.java', '定义返回给浏览器的任务字段', model],
-]
+const lesson = computed(() => lessons[visibleLesson.value])
 const cases = [
   { title: '新增任务', method: 'POST', steps: [
     ['填写标题', 'TaskDemo.vue', 'v-model 将输入框和 title 关联，表单提交时调用 run。'],
@@ -65,9 +60,16 @@ const step = ref(0)
     </div>
     <section v-if="section === '语法速查'" class="workspace">
       <aside aria-label="语法主题">
-        <button v-for="(item, index) in lessons" :key="item[0]" :aria-pressed="selected === index" @click="selected = index">{{ item[0] }}</button>
+        <label class="search">查语法
+          <input v-model="query" type="search" placeholder="例如 Stream">
+        </label>
+        <div v-for="group in matchingGroups" :key="group.title" class="lesson-group">
+          <h3>{{ group.title }}</h3>
+          <button v-for="index in group.indices" :key="index" :aria-pressed="visibleLesson === index"
+            @click="selected = index">{{ lessons[index][0] }}</button>
+        </div>
       </aside>
-      <article>
+      <article v-if="lesson">
         <h2>{{ lesson[0] }}</h2>
         <p>{{ lesson[1] }}</p>
         <div class="comparison">
@@ -78,23 +80,9 @@ const step = ref(0)
         <p><strong>结果</strong> <code>{{ lesson[4] }}</code></p>
         <p class="note">{{ lesson[5] }}</p>
       </article>
+      <article v-else><p role="status">没有匹配的主题，试试「集合」或「Stream」。</p></article>
     </section>
-    <section v-else-if="section === '工程导览'" class="pane">
-      <h2>工程导览</h2>
-      <p>Vue 负责 UI 与请求，Spring Boot 负责 HTTP、业务规则和存储。</p>
-      <div class="comparison">
-        <div v-for="side in route === 'backend' ? ['vue', 'spring'] : ['spring', 'vue']" :key="side">
-          <h3>{{ side === 'vue' ? 'frontend/src' : 'backend/src/main/java/learn/bridge' }}</h3>
-          <div class="choices">
-            <button v-for="(file, index) in side === 'vue' ? frontend : backend" :key="file[0]"
-              :aria-pressed="index === (side === 'vue' ? frontendFile : backendFile)"
-              @click="side === 'vue' ? frontendFile = index : backendFile = index">{{ file[0] }}</button>
-          </div>
-          <p>{{ (side === 'vue' ? frontend[frontendFile] : backend[backendFile])[1] }}</p>
-          <pre tabindex="0"><code>{{ (side === 'vue' ? frontend[frontendFile] : backend[backendFile])[2] }}</code></pre>
-        </div>
-      </div>
-    </section>
+    <ProjectGuide v-else-if="section === '工程导览'" :route="route" />
     <section v-else class="pane">
       <h2>业务链路</h2>
       <div class="choices">

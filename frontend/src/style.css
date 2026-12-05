@@ -72,3 +72,22 @@ input { padding: .5rem; border: 1px solid var(--line); border-radius: 6px; max-w
   .workspace, .comparison { grid-template-columns: minmax(0, 1fr); }
   aside { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row; flex-wrap: wrap; }
 }
+.search, .lesson-group { display: grid; gap: .45rem; }
+.search input { width: 100%; min-width: 0; }
+.lesson-group { margin-top: .65rem; }
+.lesson-group h3 { font-size: .82rem; color: #485951; }
+.lesson-group button { text-align: left; }
+.project-column { min-width: 0; }
+.project-summary { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .65rem 1rem; }
+.project-summary dt { font-weight: 700; }
+.project-summary dd { margin: 0; overflow-wrap: anywhere; }
+.project-tree, .project-tree ul { list-style: none; padding-left: 0; }
+.project-tree > li { margin-bottom: .8rem; overflow-wrap: anywhere; }
+.project-tree ul { display: flex; flex-wrap: wrap; gap: .35rem; margin: .45rem 0 0 .65rem; }
+.project-tree button { font: .82rem ui-monospace, monospace; padding: .38rem .48rem; }
+.pair-choices { margin-top: .9rem; }
+@media (max-width: 680px) {
+  .search { width: 100%; }
+  .lesson-group { display: flex; flex-wrap: wrap; align-items: center; width: 100%; }
+  .lesson-group h3 { width: 100%; }
+}
