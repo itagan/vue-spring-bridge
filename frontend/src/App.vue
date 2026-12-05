@@ -3,6 +3,8 @@ import { computed, ref } from 'vue'
 import { lessons, lessonGroups } from './lessons'
 import TaskDemo from './TaskDemo.vue'
 import ProjectGuide from './ProjectGuide.vue'
+import { findProjectFile } from './projectGuide'
+import { cases, sourceExcerpt } from './scenarios'
 
 const route = ref('backend')
 const section = ref('语法速查')
@@ -22,33 +24,36 @@ const visibleLesson = computed(() => {
 const activeCase = ref(0)
 const sections = ['语法速查', '工程导览', '业务链路']
 const lesson = computed(() => lessons[visibleLesson.value])
-const cases = [
-  { title: '新增任务', method: 'POST', steps: [
-    ['填写标题', 'TaskDemo.vue', 'v-model 将输入框和 title 关联，表单提交时调用 run。'],
-    ['发送 JSON', 'api.js', 'createTask 把标题序列化为 JSON，发送 POST 请求。'],
-    ['接收并校验', 'TaskController.java', '@RequestBody 解析 JSON，@Valid 校验标题。'],
-    ['保存并回显', 'TaskService.java · TaskDemo.vue', 'Service 调用 Repository 保存任务，Vue 读取 HTTP 201 的响应并显示新任务。'],
-  ] },
-  { title: '查询列表', method: 'GET', steps: [
-    ['发起查询', 'TaskDemo.vue · api.js', '点击按钮后调用 listTasks，fetch 默认使用 GET。'],
-    ['读取任务', 'TaskController.java · TaskRepository.java', '@GetMapping 接收请求，Repository 返回任务快照。'],
-    ['渲染列表', 'TaskDemo.vue', 'Vue 读取 HTTP 200 的 JSON 数组，使用 v-for 渲染。'],
-  ] },
-  { title: '校验失败', method: 'POST', invalid: true, steps: [
-    ['提交空标题', 'TaskDemo.vue · api.js', '本案例直接发送空字符串，观察服务器如何处理。'],
-    ['返回校验错误', 'TaskController.java', '@NotBlank 拒绝空标题，异常处理器返回 HTTP 400 和 message。'],
-    ['显示错误', 'TaskDemo.vue', 'fetch 将 HTTP 400 作为响应返回，页面检查 response.ok 并显示错误。'],
-  ] },
-]
 const scenario = computed(() => cases[activeCase.value])
 const step = ref(0)
+const activeStep = computed(() => scenario.value.steps[step.value])
+const sourceLocation = ref(null)
+const snippets = computed(() => {
+  const preferred = route.value === 'backend' ? 'vue' : 'spring'
+  const files = activeStep.value.files
+  return [...files.filter(([side]) => side === preferred), ...files.filter(([side]) => side !== preferred)]
+    .map(([side, name, marker]) => {
+      const file = findProjectFile(side, name)
+      return { side, file, marker, lines: sourceExcerpt(file.source, marker) }
+    })
+})
+
+function viewSource(snippet) {
+  sourceLocation.value = { side: snippet.side, path: snippet.file.path }
+  section.value = '工程导览'
+}
+
+function navigate(item) {
+  sourceLocation.value = null
+  section.value = item
+}
 </script>
 
 <template>
   <header class="shell">
     <span class="brand">双向代码课</span>
     <nav aria-label="学习内容">
-      <button v-for="item in sections" :key="item" :aria-pressed="section === item" @click="section = item">{{ item }}</button>
+      <button v-for="item in sections" :key="item" :aria-pressed="section === item" @click="navigate(item)">{{ item }}</button>
     </nav>
   </header>
   <main>
@@ -82,7 +87,7 @@ const step = ref(0)
       </article>
       <article v-else><p role="status">没有匹配的主题，试试「集合」或「Stream」。</p></article>
     </section>
-    <ProjectGuide v-else-if="section === '工程导览'" :route="route" />
+    <ProjectGuide v-else-if="section === '工程导览'" :route="route" :location="sourceLocation" />
     <section v-else class="pane">
       <h2>业务链路</h2>
       <div class="choices">
@@ -90,13 +95,23 @@ const step = ref(0)
           @click="activeCase = index; step = 0">{{ item.title }}</button>
       </div>
       <ol class="steps">
-        <li v-for="(item, index) in scenario.steps" :key="item[0]">
-          <button :aria-pressed="step === index" @click="step = index">{{ item[0] }}</button>
+        <li v-for="(item, index) in scenario.steps" :key="item.title">
+          <button :aria-pressed="step === index" @click="step = index">{{ item.title }}</button>
         </li>
       </ol>
-      <p class="note"><code>{{ scenario.steps[step][1] }}</code> · {{ scenario.steps[step][2] }}</p>
+      <p class="note">{{ activeStep.detail }}</p>
+      <div class="comparison">
+        <div v-for="snippet in snippets" :key="snippet.marker">
+          <h3>{{ snippet.file.path.split('/').at(-1) }}</h3>
+          <pre tabindex="0" class="excerpt"><code><span v-for="line in snippet.lines" :key="line.number" class="code-line" :class="{ 'active-line': line.active }"><span class="line-number" aria-hidden="true">{{ line.number }}</span>{{ line.text }}</span></code></pre>
+          <button class="source-link" @click="viewSource(snippet)">在工程导览打开文件</button>
+        </div>
+      </div>
       <TaskDemo :key="activeCase" :method="scenario.method" :invalid="scenario.invalid" />
-      <p>动手练习：给任务增加优先级，同时修改 Vue 表单、请求体、Java DTO 和列表展示。</p>
+      <details :key="activeCase" class="exercise">
+        <summary>练习 · {{ scenario.exercise[0] }}</summary>
+        <p>{{ scenario.exercise[1] }}</p>
+      </details>
     </section>
   </main>
 </template>

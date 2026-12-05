@@ -2,10 +2,18 @@
 import { computed, ref } from 'vue'
 import { filePairs, findProjectFile, projects } from './projectGuide'
 
-const props = defineProps({ route: { type: String, required: true } })
+const props = defineProps({
+  route: { type: String, required: true },
+  location: { type: Object, default: null },
+})
 const activePair = ref(0)
 const view = ref('工程全景')
 const selectedFiles = ref({ vue: null, spring: null })
+if (props.location) {
+  const { side, path } = props.location
+  selectedFiles.value[side] = projects[side].groups.flatMap(group => group.files)
+    .find(file => file.path === path)
+}
 const sides = computed(() => props.route === 'backend' ? ['vue', 'spring'] : ['spring', 'vue'])
 const pair = computed(() => filePairs[activePair.value])
 const pairedFiles = computed(() => sides.value.map(side => findProjectFile(side, pair.value[side])))

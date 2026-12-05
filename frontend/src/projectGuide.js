@@ -34,6 +34,8 @@ export const projects = {
         vue('frontend/src/TaskDemo.vue', '处理表单、请求状态、错误提示和结果渲染。'),
         vue('frontend/src/api.js', '封装 GET / POST 请求，提取 HTTP 状态与 JSON。'),
         vue('frontend/src/demo-api.js', '为 GitHub Pages 提供浏览器内的任务模拟。'),
+        vue('frontend/src/ProjectGuide.vue', '显示工程目录、源码与按职责配对的文件。'),
+        vue('frontend/src/scenarios.js', '定义业务步骤、实际源码定位和练习。'),
         vue('frontend/src/lessons.js', '定义语法对照的内容与主题分组。'),
         vue('frontend/src/style.css', '定义代码阅读区、控件、布局和响应式规则。'),
       ] },

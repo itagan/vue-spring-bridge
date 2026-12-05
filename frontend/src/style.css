@@ -91,3 +91,11 @@ input { padding: .5rem; border: 1px solid var(--line); border-radius: 6px; max-w
   .lesson-group { display: flex; flex-wrap: wrap; align-items: center; width: 100%; }
   .lesson-group h3 { width: 100%; }
 }
+.excerpt { padding-inline: 0; }
+.code-line { display: block; min-height: 1.65em; padding: 0 .85rem; width: max-content; min-width: 100%; }
+.active-line { background: #334f41; }
+.line-number { display: inline-block; width: 2.6rem; color: #c5d8cd; user-select: none; }
+.source-link { align-self: flex-start; }
+.exercise { margin-block: 1rem; padding: .85rem; background: #eff0e6; border-radius: 7px; }
+.exercise summary { cursor: pointer; }
+.pane form { margin-top: 1rem; }
