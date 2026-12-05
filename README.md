@@ -6,6 +6,10 @@
 - **工程导览**并排展示 Vue 组件与请求模块、Spring Controller / Service / Repository 及任务模型的实际源码。
 - **业务链路**通过真实请求观察新增任务（201）、查询列表（200）和空标题校验（400）。
 
+## 在线体验
+
+[打开 GitHub Pages 学习站](https://itagan.github.io/vue-spring-bridge/)。线上业务链路在浏览器中模拟 API，刷新后重置任务。运行真实 Spring Boot 接口请使用下面的本地启动方式。
+
 ## 本地运行
 
 需要 Node.js 22.12+（22 LTS）、npm、JDK 17+ 和 Maven 3.6.3+。
