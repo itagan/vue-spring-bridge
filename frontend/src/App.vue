@@ -9,7 +9,7 @@ import { findProjectFile } from './projectGuide'
 import { cases, sourceExcerpt } from './scenarios'
 
 const route = ref('backend')
-const section = ref('语法速查')
+const section = ref('工程导览')
 const selected = ref(3)
 const directoryOpen = ref(false)
 const query = ref('')
@@ -25,7 +25,7 @@ const visibleLesson = computed(() => {
   return indices.includes(selected.value) ? selected.value : indices[0]
 })
 const activeCase = ref(0)
-const sections = ['语法速查', '工程导览', '业务链路']
+const sections = ['工程导览', '语法速查', '业务链路']
 const lesson = computed(() => lessons[visibleLesson.value])
 const scenario = computed(() => cases[activeCase.value])
 const step = ref(0)
@@ -56,7 +56,7 @@ function validIndex(value, length, fallback = 0) {
 }
 
 function readLocation() {
-  const [key, queryString] = location.hash.slice(1).split('?')
+  const [key, queryString] = (location.hash.slice(1) || 'project').split('?')
   const params = new URLSearchParams(queryString)
   section.value = Object.hasOwn(sectionsByKey, key) ? sectionsByKey[key] : '语法速查'
   if (section.value === '语法速查') {
@@ -67,6 +67,7 @@ function readLocation() {
     step.value = validIndex(params.get('step'), scenario.value.steps.length)
   } else {
     sourceLocation.value = {
+      topic: params.get('topic'),
       side: params.get('side'),
       file: params.get('file'),
       line: Number(params.get('line')),

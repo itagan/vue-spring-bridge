@@ -6,6 +6,9 @@
 - **工程导览**并排查看启动命令、构建产物和项目目录。可打开 19 个实际项目文件，也可以按 9 个主题对照，例如 package.json 与 pom.xml、api.js 与 TaskController.java。
 - **业务链路**通过真实请求观察新增任务（201）、查询列表（200）和空标题校验（400）。每一步提供带行号的源码片段，可打开完整文件，并通过案例练习检验理解。
 
+- **工程专题**并排对比项目结构、命名与文件位置、代码风格、编码建议和工具链，包含按业务模块组织的目录示例。主题可以直达，并链接到仓库真实文件对照。工具选型参考 [Vue 工具链](https://vuejs.org/guide/scaling-up/tooling.html) 和 [Spring Boot 代码结构](https://docs.spring.io/spring-boot/reference/using/structuring-your-code.html)。
+
+
 ## 在线体验
 
 [打开 GitHub Pages 学习站](https://itagan.github.io/vue-spring-bridge/)。线上业务链路在浏览器中模拟 API，刷新后重置任务。运行真实 Spring Boot 接口请使用下面的本地启动方式。

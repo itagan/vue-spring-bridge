@@ -114,3 +114,7 @@ main { padding-top: 0; }
   .syntax-directory.expanded { display: block; }
 }
 .shell .brand { font: 750 1.12rem/1.3 system-ui, sans-serif; letter-spacing: 0; }
+.engineering-topic { margin-block: 1rem; }
+.engineering-row { padding: 1rem 0; border-top: 1px solid var(--line); }
+.engineering-row .comparison { margin-top: .5rem; }
+.engineering-row strong { color: var(--green); font-size: .9rem; }
