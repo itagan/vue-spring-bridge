@@ -147,7 +147,15 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
         </button>
       </div>
 
-      <p class="callout-note">{{ currentPair.summary }}</p>
+      <div class="callout-note">
+        <div>{{ currentPair.summary }}</div>
+        <div
+          v-if="learning.isVueFirst ? currentPair.springHint : currentPair.vueHint"
+          style="margin-top: 0.35rem; font-size: 0.9rem; color: var(--green);"
+        >
+          <strong>初学者导读：</strong>{{ learning.isVueFirst ? currentPair.springHint : currentPair.vueHint }}
+        </div>
+      </div>
 
       <DualCodeCompare>
         <template #vue>

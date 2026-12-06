@@ -5,7 +5,12 @@ export const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/compare',
+      redirect: '/start',
+    },
+    {
+      path: '/start',
+      name: 'start',
+      component: () => import('@/views/StartView.vue'),
     },
     {
       path: '/compare',

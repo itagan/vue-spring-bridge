@@ -5,10 +5,11 @@ import type { LearningDirection, LearningStageFilter } from '@/types/learning'
 const learning = useLearningStore()
 
 const navItems = [
-  { to: '/compare', label: '技术栈深度对比' },
-  { to: '/syntax', label: '语法与类型速查' },
-  { to: '/guide', label: '工程与源码对照' },
-  { to: '/lab', label: '业务链路实验室' },
+  { to: '/start', label: '起步工作台' },
+  { to: '/compare', label: '技术栈对比' },
+  { to: '/syntax', label: '语法速查' },
+  { to: '/guide', label: '源码对照' },
+  { to: '/lab', label: '链路实验室' },
 ]
 </script>
 

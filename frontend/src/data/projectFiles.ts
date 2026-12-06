@@ -210,6 +210,8 @@ export const filePairs: FilePair[] = [
     summary: '对比前端 createApp + Pinia + Router 挂载与后端 SpringApplication.run 启动嵌入式 Tomcat 与 IoC 容器。',
     vueFileId: 'fe-main',
     springFileId: 'be-app',
+    vueHint: '后端同学看这里：app.use(...) 就是把 Pinia 状态库和 Router 插件注册到 Vue 应用实例上，对应 Spring 的自动装配。',
+    springHint: '前端同学看这里：@SpringBootApplication 放在 learn.bridge 根包，Spring 会自动扫描所有子包里的组件并启动 8080 端口。',
   },
   {
     id: 'pair-contract',
@@ -217,6 +219,8 @@ export const filePairs: FilePair[] = [
     summary: '前端用 TypeScript interface 描述类型（编译期检查），后端用 Java Record + @NotBlank/@Size（运行时校验）。',
     vueFileId: 'fe-types',
     springFileId: 'be-dto',
+    vueHint: '后端同学看这里：interface 只在编译期检查 JSON 形状，TaskPriority 联合类型相当于 Java 的枚举。',
+    springHint: '前端同学看这里：record 是不可变数据类；注意 UpdateTaskRequest 用 Boolean（允许 null）来区分“未传”与 false。',
   },
   {
     id: 'pair-http',
@@ -224,6 +228,8 @@ export const filePairs: FilePair[] = [
     summary: '前端 api/client.ts 统一发送请求与解析信封，后端 RequestTraceFilter + @RestControllerAdvice 统一拦截与返回。',
     vueFileId: 'fe-client',
     springFileId: 'be-advice',
+    vueHint: '后端同学看这里：sendLiveRequest 统一封装了 fetch、8 秒超时控制和 X-Request-Id 读取。',
+    springHint: '前端同学看这里：@RestControllerAdvice 相当于全局 try/catch 拦截器，把校验失败或 404 异常统一转成 ApiResponse JSON。',
   },
   {
     id: 'pair-state',
@@ -231,6 +237,8 @@ export const filePairs: FilePair[] = [
     summary: '前端 Pinia 管理会话内的响应式列表与筛选，后端 @Service + @Transactional 管理数据库持久化状态。',
     vueFileId: 'fe-store',
     springFileId: 'be-service',
+    vueHint: '后端同学看这里：ref() 定义响应式状态，computed() 派生过滤列表，读取和赋值都要带 .value。',
+    springHint: '前端同学看这里：@Transactional 保证方法内数据库操作要么全成功要么全回滚，最后把 Entity 转为 DTO 返回。',
   },
   {
     id: 'pair-build',
@@ -238,6 +246,8 @@ export const filePairs: FilePair[] = [
     summary: '对比 npm 依赖与 Vite 代理配置 vs Maven Starter BOM 与 H2/JPA 配置。',
     vueFileId: 'fe-pkg',
     springFileId: 'be-pom',
+    vueHint: '后端同学看这里：dependencies 是运行时依赖，devDependencies 仅用于编译、类型检查与测试。',
+    springHint: '前端同学看这里：spring-boot-starter-* 相当于“官方全家桶”，继承 parent POM 后无需手写每个库的版本号。',
   },
   {
     id: 'pair-tests',
@@ -245,6 +255,8 @@ export const filePairs: FilePair[] = [
     summary: '对比前端 Vitest + @vue/test-utils 组件/Store 测试与后端 @SpringBootTest + MockMvc 全链路集成测试。',
     vueFileId: 'fe-test',
     springFileId: 'be-test',
+    vueHint: '后端同学看这里：mount() 在 jsdom 模拟浏览器环境中渲染 Vue 组件并断言 DOM 文本与事件。',
+    springHint: '前端同学看这里：mockMvc.perform(post(...)) 不启动真实端口即可完整走完校验、事务与 H2 数据库。',
   },
 ]
 

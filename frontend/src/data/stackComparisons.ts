@@ -1,6 +1,6 @@
 import type { StackComparisonPillar } from '@/types/learning'
 
-export const stackComparisons: StackComparisonPillar[] = [
+const rawPillars: StackComparisonPillar[] = [
   {
     id: 'runtime',
     stage: 'L3',
@@ -551,3 +551,12 @@ public interface TaskRepository extends JpaRepository<TaskEntity, Long> {
     },
   },
 ]
+
+const stageOrder = { L1: 1, L2: 2, L3: 3 } as const
+
+export const stackComparisons: StackComparisonPillar[] = [...rawPillars]
+  .sort((a, b) => stageOrder[a.stage] - stageOrder[b.stage])
+  .map((item, idx) => ({
+    ...item,
+    title: `${idx + 1}. ${item.title.replace(/^\d+\.\s*/, '')}`,
+  }))

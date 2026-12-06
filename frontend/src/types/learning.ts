@@ -64,6 +64,8 @@ export interface FilePair {
   summary: string
   vueFileId: string
   springFileId: string
+  vueHint?: string
+  springHint?: string
 }
 
 export interface PipelineStage {
