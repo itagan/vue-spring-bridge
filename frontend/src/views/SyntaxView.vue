@@ -40,7 +40,7 @@ const groupedTopics = computed(() => {
 
 const currentTopic = computed(() => {
   const flat = groupedTopics.value.flatMap(g => g.items)
-  const qId = typeof route.query.topic === 'string' ? route.query.topic : syntaxTopics[3].id
+  const qId = typeof route.query.topic === 'string' ? route.query.topic : syntaxTopics[0].id
   return flat.find(t => t.id === qId) ?? flat[0] ?? null
 })
 </script>

@@ -125,7 +125,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             ref="inputRef"
             v-model="query"
             type="search"
-            placeholder="搜索专题、50张语法卡、术语或 24 个源码文件（↑↓ 选择，Enter 跳转）"
+            placeholder="搜索专题、52张语法卡、术语或 24 个源码文件（↑↓ 选择，Enter 跳转）"
           >
           <button type="button" class="btn-ghost" @click="emit('close')">Esc</button>
         </div>
