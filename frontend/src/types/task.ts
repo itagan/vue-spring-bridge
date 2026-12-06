@@ -33,6 +33,14 @@ export interface ApiResponse<T> {
   timestamp: string
 }
 
+export interface PageResponse<T> {
+  items: T[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+}
+
 export interface HttpExchange {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   url: string

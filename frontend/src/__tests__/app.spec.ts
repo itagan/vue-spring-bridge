@@ -153,5 +153,15 @@ describe('buildExecutionTrace & useTaskStore', () => {
     await taskStore.fetchTasks()
     expect(taskStore.lastExchange?.url).toContain('keyword=jpa')
     expect(taskStore.tasks.every(t => t.title.toLowerCase().includes('jpa'))).toBe(true)
+
+    taskStore.keyword = ''
+    taskStore.pagedMode = true
+    taskStore.page = 0
+    taskStore.size = 2
+    await taskStore.fetchTasks()
+    expect(taskStore.lastExchange?.url).toContain('/api/tasks/page')
+    expect(taskStore.tasks.length).toBe(2)
+    expect(taskStore.totalPages).toBeGreaterThanOrEqual(2)
+    expect(buildExecutionTrace(taskStore.lastExchange!).sql).toContain('LIMIT ? OFFSET ?')
   })
 })

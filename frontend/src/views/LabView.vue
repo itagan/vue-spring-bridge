@@ -206,7 +206,7 @@ const executionTrace = computed(() =>
             已完成
           </button>
         </div>
-        <form class="pill-group" @submit.prevent="inspectedExchange = null; store.fetchTasks()">
+        <form class="pill-group" @submit.prevent="inspectedExchange = null; store.page = 0; store.fetchTasks()">
           <input
             v-model="store.keyword"
             type="search"
@@ -215,6 +215,14 @@ const executionTrace = computed(() =>
             :disabled="store.pending"
           >
           <button type="submit" :disabled="store.pending">搜索 (GET)</button>
+          <button
+            type="button"
+            :aria-pressed="store.pagedMode"
+            :disabled="store.pending"
+            @click="store.pagedMode = !store.pagedMode; store.page = 0; inspectedExchange = null; store.fetchTasks()"
+          >
+            {{ store.pagedMode ? '✓ 分页模式 (每页 3 条)' : '开启分页 (Pageable)' }}
+          </button>
         </form>
       </div>
 
@@ -264,6 +272,26 @@ const executionTrace = computed(() =>
         </li>
       </ul>
       <p v-else class="callout-note">当前筛选条件下暂无任务。</p>
+
+      <div v-if="store.pagedMode" class="pill-group" style="margin-top: 0.75rem; justify-content: flex-end;">
+        <span style="font-size: 0.85rem; color: var(--muted);">
+          共 {{ store.totalElements }} 条 · 第 {{ store.page + 1 }} / {{ store.totalPages }} 页
+        </span>
+        <button
+          type="button"
+          :disabled="store.pending || store.page <= 0"
+          @click="store.page--; inspectedExchange = null; store.fetchTasks()"
+        >
+          上一页
+        </button>
+        <button
+          type="button"
+          :disabled="store.pending || store.page + 1 >= store.totalPages"
+          @click="store.page++; inspectedExchange = null; store.fetchTasks()"
+        >
+          下一页
+        </button>
+      </div>
 
       <div v-if="store.history.length" style="margin-top: 1.1rem;">
         <div class="sidebar-group-title" style="margin-top: 0;">最近请求历史（点击可回看报文）</div>

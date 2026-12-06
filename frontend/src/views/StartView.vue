@@ -19,6 +19,7 @@ const router = useRouter()
 const learning = useLearningStore()
 const magicTab = ref<'fe-to-be' | 'be-to-fe'>(learning.isVueFirst ? 'fe-to-be' : 'be-to-fe')
 const quizStage = ref<LearningStageFilter>('all')
+const onlyUnpassedQuiz = ref(false)
 const quizIndex = ref(0)
 
 const allQuizzes = computed<AggregatedQuiz[]>(() => [
@@ -38,14 +39,20 @@ const allQuizzes = computed<AggregatedQuiz[]>(() => [
     })),
 ])
 
-const filteredQuizzes = computed(() =>
+const stageQuizzes = computed(() =>
   quizStage.value === 'all'
     ? allQuizzes.value
     : allQuizzes.value.filter(q => q.stage === quizStage.value),
 )
 
+const filteredQuizzes = computed(() =>
+  onlyUnpassedQuiz.value
+    ? stageQuizzes.value.filter(q => !learning.quizPassedIds.includes(q.topicId))
+    : stageQuizzes.value,
+)
+
 const passedQuizCount = computed(
-  () => filteredQuizzes.value.filter(q => learning.quizPassedIds.includes(q.topicId)).length,
+  () => stageQuizzes.value.filter(q => learning.quizPassedIds.includes(q.topicId)).length,
 )
 
 const currentQuiz = computed(
@@ -257,7 +264,7 @@ const activeQuestions = computed(() =>
     <section class="card" aria-label="分阶段能力闯关自测">
       <div class="section-header">
         <div>
-          <h3>分阶段能力闯关自测（{{ passedQuizCount }} / {{ filteredQuizzes.length }} 已通过）</h3>
+          <h3>分阶段能力闯关自测（{{ passedQuizCount }} / {{ stageQuizzes.length }} 已通过）</h3>
           <p>汇总全站核心对比与语法陷阱题，检验自己是否真正理解前后端差异。</p>
         </div>
         <div class="pill-group" role="group" aria-label="题目阶段筛选">
@@ -269,6 +276,13 @@ const activeQuestions = computed(() =>
             @click="setQuizStage(st)"
           >
             {{ st === 'all' ? '全部' : st }}
+          </button>
+          <button
+            type="button"
+            :aria-pressed="onlyUnpassedQuiz"
+            @click="onlyUnpassedQuiz = !onlyUnpassedQuiz; quizIndex = 0"
+          >
+            {{ onlyUnpassedQuiz ? '✓ 仅看未通过' : '只看未通过' }}
           </button>
         </div>
       </div>
@@ -300,6 +314,7 @@ const activeQuestions = computed(() =>
         </div>
         <QuizCard :quiz="currentQuiz.quiz" :topic-id="currentQuiz.topicId" />
       </template>
+      <p v-else class="callout-note">当前阶段的所有自测题已全部通过！</p>
     </section>
   </div>
 </template>

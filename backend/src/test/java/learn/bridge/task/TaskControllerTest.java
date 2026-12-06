@@ -95,6 +95,14 @@ class TaskControllerTest {
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.data", hasSize(1)));
 
+        mockMvc.perform(get("/api/tasks/page?page=0&size=2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.items", hasSize(2)))
+            .andExpect(jsonPath("$.data.size").value(2))
+            .andExpect(jsonPath("$.data.totalElements").value(3))
+            .andExpect(jsonPath("$.data.totalPages").value(2));
+
         mockMvc.perform(patch("/api/tasks/1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))

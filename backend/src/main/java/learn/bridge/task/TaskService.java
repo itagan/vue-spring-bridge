@@ -1,11 +1,16 @@
 package learn.bridge.task;
 
 import java.util.List;
+import learn.bridge.common.PageResponse;
 import learn.bridge.common.ResourceNotFoundException;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
 import learn.bridge.task.TaskDto.TaskResponse;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
 import learn.bridge.util.Titles;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +37,25 @@ public class TaskService {
             entities = repository.findByDoneAndTitleContainingIgnoreCaseOrderByIdAsc(done, kw);
         }
         return entities.stream().map(TaskResponse::from).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponse<TaskResponse> listPage(Boolean done, String keyword, int page, int size) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 50);
+        Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("id").ascending());
+        String kw = keyword == null ? "" : keyword.strip();
+        Page<TaskEntity> entityPage;
+        if (done == null && kw.isEmpty()) {
+            entityPage = repository.findAll(pageable);
+        } else if (done != null && kw.isEmpty()) {
+            entityPage = repository.findByDone(done, pageable);
+        } else if (done == null) {
+            entityPage = repository.findByTitleContainingIgnoreCase(kw, pageable);
+        } else {
+            entityPage = repository.findByDoneAndTitleContainingIgnoreCase(done, kw, pageable);
+        }
+        return PageResponse.from(entityPage.map(TaskResponse::from));
     }
 
     @Transactional

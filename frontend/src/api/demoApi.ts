@@ -2,6 +2,7 @@ import type {
   ApiResponse,
   CreateTaskRequest,
   HttpExchange,
+  PageResponse,
   Task,
   TaskPriority,
   UpdateTaskRequest,
@@ -95,6 +96,31 @@ export async function runDemoList(done?: boolean, keyword?: string): Promise<Htt
   const qs = params.toString()
   const url = qs ? `/api/tasks?${qs}` : '/api/tasks'
   return buildExchange('GET', url, 200, null, okEnvelope(list), start)
+}
+
+export async function runDemoPage(
+  done?: boolean,
+  keyword?: string,
+  page = 0,
+  size = 3,
+): Promise<HttpExchange> {
+  const start = performance.now()
+  await new Promise(resolve => setTimeout(resolve, 40))
+  const kw = (keyword ?? '').trim().toLowerCase()
+  const filtered = demoTasks.filter(
+    t => (done === undefined || t.done === done) && (!kw || t.title.toLowerCase().includes(kw)),
+  )
+  const safeSize = Math.min(Math.max(1, size), 50)
+  const safePage = Math.max(0, page)
+  const from = safePage * safeSize
+  const items = filtered.slice(from, from + safeSize)
+  const totalElements = filtered.length
+  const totalPages = Math.max(1, Math.ceil(totalElements / safeSize))
+  const params = new URLSearchParams({ page: String(safePage), size: String(safeSize) })
+  if (done !== undefined) params.set('done', String(done))
+  if (kw) params.set('keyword', kw)
+  const payload: PageResponse<Task> = { items, page: safePage, size: safeSize, totalElements, totalPages }
+  return buildExchange('GET', `/api/tasks/page?${params.toString()}`, 200, null, okEnvelope(payload), start)
 }
 
 export async function runDemoCreate(input: CreateTaskRequest): Promise<HttpExchange> {

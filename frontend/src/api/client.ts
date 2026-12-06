@@ -7,6 +7,7 @@ import {
   runDemoCreate,
   runDemoDelete,
   runDemoList,
+  runDemoPage,
   runDemoUpdate,
 } from './demoApi'
 
@@ -54,6 +55,14 @@ export const taskApi = {
     const qs = params.toString()
     const url = qs ? `/api/tasks?${qs}` : '/api/tasks'
     return sendLiveRequest('GET', url)
+  },
+
+  listPage(useDemo: boolean, done?: boolean, keyword?: string, page = 0, size = 3): Promise<HttpExchange> {
+    if (useDemo) return runDemoPage(done, keyword, page, size)
+    const params = new URLSearchParams({ page: String(page), size: String(size) })
+    if (done !== undefined) params.set('done', String(done))
+    if (keyword?.trim()) params.set('keyword', keyword.trim())
+    return sendLiveRequest('GET', `/api/tasks/page?${params.toString()}`)
   },
 
   create(useDemo: boolean, input: CreateTaskRequest): Promise<HttpExchange> {

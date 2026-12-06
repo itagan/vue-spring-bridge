@@ -5,6 +5,7 @@ import type {
   ApiResponse,
   CreateTaskRequest,
   HttpExchange,
+  PageResponse,
   Task,
   UpdateTaskRequest,
 } from '@/types/task'
@@ -15,6 +16,11 @@ export const useTaskStore = defineStore('tasks', () => {
   const tasks = ref<Task[]>([])
   const filter = ref<'all' | 'open' | 'done'>('all')
   const keyword = ref('')
+  const pagedMode = ref(false)
+  const page = ref(0)
+  const size = ref(3)
+  const totalElements = ref(0)
+  const totalPages = ref(1)
   const pending = ref(false)
   const error = ref('')
   const lastExchange = ref<HttpExchange | null>(null)
@@ -60,10 +66,27 @@ export const useTaskStore = defineStore('tasks', () => {
 
   async function fetchTasks() {
     const doneParam = filter.value === 'all' ? undefined : filter.value === 'done'
+    if (pagedMode.value) {
+      await runAction<PageResponse<Task>>(
+        () => taskApi.listPage(useDemo.value, doneParam, keyword.value, page.value, size.value),
+        (data) => {
+          if (data) {
+            tasks.value = data.items
+            totalElements.value = data.totalElements
+            totalPages.value = Math.max(1, data.totalPages)
+          }
+        },
+      )
+      return
+    }
     await runAction<Task[]>(
       () => taskApi.list(useDemo.value, doneParam, keyword.value),
       (data) => {
-        if (Array.isArray(data)) tasks.value = data
+        if (Array.isArray(data)) {
+          tasks.value = data
+          totalElements.value = data.length
+          totalPages.value = 1
+        }
       },
     )
   }
@@ -108,6 +131,11 @@ export const useTaskStore = defineStore('tasks', () => {
     tasks,
     filter,
     keyword,
+    pagedMode,
+    page,
+    size,
+    totalElements,
+    totalPages,
     filteredTasks,
     pending,
     error,

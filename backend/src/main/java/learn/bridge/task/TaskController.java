@@ -3,6 +3,7 @@ package learn.bridge.task;
 import jakarta.validation.Valid;
 import java.util.List;
 import learn.bridge.common.ApiResponse;
+import learn.bridge.common.PageResponse;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
 import learn.bridge.task.TaskDto.TaskResponse;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
@@ -34,6 +35,16 @@ public class TaskController {
         @RequestParam(required = false) String keyword
     ) {
         return ApiResponse.ok(service.list(done, keyword));
+    }
+
+    @GetMapping("/page")
+    public ApiResponse<PageResponse<TaskResponse>> listPage(
+        @RequestParam(required = false) Boolean done,
+        @RequestParam(required = false) String keyword,
+        @RequestParam(defaultValue = "0") int page,
+        @RequestParam(defaultValue = "3") int size
+    ) {
+        return ApiResponse.ok(service.listPage(done, keyword, page, size));
     }
 
     @PostMapping
