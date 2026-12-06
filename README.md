@@ -1,55 +1,44 @@
-# 双向代码课 · Vue × Spring Boot
+# 双向代码课 · Vue × Spring Boot 全栈工作台
 
-面向想学 Java 后端的前端开发者，以及想上手 Vue 的 Java 开发者。用同一个任务清单理解语法、目录结构和 HTTP 请求。
+面向想学 Java 后端的前端开发者，以及想系统掌握 Vue 3 / TypeScript 工程体系的后端开发者。围绕同一个「任务清单」业务，提供**双向视角对比**、**真实源码对照**与**全栈请求链路实验室**。
 
-- **从零开始**串起语言基础、工程工具链、依赖与自定义 Util，再沿新增任务读完一次前后端调用。
-- **语法速查**提供 34 张可搜索的卡片。可切换 JavaScript / TypeScript 与 Java 对照，链接记住主题和语言。
-- **工程导览**以 Vue 3 + Vite 与 Java 17 + Spring Boot 为主，包含 Vite / webpack 对比、Vue 2.6 / 2.7 简注，以及 13 组真实文件对照。工程专题可直达，并提供相关源码和官方参考。
-- **业务链路**展示真实请求的状态与 JSON。每一步提供带行号的源码片段，练习收在案例底部。
+## 核心工作区
 
-`frontend/examples/typed-task/` 是可放入 Vue + TypeScript 工程阅读和试用的组件示例，包括带类型的 props、事件与工具函数导入。学习站自身使用 JavaScript。
-
-## 在线体验
-
-[打开 GitHub Pages 学习站](https://itagan.github.io/vue-spring-bridge/)。线上业务链路在浏览器中模拟 API，刷新后重置任务。运行真实 Spring Boot 接口请使用下面的本地启动方式。
+- **技术栈深度对比**：系统拆解五大核心差异维度——运行时与并发模型、类型系统与数据契约、状态管理与持久化、架构分层与请求通信、工程化与部署，配有对比表、双栏高亮代码、踩坑提醒与随堂自测。
+- **语法与类型速查**：34 张可搜索卡片，支持 JavaScript / TypeScript 与 Java 17 并排对照及自测。
+- **工程与源码对照**：直接读取当前仓库的真实源码（Vue 3 + TS + Pinia + Vue Router ↔ Spring Boot 3.5 + JPA + H2 + `@RestControllerAdvice`），支持核心文件对照与 20 个文件全景浏览。
+- **业务链路实验室**：可视化 6 阶段全栈请求链路（Pinia Store → API Client/Proxy → Servlet Filter → Controller `@Valid` → Service `@Transactional` → JPA/H2），支持真实请求与浏览器模拟模式一键切换，并可触发 `400` 校验失败与 `404` 异常观察统一 `ApiResponse` 信封与 `X-Request-Id` / `X-Duration-Ms`。
 
 ## 本地运行
 
-需要 Node.js 22.12+（22 LTS）、npm、JDK 17+ 和 Maven 3.6.3+。
+需要 Node.js 22+、npm、JDK 17+ 和 Maven 3.6.3+。
 
-在仓库根目录启动后端：
+启动后端（零外部依赖，内置 H2 内存数据库）：
 
 ```bash
 mvn -f backend/pom.xml spring-boot:run
 ```
 
-另开一个终端启动前端：
+另开终端启动前端：
 
 ```bash
 cd frontend
-npm ci
+npm install
 npm run dev
 ```
 
-打开 http://localhost:5173。Vite 会将 `/api` 请求代理到本机 8080 端口。后端使用内存存储，重启后任务会恢复为初始示例。
+打开 `http://localhost:5173`，Vite 会将 `/api` 请求代理到 `127.0.0.1:8080`。
 
-## 第一课：新增任务
-
-1. 打开「业务链路 → 新增任务」，输入标题，点击「发送真实请求」。
-2. 在「工程导览」打开 `TaskDemo.vue`，沿 `run` → `createTask` 找到 `api.js` 中发出的 `POST /api/tasks`。
-3. 在 `TaskController.java` 找到 `@PostMapping`。Spring 将 JSON 绑定到 `CreateTask`，通过 `@Valid` 校验后交给 `TaskService`。
-4. Service 清理标题首尾空白，Repository 分配 ID 并保存。浏览器读取 201 响应并显示任务。
-5. 切到「校验失败」，发送空标题。查看 400 响应中的 `message` 如何显示到页面。
-
-练习：给任务增加优先级，再检查表单、请求 JSON、Java DTO、返回值和列表是否一起更新。
-
-## 构建
+## 测试与构建
 
 ```bash
+# 后端集成测试与打包
+mvn -f backend/pom.xml test
 mvn -f backend/pom.xml package
+
+# 前端类型检查、Vitest 单元测试与双模式构建
+npm --prefix frontend run typecheck
+npm --prefix frontend run test
 npm --prefix frontend run build
+npm --prefix frontend run build -- --mode pages
 ```
-
-前端产物位于 `frontend/dist`，部署时需将同源的 `/api` 转发给后端。
-
-业务链路还支持修改标题、标记完成和删除。可先查询任务 ID，再用 PATCH 更新标题或完成状态，用 DELETE 删除。同一 ID 重复删除会返回 404，成功删除的 204 响应没有正文。

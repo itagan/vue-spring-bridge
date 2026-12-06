@@ -1,0 +1,85 @@
+package learn.bridge.task;
+
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+class TaskControllerTest {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void listTasksIncludesTraceHeadersAndEnvelope() throws Exception {
+        mockMvc.perform(get("/api/tasks"))
+            .andExpect(status().isOk())
+            .andExpect(header().exists("X-Request-Id"))
+            .andExpect(header().exists("X-Duration-Ms"))
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data", hasSize(3)));
+    }
+
+    @Test
+    void createUpdateAndDeleteTaskFlow() throws Exception {
+        String createBody = """
+            {"title":"  验证 JPA 事务  ","priority":"HIGH"}
+            """;
+
+        String response = mockMvc.perform(post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(createBody))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.title").value("验证 JPA 事务"))
+            .andExpect(jsonPath("$.data.priority").value("HIGH"))
+            .andExpect(jsonPath("$.data.done").value(false))
+            .andExpect(jsonPath("$.data.id", notNullValue()))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        // Extract id simply for follow-up PATCH & DELETE
+        long id = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+            .readTree(response).path("data").path("id").asLong();
+
+        mockMvc.perform(patch("/api/tasks/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"done\":true}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.done").value(true));
+
+        mockMvc.perform(delete("/api/tasks/" + id))
+            .andExpect(status().isNoContent());
+
+        mockMvc.perform(delete("/api/tasks/" + id))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
+
+    @Test
+    void blankTitleReturns400ValidationEnvelope() throws Exception {
+        mockMvc.perform(post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"   \"}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+            .andExpect(jsonPath("$.error.fieldErrors.title").value("请输入任务标题"));
+    }
+}

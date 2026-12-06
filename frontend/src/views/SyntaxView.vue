@@ -1,0 +1,134 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { syntaxGroups, syntaxTopics } from '@/data/syntaxTopics'
+import { useLearningStore } from '@/stores/useLearningStore'
+import CodeBlock from '@/components/CodeBlock.vue'
+import DualCodeCompare from '@/components/DualCodeCompare.vue'
+import QuizCard from '@/components/QuizCard.vue'
+
+const learning = useLearningStore()
+const query = ref('')
+const useTypeScript = ref(true)
+const selectedId = ref(syntaxTopics[3].id)
+
+const groupedTopics = computed(() => {
+  const term = query.value.trim().toLowerCase()
+  return syntaxGroups
+    .map(group => ({
+      group,
+      items: syntaxTopics.filter(
+        t =>
+          t.group === group &&
+          (!term ||
+            [t.title, t.scenario, t.jsCode, t.tsCode, t.javaCode, t.note]
+              .join(' ')
+              .toLowerCase()
+              .includes(term)),
+      ),
+    }))
+    .filter(g => g.items.length > 0)
+})
+
+const currentTopic = computed(() => {
+  const flat = groupedTopics.value.flatMap(g => g.items)
+  return flat.find(t => t.id === selectedId.value) ?? flat[0] ?? null
+})
+</script>
+
+<template>
+  <section class="split-workspace" aria-label="语法与类型速查">
+    <aside class="sidebar-panel">
+      <label style="display: block; margin-bottom: 0.65rem;">
+        <span class="sidebar-group-title" style="display: block; margin-top: 0;">搜索 34 个语法卡片</span>
+        <input
+          v-model="query"
+          type="search"
+          placeholder="如 Stream / record / Promise"
+          style="width: 100%;"
+        >
+      </label>
+
+      <div v-for="section in groupedTopics" :key="section.group">
+        <div class="sidebar-group-title">{{ section.group }}</div>
+        <button
+          v-for="item in section.items"
+          :key="item.id"
+          type="button"
+          class="sidebar-btn"
+          :aria-pressed="currentTopic?.id === item.id"
+          @click="selectedId = item.id"
+        >
+          <span>{{ item.title }}</span>
+          <span v-if="learning.isCompleted(item.id)" class="check-dot">✓</span>
+        </button>
+      </div>
+    </aside>
+
+    <article v-if="currentTopic" class="card">
+      <div class="section-header">
+        <div>
+          <h2>{{ currentTopic.title }}</h2>
+          <p>场景：{{ currentTopic.scenario }}</p>
+        </div>
+        <div class="pill-group">
+          <button
+            type="button"
+            :aria-pressed="!useTypeScript"
+            @click="useTypeScript = false"
+          >
+            JavaScript
+          </button>
+          <button
+            type="button"
+            :aria-pressed="useTypeScript"
+            @click="useTypeScript = true"
+          >
+            TypeScript
+          </button>
+          <button
+            type="button"
+            :aria-pressed="learning.isCompleted(currentTopic.id)"
+            @click="learning.toggleCompleted(currentTopic.id)"
+          >
+            {{ learning.isCompleted(currentTopic.id) ? '✓ 已掌握' : '标记掌握' }}
+          </button>
+        </div>
+      </div>
+
+      <DualCodeCompare>
+        <template #vue>
+          <span class="side-badge">{{ useTypeScript ? 'TypeScript' : 'JavaScript' }}</span>
+          <CodeBlock
+            :source="useTypeScript ? currentTopic.tsCode : currentTopic.jsCode"
+            :language="useTypeScript ? 'typescript' : 'javascript'"
+            :title="useTypeScript ? 'TypeScript' : 'JavaScript'"
+          />
+        </template>
+        <template #spring>
+          <span class="side-badge">Java 17</span>
+          <CodeBlock :source="currentTopic.javaCode" language="java" title="Java 17" />
+        </template>
+      </DualCodeCompare>
+
+      <div class="callout-note">
+        <strong>执行结果：</strong><code>{{ currentTopic.result }}</code>
+      </div>
+      <div class="callout-note">
+        <strong>语言差异解析：</strong>{{ currentTopic.note }}
+      </div>
+      <div v-if="useTypeScript" class="callout-note">
+        <strong>TypeScript 补充：</strong>{{ currentTopic.tsNote }}
+      </div>
+
+      <QuizCard
+        v-if="currentTopic.quiz"
+        :quiz="currentTopic.quiz"
+        :topic-id="currentTopic.id"
+      />
+    </article>
+
+    <article v-else class="card">
+      <p role="status">没有匹配的语法主题，试试搜索「Stream」、「Optional」或清空关键词。</p>
+    </article>
+  </section>
+</template>

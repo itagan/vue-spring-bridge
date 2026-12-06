@@ -1,0 +1,196 @@
+import type {
+  ApiResponse,
+  CreateTaskRequest,
+  HttpExchange,
+  Task,
+  TaskPriority,
+  UpdateTaskRequest,
+} from '@/types/task'
+
+let nextId = 4
+let demoTasks: Task[] = [
+  {
+    id: 1,
+    title: '对比 JS EventLoop 与 JVM 线程池',
+    done: true,
+    priority: 'HIGH',
+    createdAt: new Date(Date.now() - 3600_000 * 3).toISOString(),
+  },
+  {
+    id: 2,
+    title: '用 TypeScript + Pinia 管理任务状态',
+    done: false,
+    priority: 'MEDIUM',
+    createdAt: new Date(Date.now() - 3600_000 * 2).toISOString(),
+  },
+  {
+    id: 3,
+    title: '调试 Spring @Transactional 与 JPA',
+    done: false,
+    priority: 'LOW',
+    createdAt: new Date(Date.now() - 3600_000).toISOString(),
+  },
+]
+
+function makeRequestId(): string {
+  return Math.random().toString(16).slice(2, 10)
+}
+
+function okEnvelope<T>(data: T): ApiResponse<T> {
+  return {
+    success: true,
+    data,
+    error: null,
+    timestamp: new Date().toISOString(),
+  }
+}
+
+function errorEnvelope(
+  code: string,
+  message: string,
+  fieldErrors: Record<string, string> = {},
+): ApiResponse<null> {
+  return {
+    success: false,
+    data: null,
+    error: { code, message, fieldErrors },
+    timestamp: new Date().toISOString(),
+  }
+}
+
+function buildExchange(
+  method: HttpExchange['method'],
+  url: string,
+  status: number,
+  requestBody: unknown | null,
+  responseBody: unknown | null,
+  startMs: number,
+): HttpExchange {
+  return {
+    method,
+    url,
+    status,
+    ok: status >= 200 && status < 300,
+    mode: 'demo',
+    requestId: 'demo-' + makeRequestId(),
+    durationMs: Math.max(1, Math.round(performance.now() - startMs)),
+    requestBody,
+    responseBody,
+  }
+}
+
+export async function runDemoList(done?: boolean): Promise<HttpExchange> {
+  const start = performance.now()
+  await new Promise(resolve => setTimeout(resolve, 40))
+  const list = done === undefined ? [...demoTasks] : demoTasks.filter(t => t.done === done)
+  const url = done === undefined ? '/api/tasks' : `/api/tasks?done=${done}`
+  return buildExchange('GET', url, 200, null, okEnvelope(list), start)
+}
+
+export async function runDemoCreate(input: CreateTaskRequest): Promise<HttpExchange> {
+  const start = performance.now()
+  await new Promise(resolve => setTimeout(resolve, 45))
+  const trimmed = (input.title ?? '').trim()
+  if (!trimmed) {
+    return buildExchange(
+      'POST',
+      '/api/tasks',
+      400,
+      input,
+      errorEnvelope('VALIDATION_ERROR', '请输入任务标题', { title: '请输入任务标题' }),
+      start,
+    )
+  }
+  if (trimmed.length > 80) {
+    return buildExchange(
+      'POST',
+      '/api/tasks',
+      400,
+      input,
+      errorEnvelope('VALIDATION_ERROR', '标题最多 80 个字符', { title: '标题最多 80 个字符' }),
+      start,
+    )
+  }
+  const priority: TaskPriority = input.priority ?? 'MEDIUM'
+  const created: Task = {
+    id: nextId++,
+    title: trimmed,
+    done: false,
+    priority,
+    createdAt: new Date().toISOString(),
+  }
+  demoTasks.push(created)
+  return buildExchange('POST', '/api/tasks', 201, input, okEnvelope(created), start)
+}
+
+export async function runDemoUpdate(id: number, input: UpdateTaskRequest): Promise<HttpExchange> {
+  const start = performance.now()
+  await new Promise(resolve => setTimeout(resolve, 40))
+  const url = `/api/tasks/${id}`
+  if (input.title === undefined && input.done === undefined && input.priority === undefined) {
+    return buildExchange(
+      'PATCH',
+      url,
+      400,
+      input,
+      errorEnvelope('BAD_REQUEST', '请至少提供 title、done 或 priority 之一'),
+      start,
+    )
+  }
+  const index = demoTasks.findIndex(t => t.id === id)
+  if (index === -1) {
+    return buildExchange(
+      'PATCH',
+      url,
+      404,
+      input,
+      errorEnvelope('NOT_FOUND', `任务 #${id} 不存在`),
+      start,
+    )
+  }
+  const current = demoTasks[index]
+  let nextTitle = current.title
+  if (input.title !== undefined) {
+    const trimmed = input.title.trim()
+    if (!trimmed || trimmed.length > 80) {
+      return buildExchange(
+        'PATCH',
+        url,
+        400,
+        input,
+        errorEnvelope('VALIDATION_ERROR', '标题必须为 1 到 80 个字符', {
+          title: '标题必须为 1 到 80 个字符',
+        }),
+        start,
+      )
+    }
+    nextTitle = trimmed
+  }
+  const updated: Task = {
+    ...current,
+    title: nextTitle,
+    done: input.done ?? current.done,
+    priority: input.priority ?? current.priority,
+  }
+  demoTasks[index] = updated
+  return buildExchange('PATCH', url, 200, input, okEnvelope(updated), start)
+}
+
+export async function runDemoDelete(id: number): Promise<HttpExchange> {
+  const start = performance.now()
+  await new Promise(resolve => setTimeout(resolve, 35))
+  const url = `/api/tasks/${id}`
+  const index = demoTasks.findIndex(t => t.id === id)
+  if (index === -1) {
+    return buildExchange(
+      'DELETE',
+      url,
+      404,
+      null,
+      errorEnvelope('NOT_FOUND', `任务 #${id} 不存在`),
+      start,
+    )
+  }
+  demoTasks.splice(index, 1)
+  return buildExchange('DELETE', url, 204, null, null, start)
+}

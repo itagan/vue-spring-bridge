@@ -1,0 +1,117 @@
+import { computed, ref } from 'vue'
+import { defineStore } from 'pinia'
+import { taskApi } from '@/api/client'
+import type {
+  ApiResponse,
+  CreateTaskRequest,
+  HttpExchange,
+  Task,
+  UpdateTaskRequest,
+} from '@/types/task'
+
+export const useTaskStore = defineStore('tasks', () => {
+  const isPagesBuild = import.meta.env.MODE === 'pages'
+  const useDemo = ref<boolean>(isPagesBuild)
+  const tasks = ref<Task[]>([])
+  const filter = ref<'all' | 'open' | 'done'>('all')
+  const pending = ref(false)
+  const error = ref('')
+  const lastExchange = ref<HttpExchange | null>(null)
+  const history = ref<HttpExchange[]>([])
+
+  const filteredTasks = computed(() => {
+    if (filter.value === 'open') return tasks.value.filter(t => !t.done)
+    if (filter.value === 'done') return tasks.value.filter(t => t.done)
+    return tasks.value
+  })
+
+  function recordExchange(exchange: HttpExchange) {
+    lastExchange.value = exchange
+    history.value = [exchange, ...history.value].slice(0, 8)
+    if (!exchange.ok) {
+      const env = exchange.responseBody as ApiResponse<unknown> | null
+      error.value = env?.error?.message || `HTTP ${exchange.status} 请求失败`
+    } else {
+      error.value = ''
+    }
+  }
+
+  async function runAction<T>(fn: () => Promise<HttpExchange>, onSuccess?: (data: T) => void) {
+    if (pending.value) return
+    pending.value = true
+    error.value = ''
+    try {
+      const exchange = await fn()
+      recordExchange(exchange)
+      if (exchange.ok && onSuccess) {
+        const envelope = exchange.responseBody as ApiResponse<T> | null
+        onSuccess((envelope?.data ?? null) as T)
+      }
+    } catch {
+      error.value = '网络请求未到达后端。请确认 Spring Boot 已在 8080 端口启动，或切换至「浏览器模拟模式」。'
+    } finally {
+      pending.value = false
+    }
+  }
+
+  async function fetchTasks() {
+    const doneParam = filter.value === 'all' ? undefined : filter.value === 'done'
+    await runAction<Task[]>(
+      () => taskApi.list(useDemo.value, doneParam),
+      (data) => {
+        if (Array.isArray(data)) tasks.value = data
+      },
+    )
+  }
+
+  async function createTask(input: CreateTaskRequest) {
+    await runAction<Task>(
+      () => taskApi.create(useDemo.value, input),
+      (created) => {
+        if (created) tasks.value = [...tasks.value, created]
+      },
+    )
+  }
+
+  async function updateTask(id: number, input: UpdateTaskRequest) {
+    await runAction<Task>(
+      () => taskApi.update(useDemo.value, id, input),
+      (updated) => {
+        if (updated) {
+          tasks.value = tasks.value.map(t => (t.id === id ? updated : t))
+        }
+      },
+    )
+  }
+
+  async function deleteTask(id: number) {
+    await runAction<null>(
+      () => taskApi.remove(useDemo.value, id),
+      () => {
+        tasks.value = tasks.value.filter(t => t.id !== id)
+      },
+    )
+  }
+
+  function setDemoMode(next: boolean) {
+    useDemo.value = next
+    error.value = ''
+  }
+
+  return {
+    isPagesBuild,
+    useDemo,
+    tasks,
+    filter,
+    filteredTasks,
+    pending,
+    error,
+    lastExchange,
+    history,
+    fetchTasks,
+    createTask,
+    updateTask,
+    deleteTask,
+    setDemoMode,
+  }
+})
