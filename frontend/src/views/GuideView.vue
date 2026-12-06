@@ -19,6 +19,7 @@ const learning = useLearningStore()
 const selectedVueId = ref('fe-store')
 const selectedSpringId = ref('be-controller')
 const glossaryQuery = ref('')
+const highlightFocus = ref(true)
 
 const mode = computed<GuideTab>(() => {
   const q = typeof route.query.tab === 'string' ? (route.query.tab as GuideTab) : 'pairs'
@@ -147,14 +148,19 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
         </button>
       </div>
 
-      <div class="callout-note">
-        <div>{{ currentPair.summary }}</div>
-        <div
-          v-if="learning.isVueFirst ? currentPair.springHint : currentPair.vueHint"
-          style="margin-top: 0.35rem; font-size: 0.9rem; color: var(--green);"
-        >
-          <strong>初学者导读：</strong>{{ learning.isVueFirst ? currentPair.springHint : currentPair.vueHint }}
+      <div class="callout-note" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 16rem;">
+          <div>{{ currentPair.summary }}</div>
+          <div
+            v-if="learning.isVueFirst ? currentPair.springHint : currentPair.vueHint"
+            style="margin-top: 0.35rem; font-size: 0.9rem; color: var(--green);"
+          >
+            <strong>初学者导读：</strong>{{ learning.isVueFirst ? currentPair.springHint : currentPair.vueHint }}
+          </div>
         </div>
+        <button type="button" :aria-pressed="highlightFocus" @click="highlightFocus = !highlightFocus">
+          {{ highlightFocus ? '✓ 已高亮关键行' : '高亮关键行' }}
+        </button>
       </div>
 
       <DualCodeCompare>
@@ -164,6 +170,7 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
             :source="pairVueFile.source"
             :language="pairVueFile.language"
             :title="pairVueFile.path"
+            :active-line="highlightFocus ? currentPair.vueFocusLine : 0"
           />
         </template>
         <template #spring>
@@ -172,6 +179,7 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
             :source="pairSpringFile.source"
             :language="pairSpringFile.language"
             :title="pairSpringFile.path"
+            :active-line="highlightFocus ? currentPair.springFocusLine : 0"
           />
         </template>
       </DualCodeCompare>

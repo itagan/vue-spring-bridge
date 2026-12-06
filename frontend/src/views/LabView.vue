@@ -42,6 +42,11 @@ async function handleTrigger400() {
   await store.createTask({ title: '   ', priority: 'MEDIUM' })
 }
 
+async function handleTriggerInvalidEnum() {
+  inspectedExchange.value = null
+  await store.createTask({ title: '测试非法枚举', priority: 'URGENT' as TaskPriority })
+}
+
 async function handleTrigger404() {
   inspectedExchange.value = null
   await store.deleteTask(9999)
@@ -148,6 +153,9 @@ const executionTrace = computed(() =>
           </button>
           <button type="button" :disabled="store.pending" @click="handleTrigger400">
             触发 400 校验失败
+          </button>
+          <button type="button" :disabled="store.pending" @click="handleTriggerInvalidEnum">
+            触发 400 枚举错误
           </button>
           <button type="button" :disabled="store.pending" @click="handleTrigger404">
             触发 404 不存在
@@ -309,6 +317,53 @@ const executionTrace = computed(() =>
         <p v-else style="margin: 0.5rem 0 0;">
           试着在前端 Pinia Store（<code>useTaskStore.ts</code>）中新增一个派生统计 <code>highPriorityCount</code>，并在本页顶部展示高优先级未完成任务数，体会 Vue <code>computed</code> 与 Java Stream 过滤的差异。
         </p>
+      </details>
+
+      <details class="callout-note" style="margin-top: 0.75rem;">
+        <summary style="cursor: pointer; font-weight: 600;">
+          联调常见报错排障指南（CORS / 400 / 404 / 409 / 500）
+        </summary>
+        <table class="compare-table" style="margin-top: 0.65rem;">
+          <thead>
+            <tr>
+              <th>现象 / 状态码</th>
+              <th>常见原因</th>
+              <th>排查定位与修复建议</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="col-nowrap"><strong>CORS 跨域拦截</strong></td>
+              <td>前端直接请求 <code>http://localhost:8080</code> 而未走 Vite 代理</td>
+              <td>前端请求路径保持相对路径 <code>/api/...</code>，并在 <code>vite.config.ts</code> 配置 <code>server.proxy</code>。</td>
+            </tr>
+            <tr>
+              <td class="col-nowrap"><strong>400 VALIDATION_ERROR</strong></td>
+              <td>字段为空白或超长，触发了 DTO 上的 <code>@NotBlank</code> / <code>@Size</code></td>
+              <td>核对请求 JSON 与 <code>fieldErrors</code>；前端加表单校验，后端保留 <code>@Valid</code> 兜底。</td>
+            </tr>
+            <tr>
+              <td class="col-nowrap"><strong>400 INVALID_JSON</strong></td>
+              <td>枚举值拼写错误（如 <code>URGENT</code>）或类型不匹配（字符串传给布尔）</td>
+              <td>检查前端 TS 联合类型是否与后端 Java <code>enum</code>（<code>LOW/MEDIUM/HIGH</code>）一致。</td>
+            </tr>
+            <tr>
+              <td class="col-nowrap"><strong>404 NOT_FOUND</strong></td>
+              <td>URL 路径写错、后端未加 <code>/api</code> 前缀，或目标 ID 已被删除</td>
+              <td>先看 Network 请求 URL 是否命中 <code>@RequestMapping</code>，再确认数据库是否存在该记录。</td>
+            </tr>
+            <tr>
+              <td class="col-nowrap"><strong>409 CONFLICT</strong></td>
+              <td>两个请求并发修改同一条数据，触发 JPA <code>@Version</code> 乐观锁</td>
+              <td>引导用户重新拉取最新列表与 <code>version</code> 后重试。</td>
+            </tr>
+            <tr>
+              <td class="col-nowrap"><strong>500 服务器异常</strong></td>
+              <td>空指针（NPE）或在事务外读取 JPA 懒加载关联</td>
+              <td>查看后端控制台堆栈；确保 Service 方法标注 <code>@Transactional</code> 且返回 DTO 而非 Entity。</td>
+            </tr>
+          </tbody>
+        </table>
       </details>
     </section>
   </div>

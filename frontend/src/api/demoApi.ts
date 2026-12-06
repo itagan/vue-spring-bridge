@@ -93,6 +93,17 @@ export async function runDemoList(done?: boolean): Promise<HttpExchange> {
 export async function runDemoCreate(input: CreateTaskRequest): Promise<HttpExchange> {
   const start = performance.now()
   await new Promise(resolve => setTimeout(resolve, 45))
+  const validPriorities: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH']
+  if (input.priority !== undefined && !validPriorities.includes(input.priority)) {
+    return buildExchange(
+      'POST',
+      '/api/tasks',
+      400,
+      input,
+      errorEnvelope('INVALID_JSON', '请求体 JSON 格式或字段类型有误'),
+      start,
+    )
+  }
   const trimmed = (input.title ?? '').trim()
   if (!trimmed) {
     return buildExchange(

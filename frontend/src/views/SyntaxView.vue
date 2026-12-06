@@ -12,6 +12,7 @@ const router = useRouter()
 const learning = useLearningStore()
 const query = ref('')
 const useTypeScript = ref(true)
+const onlyUnmastered = ref(false)
 
 function selectTopic(id: string) {
   router.replace({ query: { ...route.query, topic: id } })
@@ -26,6 +27,7 @@ const groupedTopics = computed(() => {
         t =>
           t.group === group &&
           (learning.stageFilter === 'all' || t.stage === learning.stageFilter) &&
+          (!onlyUnmastered.value || !learning.isCompleted(t.id)) &&
           (!term ||
             [t.title, t.scenario, t.jsCode, t.tsCode, t.javaCode, t.note]
               .join(' ')
@@ -46,7 +48,7 @@ const currentTopic = computed(() => {
 <template>
   <section class="split-workspace" aria-label="语法与类型速查">
     <aside class="sidebar-panel">
-      <label style="display: block; margin-bottom: 0.65rem;">
+      <label style="display: block; margin-bottom: 0.5rem;">
         <span class="sidebar-group-title" style="display: block; margin-top: 0;">搜索 {{ syntaxTopics.length }} 个语法卡片</span>
         <input
           v-model="query"
@@ -55,6 +57,14 @@ const currentTopic = computed(() => {
           style="width: 100%;"
         >
       </label>
+      <button
+        type="button"
+        style="width: 100%; font-size: 0.84rem; margin-bottom: 0.35rem;"
+        :aria-pressed="onlyUnmastered"
+        @click="onlyUnmastered = !onlyUnmastered"
+      >
+        {{ onlyUnmastered ? '✓ 仅显示未掌握卡片' : '只看未掌握卡片' }}
+      </button>
 
       <div v-for="section in groupedTopics" :key="section.group">
         <div class="sidebar-group-title">{{ section.group }}</div>
