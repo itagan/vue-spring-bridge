@@ -47,8 +47,11 @@ export const useTaskStore = defineStore('tasks', () => {
         const envelope = exchange.responseBody as ApiResponse<T> | null
         onSuccess((envelope?.data ?? null) as T)
       }
-    } catch {
-      error.value = '网络请求未到达后端。请确认 Spring Boot 已在 8080 端口启动，或切换至「浏览器模拟模式」。'
+    } catch (err) {
+      error.value =
+        err instanceof DOMException && err.name === 'TimeoutError'
+          ? '请求超时（>8s），请检查后端服务状态。'
+          : '网络请求未到达后端。请确认 Spring Boot 已在 8080 端口启动，或切换至「浏览器模拟模式」。'
     } finally {
       pending.value = false
     }

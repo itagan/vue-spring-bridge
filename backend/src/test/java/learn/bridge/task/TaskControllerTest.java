@@ -82,4 +82,24 @@ class TaskControllerTest {
             .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
             .andExpect(jsonPath("$.error.fieldErrors.title").value("请输入任务标题"));
     }
+
+    @Test
+    void filterByDoneAndPatchEdgeCases() throws Exception {
+        mockMvc.perform(get("/api/tasks?done=true"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data[0].done").value(true));
+
+        mockMvc.perform(patch("/api/tasks/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
+
+        mockMvc.perform(patch("/api/tasks/9999")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"done\":true}"))
+            .andExpect(status().isNotFound())
+            .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
+    }
 }

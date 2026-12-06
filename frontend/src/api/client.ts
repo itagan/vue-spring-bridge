@@ -20,6 +20,7 @@ async function sendLiveRequest(
     method,
     headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(8000) : undefined,
   })
   const text = await response.text()
   let responseBody: unknown = null

@@ -15,6 +15,7 @@ let demoTasks: Task[] = [
     done: true,
     priority: 'HIGH',
     createdAt: new Date(Date.now() - 3600_000 * 3).toISOString(),
+    version: 0,
   },
   {
     id: 2,
@@ -22,6 +23,7 @@ let demoTasks: Task[] = [
     done: false,
     priority: 'MEDIUM',
     createdAt: new Date(Date.now() - 3600_000 * 2).toISOString(),
+    version: 0,
   },
   {
     id: 3,
@@ -29,6 +31,7 @@ let demoTasks: Task[] = [
     done: false,
     priority: 'LOW',
     createdAt: new Date(Date.now() - 3600_000).toISOString(),
+    version: 0,
   },
 ]
 
@@ -118,6 +121,7 @@ export async function runDemoCreate(input: CreateTaskRequest): Promise<HttpExcha
     done: false,
     priority,
     createdAt: new Date().toISOString(),
+    version: 0,
   }
   demoTasks.push(created)
   return buildExchange('POST', '/api/tasks', 201, input, okEnvelope(created), start)
@@ -171,6 +175,7 @@ export async function runDemoUpdate(id: number, input: UpdateTaskRequest): Promi
     title: nextTitle,
     done: input.done ?? current.done,
     priority: input.priority ?? current.priority,
+    version: current.version + 1,
   }
   demoTasks[index] = updated
   return buildExchange('PATCH', url, 200, input, okEnvelope(updated), start)

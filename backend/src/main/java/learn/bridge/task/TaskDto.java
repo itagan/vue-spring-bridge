@@ -29,7 +29,8 @@ public final class TaskDto {
         String title,
         boolean done,
         TaskPriority priority,
-        Instant createdAt
+        Instant createdAt,
+        long version
     ) {
         public static TaskResponse from(TaskEntity entity) {
             return new TaskResponse(
@@ -37,7 +38,8 @@ public final class TaskDto {
                 entity.getTitle(),
                 entity.isDone(),
                 entity.getPriority(),
-                entity.getCreatedAt()
+                entity.getCreatedAt(),
+                entity.getVersion()
             );
         }
     }

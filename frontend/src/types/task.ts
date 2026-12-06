@@ -6,6 +6,7 @@ export interface Task {
   done: boolean
   priority: TaskPriority
   createdAt: string
+  version: number
 }
 
 export interface CreateTaskRequest {

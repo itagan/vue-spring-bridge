@@ -4,6 +4,8 @@ import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { runDemoCreate, runDemoDelete, runDemoList, runDemoUpdate } from '@/api/demoApi'
 import { useLearningStore } from '@/stores/useLearningStore'
+import { useTaskStore } from '@/stores/useTaskStore'
+import { buildExecutionTrace } from '@/utils/executionTrace'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
 
@@ -93,5 +95,54 @@ describe('useLearningStore & components', () => {
     store.setDirection('java-to-vue')
     await wrapper.vm.$nextTick()
     expect(wrapper.text()).toBe('SPRINGVUE')
+  })
+})
+
+describe('buildExecutionTrace & useTaskStore', () => {
+  beforeEach(() => {
+    setActivePinia(createPinia())
+  })
+
+  it('builds SQL and trace steps for 400 validation failure and 409 conflict', () => {
+    const trace400 = buildExecutionTrace({
+      method: 'POST',
+      url: '/api/tasks',
+      status: 400,
+      ok: false,
+      mode: 'live',
+      requestId: 'abc',
+      durationMs: 2,
+      requestBody: { title: '' },
+      responseBody: null,
+    })
+    expect(trace400.sql).toContain('未触发数据库查询')
+
+    const trace409 = buildExecutionTrace({
+      method: 'PATCH',
+      url: '/api/tasks/1',
+      status: 409,
+      ok: false,
+      mode: 'live',
+      requestId: 'def',
+      durationMs: 4,
+      requestBody: { done: true },
+      responseBody: null,
+    })
+    expect(trace409.sql).toContain('version = version + 1')
+  })
+
+  it('manages demo tasks, filters, and request history in useTaskStore', async () => {
+    const taskStore = useTaskStore()
+    taskStore.setDemoMode(true)
+    await taskStore.fetchTasks()
+    expect(taskStore.tasks.length).toBeGreaterThanOrEqual(3)
+    expect(taskStore.history.length).toBe(1)
+
+    await taskStore.createTask({ title: 'Store 测试任务', priority: 'HIGH' })
+    expect(taskStore.lastExchange?.status).toBe(201)
+    expect(taskStore.history.length).toBe(2)
+
+    taskStore.filter = 'done'
+    expect(taskStore.filteredTasks.every(t => t.done)).toBe(true)
   })
 })

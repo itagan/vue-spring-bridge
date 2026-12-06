@@ -1,0 +1,119 @@
+import type { HttpExchange } from '@/types/task'
+
+export interface ExecutionTrace {
+  feSteps: string[]
+  beSteps: string[]
+  sql: string
+}
+
+const actionByMethod: Record<HttpExchange['method'], string> = {
+  GET: 'fetchTasks',
+  POST: 'createTask',
+  PATCH: 'updateTask',
+  DELETE: 'deleteTask',
+}
+
+/**
+ * Builds human-readable frontend and backend execution traces + equivalent SQL
+ * for a given HTTP exchange so learners can inspect internal lifecycle steps.
+ */
+export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
+  const feSteps = [
+    `1. Pinia Action (${actionByMethod[ex.method]}) 置 pending = true`,
+    `2. client.ts 发起 ${ex.method} ${ex.url}${ex.mode === 'demo' ? '（浏览器模拟拦截）' : '（经 Vite Proxy 转发至 8080）'}`,
+    ex.ok
+      ? `3. 收到 HTTP ${ex.status}，解包 ApiResponse.data 并响应式更新 tasks 列表`
+      : `3. 收到 HTTP ${ex.status}，提取 ApiResponse.error.message 展示错误提示`,
+    '4. finally 块恢复 pending = false，解除按钮禁用',
+  ]
+
+  if (ex.status === 400) {
+    return {
+      feSteps,
+      beSteps: [
+        '1. RequestTraceFilter 生成 X-Request-Id 并开始计时',
+        '2. Jackson 反序列化 JSON → CreateTaskRequest / UpdateTaskRequest',
+        '3. @Valid 校验失败 → 直接进入 GlobalExceptionHandler.handleValidation',
+        '4. 返回 HTTP 400 与 VALIDATION_ERROR（未进入 Service 与数据库）',
+      ],
+      sql: '-- 未触发数据库查询',
+    }
+  }
+
+  if (ex.status === 404) {
+    return {
+      feSteps,
+      beSteps: [
+        '1. RequestTraceFilter 生成 X-Request-Id 并开始计时',
+        '2. TaskController 路由匹配 → 调用 TaskService (@Transactional)',
+        '3. JPA 查询目标 ID 不存在 → 抛出 ResourceNotFoundException',
+        '4. 事务回滚 → GlobalExceptionHandler 返回 HTTP 404 NOT_FOUND',
+      ],
+      sql: 'SELECT t.id, t.title, t.done, t.priority, t.created_at, t.version FROM tasks t WHERE t.id = ?;',
+    }
+  }
+
+  if (ex.status === 409) {
+    return {
+      feSteps,
+      beSteps: [
+        '1. RequestTraceFilter 生成 X-Request-Id 并开始计时',
+        '2. @Transactional 提交时 @Version 校验失败（并发写冲突）',
+        '3. GlobalExceptionHandler 捕获 ObjectOptimisticLockingFailureException',
+        '4. 返回 HTTP 409 CONFLICT 提示刷新重试',
+      ],
+      sql: 'UPDATE tasks SET ..., version = version + 1 WHERE id = ? AND version = ?; -- 0 rows affected',
+    }
+  }
+
+  if (ex.method === 'GET') {
+    return {
+      feSteps,
+      beSteps: [
+        '1. RequestTraceFilter 注入 X-Request-Id',
+        '2. TaskController.list → TaskService.list (@Transactional(readOnly = true))',
+        '3. TaskRepository 查询 H2 内存表并映射为 List<TaskResponse>',
+        '4. 返回 HTTP 200 ApiResponse.ok(data) 与 X-Duration-Ms',
+      ],
+      sql: ex.url.includes('done=')
+        ? 'SELECT * FROM tasks WHERE done = ? ORDER BY id ASC;'
+        : 'SELECT * FROM tasks ORDER BY id ASC;',
+    }
+  }
+
+  if (ex.method === 'POST') {
+    return {
+      feSteps,
+      beSteps: [
+        '1. RequestTraceFilter 注入 X-Request-Id',
+        '2. @Valid 校验 CreateTaskRequest 通过 → TaskService.create (@Transactional)',
+        '3. Titles.cleanTitle() 去空白 → repository.save(entity) 持久化到 H2',
+        '4. 事务提交 → 返回 HTTP 201 CREATED 与新建 TaskResponse (version=0)',
+      ],
+      sql: 'INSERT INTO tasks (title, done, priority, created_at, version) VALUES (?, false, ?, ?, 0);',
+    }
+  }
+
+  if (ex.method === 'PATCH') {
+    return {
+      feSteps,
+      beSteps: [
+        '1. RequestTraceFilter 注入 X-Request-Id',
+        '2. TaskService.update (@Transactional) 按 ID 查出实体并仅更新非空字段',
+        '3. 事务提交时 Hibernate Dirty Checking 校验 @Version 并触发 UPDATE',
+        '4. 返回 HTTP 200 ApiResponse.ok(updated)',
+      ],
+      sql: 'SELECT * FROM tasks WHERE id = ?;\nUPDATE tasks SET title = ?, done = ?, priority = ?, version = version + 1 WHERE id = ? AND version = ?;',
+    }
+  }
+
+  return {
+    feSteps,
+    beSteps: [
+      '1. RequestTraceFilter 注入 X-Request-Id',
+      '2. TaskService.delete (@Transactional) 确认记录存在后执行删除',
+      '3. 返回 HTTP 204 NO_CONTENT（无响应体）',
+    ],
+    sql: 'DELETE FROM tasks WHERE id = ?;',
+  }
+}

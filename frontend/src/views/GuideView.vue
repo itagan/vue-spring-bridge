@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { glossaryItems } from '@/data/glossary'
 import { filePairs, findProjectFile, projectFiles } from '@/data/projectFiles'
 import { stackComparisons } from '@/data/stackComparisons'
@@ -10,17 +10,33 @@ import type { ContentStage, LearningDirection, LearningStageFilter } from '@/typ
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
 
+type GuideTab = 'pairs' | 'explorer' | 'roadmap' | 'glossary'
+const validTabs: GuideTab[] = ['pairs', 'explorer', 'roadmap', 'glossary']
+
+const route = useRoute()
 const router = useRouter()
 const learning = useLearningStore()
-const mode = ref<'pairs' | 'explorer' | 'roadmap' | 'glossary'>('pairs')
-const activePairId = ref(filePairs[0].id)
 const selectedVueId = ref('fe-store')
 const selectedSpringId = ref('be-controller')
 const glossaryQuery = ref('')
 
-const currentPair = computed(
-  () => filePairs.find(p => p.id === activePairId.value) ?? filePairs[0],
-)
+const mode = computed<GuideTab>(() => {
+  const q = typeof route.query.tab === 'string' ? (route.query.tab as GuideTab) : 'pairs'
+  return validTabs.includes(q) ? q : 'pairs'
+})
+
+function setMode(next: GuideTab) {
+  router.replace({ query: { ...route.query, tab: next } })
+}
+
+function selectPair(id: string) {
+  router.replace({ query: { ...route.query, tab: 'pairs', pair: id } })
+}
+
+const currentPair = computed(() => {
+  const qPair = typeof route.query.pair === 'string' ? route.query.pair : ''
+  return filePairs.find(p => p.id === qPair) ?? filePairs[0]
+})
 const pairVueFile = computed(() => findProjectFile(currentPair.value.vueFileId))
 const pairSpringFile = computed(() => findProjectFile(currentPair.value.springFileId))
 
@@ -103,16 +119,16 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
         <p>直接读取当前仓库真实源码，或按角色/阶段规划学习路线与查询跨端术语。</p>
       </div>
       <div class="guide-tabs" role="tablist" aria-label="浏览模式">
-        <button type="button" class="guide-tab" :aria-pressed="mode === 'pairs'" @click="mode = 'pairs'">
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'pairs'" @click="setMode('pairs')">
           核心文件对照（{{ filePairs.length }} 组）
         </button>
-        <button type="button" class="guide-tab" :aria-pressed="mode === 'explorer'" @click="mode = 'explorer'">
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'explorer'" @click="setMode('explorer')">
           工程浏览器（{{ projectFiles.length }}）
         </button>
-        <button type="button" class="guide-tab" :aria-pressed="mode === 'roadmap'" @click="mode = 'roadmap'">
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'roadmap'" @click="setMode('roadmap')">
           学习路线与进度
         </button>
-        <button type="button" class="guide-tab" :aria-pressed="mode === 'glossary'" @click="mode = 'glossary'">
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'glossary'" @click="setMode('glossary')">
           术语互译词典（{{ glossaryItems.length }}）
         </button>
       </div>
@@ -125,7 +141,7 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
           :key="pair.id"
           type="button"
           :aria-pressed="currentPair.id === pair.id"
-          @click="activePairId = pair.id"
+          @click="selectPair(pair.id)"
         >
           {{ pair.title }}
         </button>
