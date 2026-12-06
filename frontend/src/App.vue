@@ -1,19 +1,32 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { useLearningStore } from '@/stores/useLearningStore'
-import type { LearningDirection, LearningStageFilter } from '@/types/learning'
 import GlobalSearchModal from '@/components/GlobalSearchModal.vue'
 
+const route = useRoute()
 const learning = useLearningStore()
 const searchOpen = ref(false)
 
-const navItems = [
-  { to: '/start', label: '起步工作台' },
-  { to: '/compare', label: '技术栈对比' },
-  { to: '/syntax', label: '语法速查' },
-  { to: '/guide', label: '源码对照' },
-  { to: '/lab', label: '链路实验室' },
+interface NavEntry {
+  to: string
+  label: string
+  tag: string
+  matches: string[]
+}
+
+const navItems: NavEntry[] = [
+  { to: '/start', label: '首页', tag: '始', matches: ['/start'] },
+  { to: '/learn', label: '课程', tag: '学', matches: ['/learn'] },
+  { to: '/cheatsheet', label: '速查', tag: '查', matches: ['/cheatsheet', '/syntax'] },
+  { to: '/engineering', label: '工程', tag: '看', matches: ['/engineering', '/compare'] },
+  { to: '/guide', label: '源码', tag: '看', matches: ['/guide'] },
+  { to: '/lab', label: '实验', tag: '练', matches: ['/lab', '/quiz'] },
 ]
+
+function isNavActive(item: NavEntry): boolean {
+  return item.matches.some(prefix => route.path === prefix || route.path.startsWith(`${prefix}/`))
+}
 
 function onGlobalShortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
@@ -34,61 +47,78 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalShortcut))
   >
     跳到正文
   </a>
+
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand-group">
+      <RouterLink to="/start" class="brand-group" aria-label="返回双向代码课首页">
         <div class="brand-mark" aria-hidden="true">⇄</div>
         <div>
-          <h1 class="brand-title">双向代码课</h1>
-          <div class="brand-sub">Vue 3 + TS × Java 17 + Spring Boot</div>
+          <span class="brand-title">双向代码课</span>
+          <div class="brand-sub">Vue 3 × Spring Boot</div>
         </div>
-      </div>
+      </RouterLink>
 
-      <nav class="main-nav" aria-label="主工作区">
-        <RouterLink v-for="item in navItems" :key="item.to" :to="item.to" class="nav-link">
-          {{ item.label }}
+      <nav class="main-nav" aria-label="主工作区导航">
+        <RouterLink
+          v-for="item in navItems"
+          :key="item.to"
+          :to="item.to"
+          class="nav-link"
+          :class="{ 'is-route-active': isNavActive(item) }"
+        >
+          <span class="nav-mode-dot" aria-hidden="true">{{ item.tag }}</span>
+          <span>{{ item.label }}</span>
         </RouterLink>
       </nav>
 
       <div class="toolbar-controls">
+        <div class="dir-segmented" role="group" aria-label="切换学习方向">
+          <button
+            type="button"
+            class="dir-seg-btn"
+            :aria-pressed="learning.direction === 'vue-to-java'"
+            title="我熟悉前端 Vue/TS，正在学 Java/Spring 后端（熟悉语言在左）"
+            @click="learning.setDirection('vue-to-java')"
+          >
+            前端 → 后端
+          </button>
+          <button
+            type="button"
+            class="dir-seg-btn"
+            :aria-pressed="learning.direction === 'java-to-vue'"
+            title="我熟悉后端 Java/Spring，正在学 Vue 3/TS 前端（熟悉语言在左）"
+            @click="learning.setDirection('java-to-vue')"
+          >
+            后端 → 前端
+          </button>
+        </div>
+
         <button
           type="button"
-          style="padding: 0.36rem 0.65rem; font-size: 0.84rem;"
-          title="全站快速检索 (Ctrl/Cmd + K)"
+          class="toolbar-btn search-trigger-btn"
+          title="全站快速检索课程、速查、语法、工程与源码 (Ctrl/Cmd + K)"
           @click="searchOpen = true"
         >
-          速查 ⌘K
+          <span>搜索</span>
+          <kbd class="kbd-badge">⌘K</kbd>
         </button>
-        <span class="progress-pill" title="已掌握专题或通过自测的数量">
-          进度 <strong>{{ learning.totalCompletedCount }}</strong> 项
-        </span>
-        <select
-          :value="learning.stageFilter"
-          aria-label="学习阶段"
-          style="padding: 0.36rem 0.55rem; font-size: 0.86rem;"
-          @change="learning.setStageFilter(($event.target as HTMLSelectElement).value as LearningStageFilter)"
+
+        <RouterLink
+          to="/learn"
+          class="progress-pill"
+          :title="`当前方向课程完成 ${learning.trackProgress.done}/${learning.trackProgress.total}，累计掌握 ${learning.totalCompletedCount} 项`"
         >
-          <option value="all">全部阶段 (L1-L3)</option>
-          <option value="L1">L1 入门过渡</option>
-          <option value="L2">L2 业务进阶</option>
-          <option value="L3">L3 架构实战</option>
-        </select>
-        <select
-          :value="learning.direction"
-          aria-label="学习视角"
-          style="padding: 0.36rem 0.55rem; font-size: 0.86rem;"
-          @change="learning.setDirection(($event.target as HTMLSelectElement).value as LearningDirection)"
-        >
-          <option value="vue-to-java">Vue → Java</option>
-          <option value="java-to-vue">Java → Vue</option>
-        </select>
+          进度 <strong>{{ learning.trackProgress.done }}/{{ learning.trackProgress.total }}</strong>
+        </RouterLink>
+
         <button
           type="button"
-          style="padding: 0.36rem 0.65rem; font-size: 0.86rem;"
+          class="toolbar-btn"
           :aria-pressed="learning.theme === 'dark'"
+          :title="learning.theme === 'dark' ? '切换为暖白浅色主题' : '切换为护眼深色主题'"
           @click="learning.toggleTheme()"
         >
-          {{ learning.theme === 'dark' ? '浅色' : '深色' }}
+          {{ learning.theme === 'dark' ? '☀️' : '🌙' }}
         </button>
       </div>
     </div>

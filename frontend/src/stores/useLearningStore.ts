@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
+import { flattenLessons } from '@/data/curriculum'
 import type { LearningDirection, LearningStageFilter, ThemeMode } from '@/types/learning'
 
 const STORAGE_KEY = 'vue-spring-bridge:learning:v2'
@@ -10,6 +11,7 @@ interface PersistedState {
   theme: ThemeMode
   completedIds: string[]
   quizPassedIds: string[]
+  lastLessonByDir?: Partial<Record<LearningDirection, string>>
 }
 
 function loadState(): PersistedState {
@@ -19,6 +21,7 @@ function loadState(): PersistedState {
     theme: 'light',
     completedIds: [],
     quizPassedIds: [],
+    lastLessonByDir: {},
   }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -33,6 +36,10 @@ function loadState(): PersistedState {
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
       quizPassedIds: Array.isArray(parsed.quizPassedIds) ? parsed.quizPassedIds : [],
+      lastLessonByDir:
+        parsed.lastLessonByDir && typeof parsed.lastLessonByDir === 'object'
+          ? parsed.lastLessonByDir
+          : {},
     }
   } catch {
     return fallback
@@ -46,9 +53,33 @@ export const useLearningStore = defineStore('learning', () => {
   const theme = ref<ThemeMode>(initial.theme)
   const completedIds = ref<string[]>(initial.completedIds)
   const quizPassedIds = ref<string[]>(initial.quizPassedIds)
+  const lastLessonByDir = ref<Partial<Record<LearningDirection, string>>>(
+    initial.lastLessonByDir ?? {},
+  )
 
   const isVueFirst = computed(() => direction.value === 'vue-to-java')
   const totalCompletedCount = computed(() => new Set([...completedIds.value, ...quizPassedIds.value]).size)
+
+  const trackProgress = computed(() => {
+    const lessons = flattenLessons(direction.value).map(item => item.lesson)
+    const done = lessons.filter(l => completedIds.value.includes(l.id)).length
+    const total = lessons.length
+    const percent = total > 0 ? Math.round((done / total) * 100) : 0
+    const savedId = lastLessonByDir.value[direction.value]
+    const savedLesson = savedId ? lessons.find(l => l.id === savedId) : undefined
+    const firstUnfinished = lessons.find(l => !completedIds.value.includes(l.id))
+    const resumeLesson =
+      savedLesson && !completedIds.value.includes(savedLesson.id)
+        ? savedLesson
+        : (firstUnfinished ?? lessons[0])
+    return {
+      done,
+      total,
+      percent,
+      resumeLesson,
+      hasStarted: done > 0 || Boolean(savedLesson),
+    }
+  })
 
   function applyTheme(next: ThemeMode) {
     if (typeof document !== 'undefined') {
@@ -76,6 +107,19 @@ export const useLearningStore = defineStore('learning', () => {
     }
   }
 
+  function markCompleted(id: string) {
+    if (!completedIds.value.includes(id)) {
+      completedIds.value = [...completedIds.value, id]
+    }
+  }
+
+  function setLastLesson(lessonId: string, dir: LearningDirection = direction.value) {
+    lastLessonByDir.value = {
+      ...lastLessonByDir.value,
+      [dir]: lessonId,
+    }
+  }
+
   function markQuizPassed(id: string) {
     if (!quizPassedIds.value.includes(id)) {
       quizPassedIds.value = [...quizPassedIds.value, id]
@@ -92,11 +136,12 @@ export const useLearningStore = defineStore('learning', () => {
   function resetProgress() {
     completedIds.value = []
     quizPassedIds.value = []
+    lastLessonByDir.value = {}
   }
 
   applyTheme(theme.value)
 
-  watch([direction, stageFilter, theme, completedIds, quizPassedIds], () => {
+  watch([direction, stageFilter, theme, completedIds, quizPassedIds, lastLessonByDir], () => {
     applyTheme(theme.value)
     try {
       const payload: PersistedState = {
@@ -105,6 +150,7 @@ export const useLearningStore = defineStore('learning', () => {
         theme: theme.value,
         completedIds: completedIds.value,
         quizPassedIds: quizPassedIds.value,
+        lastLessonByDir: lastLessonByDir.value,
       }
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
     } catch {
@@ -118,12 +164,16 @@ export const useLearningStore = defineStore('learning', () => {
     theme,
     completedIds,
     quizPassedIds,
+    lastLessonByDir,
     isVueFirst,
     totalCompletedCount,
+    trackProgress,
     toggleTheme,
     setDirection,
     setStageFilter,
     toggleCompleted,
+    markCompleted,
+    setLastLesson,
     markQuizPassed,
     isCompleted,
     resetProgress,

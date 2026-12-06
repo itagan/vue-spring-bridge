@@ -30,6 +30,23 @@ function selectPillar(id: string) {
 <template>
   <section class="split-workspace" aria-label="技术栈深度对比">
     <aside class="sidebar-panel">
+      <div class="subview-switch full-subview-switch" role="navigation" aria-label="工程与架构视图切换">
+        <RouterLink to="/engineering" class="subview-pill">🛠 工程化</RouterLink>
+        <RouterLink to="/compare" class="subview-pill is-active">🏛 架构体系</RouterLink>
+      </div>
+      <div class="sidebar-group-title" style="margin-top: 0;">按阶段过滤专题</div>
+      <div class="local-stage-pills" role="group" aria-label="按阶段筛选对比专题">
+        <button
+          v-for="st in (['all', 'L1', 'L2', 'L3'] as const)"
+          :key="st"
+          type="button"
+          class="mini-stage-btn"
+          :aria-pressed="learning.stageFilter === st"
+          @click="learning.setStageFilter(st)"
+        >
+          {{ st === 'all' ? '全部' : st }}
+        </button>
+      </div>
       <div class="sidebar-group-title">
         {{ learning.stageFilter === 'all' ? '八大核心对比维度' : `${learning.stageFilter} 阶段专题` }}
       </div>

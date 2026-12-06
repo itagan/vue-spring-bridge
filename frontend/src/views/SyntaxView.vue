@@ -48,15 +48,33 @@ const currentTopic = computed(() => {
 <template>
   <section class="split-workspace" aria-label="语法与类型速查">
     <aside class="sidebar-panel">
+      <div class="subview-switch full-subview-switch" role="navigation" aria-label="语法查阅模式切换">
+        <RouterLink to="/cheatsheet" class="subview-pill">⚡ 一行速查</RouterLink>
+        <RouterLink to="/syntax" class="subview-pill is-active">🗂 详解卡片</RouterLink>
+      </div>
       <label style="display: block; margin-bottom: 0.5rem;">
         <span class="sidebar-group-title" style="display: block; margin-top: 0;">搜索 {{ syntaxTopics.length }} 个语法卡片</span>
         <input
           v-model="query"
           type="search"
-          placeholder="搜索 Stream / record..."
+          placeholder="搜索 Stream / record / ===..."
           style="width: 100%;"
         >
       </label>
+
+      <div class="local-stage-pills" role="group" aria-label="按阶段筛选语法卡">
+        <button
+          v-for="st in (['all', 'L1', 'L2', 'L3'] as const)"
+          :key="st"
+          type="button"
+          class="mini-stage-btn"
+          :aria-pressed="learning.stageFilter === st"
+          @click="learning.setStageFilter(st)"
+        >
+          {{ st === 'all' ? '全部' : st }}
+        </button>
+      </div>
+
       <button
         type="button"
         style="width: 100%; font-size: 0.84rem; margin-bottom: 0.35rem;"

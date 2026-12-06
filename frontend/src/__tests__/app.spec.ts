@@ -8,8 +8,15 @@ import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
 import { buildExecutionTrace } from '@/utils/executionTrace'
+import { cheatRows } from '@/data/cheatsheetData'
+import { findLessonById, flattenLessons } from '@/data/curriculum'
+import { engineeringTopics } from '@/data/engineeringTopics'
+import { stackComparisons } from '@/data/stackComparisons'
+import { beToFeQuestions, feToBeQuestions } from '@/data/startContent'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
+import EngineeringTreeCompare from '@/components/EngineeringTreeCompare.vue'
+import QuizCard from '@/components/QuizCard.vue'
 
 describe('demoApi contract', () => {
   it('lists initial tasks with ApiResponse envelope', async () => {
@@ -194,5 +201,75 @@ describe('projectFiles dynamic markers & syntaxTopics coverage', () => {
     expect(syntaxTopics).toHaveLength(58)
     expect(syntaxTopics.some(t => t.group === 'Vue 响应与组件')).toBe(true)
     expect(syntaxTopics[0].why).toBeTruthy()
+  })
+
+  it('validates every block reference across both tailored curriculum tracks and cheatsheet', () => {
+    const syntaxTitles = new Set(syntaxTopics.map(t => t.title))
+    const pillarIds = new Set(stackComparisons.map(p => p.id))
+    const pairIds = new Set(filePairs.map(p => p.id))
+    const engIds = new Set(engineeringTopics.map(e => e.id))
+    const magicIds = new Set([...feToBeQuestions, ...beToFeQuestions].map(m => m.id))
+
+    for (const dir of ['vue-to-java', 'java-to-vue'] as const) {
+      const lessons = flattenLessons(dir)
+      expect(lessons.length).toBeGreaterThanOrEqual(12)
+      for (const { lesson } of lessons) {
+        expect(lesson.bridge.known).toBeTruthy()
+        expect(lesson.bridge.target).toBeTruthy()
+        expect(lesson.blocks.length).toBeGreaterThan(0)
+        for (const blk of lesson.blocks) {
+          if (blk.type === 'syntax') expect(syntaxTitles.has(blk.title)).toBe(true)
+          if (blk.type === 'pillar') expect(pillarIds.has(blk.id)).toBe(true)
+          if (blk.type === 'pair') expect(pairIds.has(blk.id)).toBe(true)
+          if (blk.type === 'eng') expect(engIds.has(blk.id)).toBe(true)
+          if (blk.type === 'magic') expect(magicIds.has(blk.id)).toBe(true)
+        }
+      }
+    }
+
+    for (const row of cheatRows) {
+      if (row.topic) {
+        expect(syntaxTitles.has(row.topic)).toBe(true)
+      }
+    }
+
+    const nav = findLessonById('vue-to-java', 'fe-1-1')
+    expect(nav.prev).toBeNull()
+    expect(nav.next?.id).toBe('fe-1-2')
+  })
+
+  it('tracks curriculum resume progress and supports interactive tree matching & quiz retry', async () => {
+    window.localStorage.clear()
+    setActivePinia(createPinia())
+    const store = useLearningStore()
+    expect(store.trackProgress.done).toBe(0)
+    store.setLastLesson('fe-1-2', 'vue-to-java')
+    expect(store.trackProgress.resumeLesson.id).toBe('fe-1-2')
+    store.markCompleted('fe-1-2')
+    expect(store.trackProgress.done).toBe(1)
+
+    const treeWrapper = mount(EngineeringTreeCompare)
+    expect(treeWrapper.findAll('.tree-node-btn.is-matched').length).toBeGreaterThanOrEqual(2)
+
+    const quizWrapper = mount(QuizCard, {
+      props: {
+        topicId: 'test-q',
+        quiz: {
+          id: 'q1',
+          prompt: '测试问题',
+          options: ['错项', '对项'],
+          correctIndex: 1,
+          explanation: '解析说明',
+        },
+      },
+    })
+    const opts = quizWrapper.findAll('.quiz-option')
+    await opts[0].trigger('click')
+    expect(opts[0].classes()).toContain('is-wrong')
+    expect(store.isCompleted('test-q')).toBe(false)
+
+    await opts[1].trigger('click')
+    expect(opts[1].classes()).toContain('is-correct')
+    expect(store.isCompleted('test-q')).toBe(true)
   })
 })

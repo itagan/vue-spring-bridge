@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useLearningStore } from '@/stores/useLearningStore'
 import type { QuizQuestion } from '@/types/learning'
 
@@ -10,26 +10,53 @@ const props = defineProps<{
 
 const learning = useLearningStore()
 const picked = ref<number | null>(null)
+const showAnswer = ref(false)
 
-watch(() => props.quiz.id, () => {
-  picked.value = null
-})
+watch(
+  () => props.quiz.id,
+  () => {
+    picked.value = null
+    showAnswer.value = false
+  },
+)
+
+const isRight = computed(() => picked.value === props.quiz.correctIndex)
 
 function choose(index: number) {
+  if (picked.value !== null && isRight.value) return
   picked.value = index
   if (index === props.quiz.correctIndex) {
+    showAnswer.value = true
     learning.markQuizPassed(props.topicId)
   }
+}
+
+function resetAttempt() {
+  picked.value = null
+  showAnswer.value = false
 }
 </script>
 
 <template>
   <section class="quiz-card" aria-label="随堂自测">
     <div class="quiz-header">
-      <strong>随堂自测</strong>
-      <span v-if="learning.quizPassedIds.includes(topicId)" class="quiz-badge">已通过</span>
+      <strong>📝 随堂检验</strong>
+      <div class="pill-group">
+        <button
+          v-if="picked !== null && !isRight"
+          type="button"
+          class="btn-ghost"
+          style="padding: 0.18rem 0.55rem; font-size: 0.78rem;"
+          @click="resetAttempt"
+        >
+          重试本题
+        </button>
+        <span v-if="learning.quizPassedIds.includes(topicId)" class="quiz-badge">✓ 已掌握</span>
+      </div>
     </div>
+
     <p class="quiz-prompt">{{ quiz.prompt }}</p>
+
     <div class="quiz-options">
       <button
         v-for="(opt, idx) in quiz.options"
@@ -37,24 +64,38 @@ function choose(index: number) {
         type="button"
         class="quiz-option"
         :class="{
-          'is-correct': picked !== null && idx === quiz.correctIndex,
+          'is-correct': (isRight || showAnswer) && idx === quiz.correctIndex,
           'is-wrong': picked === idx && idx !== quiz.correctIndex,
         }"
         @click="choose(idx)"
       >
-        {{ String.fromCharCode(65 + idx) }}. {{ opt }}
+        <span class="opt-letter">{{ String.fromCharCode(65 + idx) }}</span>
+        <span>{{ opt }}</span>
       </button>
     </div>
-    <p v-if="picked !== null" class="callout-note">
-      <strong>{{ picked === quiz.correctIndex ? '回答正确：' : '再想一想：' }}</strong>
-      {{ quiz.explanation }}
-    </p>
+
+    <div v-if="picked !== null" class="callout-note quiz-feedback">
+      <div>
+        <strong>{{ isRight ? '✓ 回答正确：' : '✗ 再想一想（可点击其他选项重试）：' }}</strong>
+        <span v-if="isRight || showAnswer">{{ quiz.explanation }}</span>
+        <span v-else>这个选项落入了跨端常见误区，试试换一个选项，或点击右侧直接看解析。</span>
+      </div>
+      <button
+        v-if="!isRight && !showAnswer"
+        type="button"
+        class="btn-ghost"
+        style="padding: 0.2rem 0.55rem; font-size: 0.8rem; flex-shrink: 0;"
+        @click="showAnswer = true"
+      >
+        查看解析
+      </button>
+    </div>
   </section>
 </template>
 
 <style scoped>
 .quiz-card {
-  margin-top: 1.25rem;
+  margin-top: 1rem;
   padding: 1rem;
   border-radius: 12px;
   border: 1px solid var(--line);
@@ -65,6 +106,7 @@ function choose(index: number) {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 0.5rem;
   margin-bottom: 0.45rem;
 }
 
@@ -79,7 +121,7 @@ function choose(index: number) {
 
 .quiz-prompt {
   margin: 0 0 0.75rem;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .quiz-options {
@@ -90,6 +132,21 @@ function choose(index: number) {
 .quiz-option {
   text-align: left;
   background: var(--paper);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.opt-letter {
+  display: inline-grid;
+  place-items: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  border-radius: 5px;
+  background: var(--surface);
+  font-size: 0.78rem;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
 .quiz-option.is-correct {
@@ -103,5 +160,12 @@ function choose(index: number) {
   border-color: var(--error-border);
   background: var(--error-bg);
   color: var(--error-ink);
+}
+
+.quiz-feedback {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
 }
 </style>

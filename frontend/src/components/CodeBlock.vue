@@ -7,6 +7,8 @@ import java from 'highlight.js/lib/languages/java'
 import xml from 'highlight.js/lib/languages/xml'
 import json from 'highlight.js/lib/languages/json'
 import bash from 'highlight.js/lib/languages/bash'
+import properties from 'highlight.js/lib/languages/properties'
+import plaintext from 'highlight.js/lib/languages/plaintext'
 import type { CodeLanguage } from '@/types/learning'
 
 hljs.registerLanguage('javascript', javascript)
@@ -15,6 +17,8 @@ hljs.registerLanguage('java', java)
 hljs.registerLanguage('xml', xml)
 hljs.registerLanguage('json', json)
 hljs.registerLanguage('bash', bash)
+hljs.registerLanguage('properties', properties)
+hljs.registerLanguage('plaintext', plaintext)
 
 const props = withDefaults(
   defineProps<{
@@ -32,6 +36,7 @@ const props = withDefaults(
 
 const preRef = ref<HTMLPreElement | null>(null)
 const copied = ref(false)
+const wrapLines = ref(false)
 
 /**
  * Highlights the full source with highlight.js and splits into per-line HTML
@@ -89,16 +94,25 @@ async function copyCode() {
   <div class="code-box">
     <div class="code-box-header">
       <span>{{ title || language.toUpperCase() }}</span>
-      <button
-        v-if="source.trim() && source.trim() !== '无正文'"
-        type="button"
-        class="code-copy-btn"
-        @click="copyCode"
-      >
-        {{ copied ? '已复制' : '复制代码' }}
-      </button>
+      <div v-if="source.trim() && source.trim() !== '无正文'" class="code-header-actions">
+        <button
+          type="button"
+          class="code-copy-btn"
+          :aria-pressed="wrapLines"
+          @click="wrapLines = !wrapLines"
+        >
+          {{ wrapLines ? '✓ 自动换行' : '换行' }}
+        </button>
+        <button
+          type="button"
+          class="code-copy-btn"
+          @click="copyCode"
+        >
+          {{ copied ? '✓ 已复制' : '复制' }}
+        </button>
+      </div>
     </div>
-    <pre ref="preRef" class="code-pre" tabindex="0"><code><span
+    <pre ref="preRef" class="code-pre" :class="{ 'is-wrapped': wrapLines }" tabindex="0"><code><span
       v-for="(lineHtml, idx) in highlightedLines"
       :key="idx"
       class="code-line"

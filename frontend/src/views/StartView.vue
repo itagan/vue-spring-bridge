@@ -1,28 +1,19 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { stackComparisons } from '@/data/stackComparisons'
+import { flattenLessons, getTrack, tracks } from '@/data/curriculum'
 import { beToFeQuestions, feToBeQuestions } from '@/data/startContent'
-import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
-import type { ContentStage, LearningDirection, LearningStageFilter, QuizQuestion } from '@/types/learning'
+import type { LearningDirection } from '@/types/learning'
 import CodeBlock from '@/components/CodeBlock.vue'
-import QuizCard from '@/components/QuizCard.vue'
-
-interface AggregatedQuiz {
-  topicId: string
-  stage: ContentStage
-  sourceTitle: string
-  quiz: QuizQuestion
-}
 
 const router = useRouter()
 const learning = useLearningStore()
+const confirmReset = ref(false)
 const magicTab = ref<'fe-to-be' | 'be-to-fe'>(learning.isVueFirst ? 'fe-to-be' : 'be-to-fe')
 const activeMagicIdx = ref(0)
-const quizStage = ref<LearningStageFilter>('all')
-const onlyUnpassedQuiz = ref(false)
-const quizIndex = ref(0)
+
+const activeTrack = computed(() => getTrack(learning.direction))
 
 const activeQuestions = computed(() =>
   magicTab.value === 'fe-to-be' ? feToBeQuestions : beToFeQuestions,
@@ -44,129 +35,235 @@ function switchMagicTab(next: 'fe-to-be' | 'be-to-fe') {
   activeMagicIdx.value = 0
 }
 
-const allQuizzes = computed<AggregatedQuiz[]>(() => [
-  ...stackComparisons.map(p => ({
-    topicId: p.id,
-    stage: p.stage,
-    sourceTitle: `专题 · ${p.title}`,
-    quiz: p.quiz,
-  })),
-  ...syntaxTopics
-    .filter((t): t is typeof t & { quiz: QuizQuestion } => Boolean(t.quiz))
-    .map(t => ({
-      topicId: t.id,
-      stage: t.stage,
-      sourceTitle: `语法 · ${t.title}`,
-      quiz: t.quiz,
-    })),
-])
-
-const stageQuizzes = computed(() =>
-  quizStage.value === 'all'
-    ? allQuizzes.value
-    : allQuizzes.value.filter(q => q.stage === quizStage.value),
-)
-
-const filteredQuizzes = computed(() =>
-  onlyUnpassedQuiz.value
-    ? stageQuizzes.value.filter(q => !learning.quizPassedIds.includes(q.topicId))
-    : stageQuizzes.value,
-)
-
-const passedQuizCount = computed(
-  () => stageQuizzes.value.filter(q => learning.quizPassedIds.includes(q.topicId)).length,
-)
-
-const currentQuiz = computed(
-  () => filteredQuizzes.value[quizIndex.value % Math.max(1, filteredQuizzes.value.length)] ?? null,
-)
-
-function setQuizStage(next: LearningStageFilter) {
-  quizStage.value = next
-  quizIndex.value = 0
+function statsForDirection(dir: LearningDirection) {
+  const lessons = flattenLessons(dir).map(x => x.lesson)
+  const done = lessons.filter(l => learning.isCompleted(l.id)).length
+  const savedId = learning.lastLessonByDir[dir]
+  const saved = savedId ? lessons.find(l => l.id === savedId) : undefined
+  const nextLesson =
+    saved && !learning.isCompleted(saved.id)
+      ? saved
+      : (lessons.find(l => !learning.isCompleted(l.id)) ?? lessons[0])
+  return {
+    done,
+    total: lessons.length,
+    percent: Math.round((done / lessons.length) * 100),
+    nextLesson,
+    started: done > 0 || Boolean(saved),
+  }
 }
 
-function startPath(direction: LearningDirection, stage: ContentStage, routePath: string) {
-  learning.setDirection(direction)
-  learning.setStageFilter(stage)
-  router.push(routePath)
+function chooseAndStart(dir: LearningDirection, lessonId?: string) {
+  learning.setDirection(dir)
+  const target = lessonId ?? statsForDirection(dir).nextLesson.id
+  router.push({ name: 'learn', params: { lessonId: target } })
 }
 
-function stageProgress(stage: ContentStage) {
-  const ids = [
-    ...stackComparisons.filter(p => p.stage === stage).map(p => p.id),
-    ...syntaxTopics.filter(t => t.stage === stage).map(t => t.id),
-  ]
-  const done = ids.filter(id => learning.isCompleted(id)).length
-  return { done, total: ids.length }
+function selectRoleOnly(dir: LearningDirection) {
+  learning.setDirection(dir)
+}
+
+function handleReset() {
+  if (!confirmReset.value) {
+    confirmReset.value = true
+    setTimeout(() => {
+      confirmReset.value = false
+    }, 3500)
+    return
+  }
+  learning.resetProgress()
+  confirmReset.value = false
 }
 </script>
 
 <template>
-  <div style="display: grid; gap: 1.25rem;">
-    <section class="card" aria-label="起步工作台">
+  <div class="home-stack">
+    <!-- 1. 角色方向选择与一键进入课堂 -->
+    <section class="card hero-card" aria-label="选择你的学习起点">
       <div class="section-header">
         <div>
-          <h2>选择你的全栈起点</h2>
-          <p>无论你是前端转后端，还是后端转前端，先选定身份与阶段，再按图索骥。</p>
+          <h2>用你已经掌握的技术栈，快速打通对岸核心体系</h2>
+          <p>
+            全站围绕同一个可运行的「任务清单」全栈工程，把<strong>你熟悉的语言永远排在左侧</strong>，逐层映射到未知技术栈。
+          </p>
         </div>
-        <div class="pill-group">
-          <span v-for="st in (['L1', 'L2', 'L3'] as const)" :key="st" class="progress-pill">
-            <span class="stage-badge" :class="'stage-' + st">{{ st }}</span>
-            {{ stageProgress(st).done }}/{{ stageProgress(st).total }}
-          </span>
+        <div v-if="learning.totalCompletedCount > 0" class="pill-group">
+          <span class="progress-pill">累计掌握 <strong>{{ learning.totalCompletedCount }}</strong> 项</span>
           <button
-            v-if="learning.totalCompletedCount > 0"
             type="button"
-            class="btn-ghost"
-            style="font-size: 0.8rem; padding: 0.3rem 0.6rem;"
-            @click="learning.resetProgress()"
+            :class="confirmReset ? 'btn-warn' : 'btn-ghost'"
+            @click="handleReset"
           >
-            重置进度
+            {{ confirmReset ? '再次点击确认清空进度' : '重置进度' }}
           </button>
         </div>
       </div>
 
       <div class="dual-grid">
-        <div class="role-box" :class="{ 'is-active-role': learning.isVueFirst }">
-          <div class="side-badge">我是前端开发者 · 学习 Java & Spring Boot</div>
-          <p class="role-desc">从 JS/TS 与 Vue 思维出发，对照理解强类型、Spring IoC、JPA 持久化与并发安全。</p>
-          <div class="pill-group" style="margin-top: auto;">
-            <button type="button" class="primary" @click="startPath('vue-to-java', 'L1', '/syntax')">
-              L1 入门：基础语法
+        <!-- 前端学后端卡 -->
+        <div
+          class="role-card"
+          :class="{ 'is-active-role': learning.isVueFirst }"
+          @click="selectRoleOnly('vue-to-java')"
+        >
+          <div class="role-card-top">
+            <span class="side-badge">路线 A · 我是前端开发者</span>
+            <span class="role-stat">
+              {{ statsForDirection('vue-to-java').done }}/{{ statsForDirection('vue-to-java').total }} 课
+            </span>
+          </div>
+          <h3>从 Vue 3 / TS 入门 Java 17 & Spring Boot</h3>
+          <p class="role-desc">{{ tracks['vue-to-java'].promise }}</p>
+          <div class="progress-track">
+            <div
+              class="progress-fill"
+              :style="{ width: `${statsForDirection('vue-to-java').percent}%` }"
+            />
+          </div>
+          <div class="role-actions" @click.stop>
+            <button
+              type="button"
+              class="primary"
+              @click="chooseAndStart('vue-to-java')"
+            >
+              {{
+                statsForDirection('vue-to-java').started
+                  ? `继续：${statsForDirection('vue-to-java').nextLesson.title.slice(0, 14)}… →`
+                  : '开始第 1 课：强类型与变量 →'
+              }}
             </button>
-            <button type="button" @click="startPath('vue-to-java', 'L2', '/compare')">
-              L2 进阶：状态与接口
-            </button>
-            <button type="button" @click="startPath('vue-to-java', 'L3', '/compare')">
-              L3 实战：并发与性能
+            <button
+              type="button"
+              @click="learning.setDirection('vue-to-java'); router.push('/engineering')"
+            >
+              看 Maven 工程化
             </button>
           </div>
         </div>
 
-        <div class="role-box" :class="{ 'is-active-role': !learning.isVueFirst }">
-          <div class="side-badge">我是后端开发者 · 学习 Vue 3 & TS 工程</div>
-          <p class="role-desc">从 Java 与 Spring 经验出发，快速掌握组件响应式、Pinia 状态、TS 类型擦除与 Vite。</p>
-          <div class="pill-group" style="margin-top: auto;">
-            <button type="button" class="primary" @click="startPath('java-to-vue', 'L1', '/compare')">
-              L1 入门：技术栈对照
+        <!-- 后端学前端卡 -->
+        <div
+          class="role-card"
+          :class="{ 'is-active-role': !learning.isVueFirst }"
+          @click="selectRoleOnly('java-to-vue')"
+        >
+          <div class="role-card-top">
+            <span class="side-badge">路线 B · 我是后端开发者</span>
+            <span class="role-stat">
+              {{ statsForDirection('java-to-vue').done }}/{{ statsForDirection('java-to-vue').total }} 课
+            </span>
+          </div>
+          <h3>从 Java / Spring 入门 Vue 3 & TS 工程体系</h3>
+          <p class="role-desc">{{ tracks['java-to-vue'].promise }}</p>
+          <div class="progress-track">
+            <div
+              class="progress-fill"
+              :style="{ width: `${statsForDirection('java-to-vue').percent}%` }"
+            />
+          </div>
+          <div class="role-actions" @click.stop>
+            <button
+              type="button"
+              class="primary"
+              @click="chooseAndStart('java-to-vue')"
+            >
+              {{
+                statsForDirection('java-to-vue').started
+                  ? `继续：${statsForDirection('java-to-vue').nextLesson.title.slice(0, 14)}… →`
+                  : '开始第 1 课：事件循环与作用域 →'
+              }}
             </button>
-            <button type="button" @click="startPath('java-to-vue', 'L2', '/guide')">
-              L2 进阶：真实源码
-            </button>
-            <button type="button" @click="startPath('java-to-vue', 'L3', '/lab')">
-              L3 实战：请求链路
+            <button
+              type="button"
+              @click="learning.setDirection('java-to-vue'); router.push('/engineering')"
+            >
+              看 Vite 工程化
             </button>
           </div>
         </div>
       </div>
     </section>
 
+    <!-- 2. 当前方向 7 大核心模块全景路线图 -->
+    <section class="card" aria-label="系统化课程路线图">
+      <div class="section-header">
+        <div>
+          <h3>{{ activeTrack.label }} · 7 步通关路线图</h3>
+          <p>按认识规律编排：心智切换 → 语言建模 → 异步并发 → 工程化 → 框架核心 → 状态与存储 → 联调部署。</p>
+        </div>
+        <button
+          type="button"
+          class="primary"
+          @click="chooseAndStart(learning.direction)"
+        >
+          进入沉浸式课堂 →
+        </button>
+      </div>
+
+      <div class="roadmap-grid">
+        <article
+          v-for="mod in activeTrack.modules"
+          :key="mod.id"
+          class="roadmap-mod-card"
+        >
+          <div class="roadmap-mod-head">
+            <strong>{{ mod.title }}</strong>
+            <span class="mod-pill">
+              {{ mod.lessons.filter(l => learning.isCompleted(l.id)).length }}/{{ mod.lessons.length }}
+            </span>
+          </div>
+          <p class="roadmap-mod-desc">{{ mod.summary }}</p>
+          <div class="roadmap-lessons">
+            <button
+              v-for="les in mod.lessons"
+              :key="les.id"
+              type="button"
+              class="lesson-chip"
+              :class="{ 'is-done': learning.isCompleted(les.id) }"
+              @click="chooseAndStart(learning.direction, les.id)"
+            >
+              <span class="stage-badge" :class="'stage-' + les.stage">{{ les.stage }}</span>
+              <span class="lesson-chip-title">{{ les.title }}</span>
+              <span v-if="learning.isCompleted(les.id)" class="check-dot">✓</span>
+            </button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- 3. 按需查阅与动手实操快捷矩阵（查 / 看 / 练） -->
+    <section class="quick-modes-grid" aria-label="快速查阅与实验室入口">
+      <RouterLink to="/cheatsheet" class="mode-card">
+        <span class="mode-tag">秒查 · Cheatsheet</span>
+        <strong>一行式语法与写法对照表</strong>
+        <p>把 TS/Vue 与 Java/Spring 高频写法浓缩成一张可搜表格，写业务卡壳时 3 秒复制。</p>
+      </RouterLink>
+
+      <RouterLink to="/engineering" class="mode-card">
+        <span class="mode-tag">全局 · Engineering</span>
+        <strong>Vue 工程化 ↔ Spring 工程化</strong>
+        <p>交互式双目录树联动、package.json vs pom.xml、Vite vs Maven 生命周期与部署。</p>
+      </RouterLink>
+
+      <RouterLink to="/guide" class="mode-card">
+        <span class="mode-tag">实战 · Live Source</span>
+        <strong>24 个真实仓库源码并排走读</strong>
+        <p>直接读取当前项目前后端真实代码，动态行号高亮 DTO、拦截器、事务与测试。</p>
+      </RouterLink>
+
+      <RouterLink to="/lab" class="mode-card">
+        <span class="mode-tag">动手 · Full-Stack Lab</span>
+        <strong>6 阶段请求链路与 SQL 实验室</strong>
+        <p>内置模拟与真实 8080 双模式，亲手触发 CRUD、400 校验与 409 乐观锁冲突。</p>
+      </RouterLink>
+    </section>
+
+    <!-- 4. 初学者必解：跨端黑魔法拆解 -->
     <section class="card" aria-label="初学者必解：框架黑魔法拆解">
       <div class="section-header">
         <div>
-          <h3>初学者必解：跨端“黑魔法”拆解</h3>
-          <p>点击左侧问题，一次聚焦一个核心机制（不再同时平铺大量代码块）。</p>
+          <h3>初学者高频困惑：跨端“黑魔法”一针见血拆解</h3>
+          <p>刚看对岸代码觉得“怎么没调用就自动跑了？”——先点开这几个机制建立直觉。</p>
         </div>
         <div class="pill-group" role="tablist">
           <button
@@ -174,14 +271,14 @@ function stageProgress(stage: ContentStage) {
             :aria-pressed="magicTab === 'fe-to-be'"
             @click="switchMagicTab('fe-to-be')"
           >
-            前端学后端必问 ({{ feToBeQuestions.length }})
+            前端看后端必问 ({{ feToBeQuestions.length }})
           </button>
           <button
             type="button"
             :aria-pressed="magicTab === 'be-to-fe'"
             @click="switchMagicTab('be-to-fe')"
           >
-            后端学前端必问 ({{ beToFeQuestions.length }})
+            后端看前端必问 ({{ beToFeQuestions.length }})
           </button>
         </div>
       </div>
@@ -207,85 +304,202 @@ function stageProgress(stage: ContentStage) {
         </article>
       </div>
     </section>
-
-    <section class="card" aria-label="分阶段能力闯关自测">
-      <div class="section-header">
-        <div>
-          <h3>分阶段能力闯关自测（{{ passedQuizCount }} / {{ stageQuizzes.length }} 已通过）</h3>
-          <p>汇总全站核心对比、语法陷阱与代码输出预测题，检验是否真正掌握。</p>
-        </div>
-        <div class="pill-group" role="group" aria-label="题目阶段筛选">
-          <button
-            v-for="st in (['all', 'L1', 'L2', 'L3'] as const)"
-            :key="st"
-            type="button"
-            :aria-pressed="quizStage === st"
-            @click="setQuizStage(st)"
-          >
-            {{ st === 'all' ? '全部' : st }}
-          </button>
-          <button
-            type="button"
-            :aria-pressed="onlyUnpassedQuiz"
-            @click="onlyUnpassedQuiz = !onlyUnpassedQuiz; quizIndex = 0"
-          >
-            {{ onlyUnpassedQuiz ? '✓ 仅看未通过' : '只看未通过' }}
-          </button>
-        </div>
-      </div>
-
-      <template v-if="currentQuiz">
-        <div class="pill-group" style="justify-content: space-between; margin-bottom: 0.5rem;">
-          <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
-            <span class="stage-badge" :class="'stage-' + currentQuiz.stage">{{ currentQuiz.stage }}</span>
-            <strong>{{ currentQuiz.sourceTitle }}</strong>
-            <span style="font-size: 0.85rem; color: var(--muted);">
-              （第 {{ (quizIndex % filteredQuizzes.length) + 1 }} / {{ filteredQuizzes.length }} 题）
-            </span>
-          </span>
-          <div class="pill-group">
-            <button
-              type="button"
-              class="btn-ghost"
-              @click="quizIndex = (quizIndex - 1 + filteredQuizzes.length) % filteredQuizzes.length"
-            >
-              上一题
-            </button>
-            <button
-              type="button"
-              class="primary"
-              @click="quizIndex = (quizIndex + 1) % filteredQuizzes.length"
-            >
-              下一题
-            </button>
-          </div>
-        </div>
-        <QuizCard :quiz="currentQuiz.quiz" :topic-id="currentQuiz.topicId" />
-      </template>
-      <p v-else class="callout-note">当前阶段的所有自测题已全部通过！</p>
-    </section>
   </div>
 </template>
 
 <style scoped>
-.role-box {
-  padding: 1.1rem;
+.home-stack {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.role-card {
+  padding: 1.2rem;
+  border-radius: 13px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.role-card:hover {
+  border-color: var(--green-border);
+}
+
+.role-card.is-active-role {
+  border-color: var(--green);
+  background: color-mix(in srgb, var(--green-soft) 42%, var(--paper));
+}
+
+.role-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.role-stat {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.role-card h3 {
+  margin: 0;
+  font-size: 1.18rem;
+}
+
+.role-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+.progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--line);
+  overflow: hidden;
+  margin: 0.15rem 0;
+}
+
+.progress-fill {
+  height: 100%;
+  background: var(--green);
+  transition: width 0.25s ease;
+}
+
+.role-actions {
+  margin-top: auto;
+  padding-top: 0.25rem;
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.95rem;
+}
+
+.roadmap-mod-card {
+  padding: 1rem;
   border-radius: 12px;
   border: 1px solid var(--line);
   background: var(--surface);
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.55rem;
+  min-width: 0;
+  overflow: hidden;
 }
 
-.role-box.is-active-role {
-  border-color: var(--green);
-  background: color-mix(in srgb, var(--green-soft) 40%, var(--paper));
+.roadmap-mod-card:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
-.role-desc {
+.roadmap-mod-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.mod-pill {
+  font-size: 0.75rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.roadmap-mod-desc {
   margin: 0;
-  font-size: 0.92rem;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.roadmap-lessons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: auto;
+  min-width: 0;
+}
+
+.roadmap-mod-card:last-child:nth-child(odd) .roadmap-lessons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.lesson-chip {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.44rem 0.65rem;
+  background: var(--paper);
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.lesson-chip.is-done {
+  border-color: var(--green-border);
+}
+
+.lesson-chip-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.quick-modes-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.mode-card {
+  padding: 1.05rem;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+
+.mode-card:hover {
+  border-color: var(--green);
+  transform: translateY(-1px);
+}
+
+.mode-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--green);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.mode-card p {
+  margin: 0;
+  font-size: 0.84rem;
   color: var(--muted);
 }
 
@@ -318,8 +532,17 @@ function stageProgress(stage: ContentStage) {
   color: var(--muted);
 }
 
+@media (max-width: 1024px) {
+  .quick-modes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
-  .magic-split {
+  .magic-split,
+  .quick-modes-grid,
+  .roadmap-grid,
+  .roadmap-mod-card:last-child:nth-child(odd) .roadmap-lessons {
     grid-template-columns: 1fr;
   }
 }

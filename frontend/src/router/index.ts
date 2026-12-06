@@ -13,6 +13,21 @@ export const router = createRouter({
       component: () => import('@/views/StartView.vue'),
     },
     {
+      path: '/learn/:lessonId?',
+      name: 'learn',
+      component: () => import('@/views/LearnView.vue'),
+    },
+    {
+      path: '/cheatsheet',
+      name: 'cheatsheet',
+      component: () => import('@/views/CheatsheetView.vue'),
+    },
+    {
+      path: '/engineering',
+      name: 'engineering',
+      component: () => import('@/views/EngineeringView.vue'),
+    },
+    {
       path: '/compare',
       name: 'compare',
       component: () => import('@/views/CompareView.vue'),
@@ -31,6 +46,11 @@ export const router = createRouter({
       path: '/lab',
       name: 'lab',
       component: () => import('@/views/LabView.vue'),
+    },
+    {
+      path: '/quiz',
+      name: 'quiz',
+      component: () => import('@/views/QuizView.vue'),
     },
   ],
   scrollBehavior() {

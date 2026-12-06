@@ -37,7 +37,11 @@ onMounted(() => {
           <h2>业务链路实验室</h2>
           <p>点击下方任意环节查看对应层源码（动态定位关键行），并在控制台发送真实或模拟请求。</p>
         </div>
-        <div class="pill-group" role="group" aria-label="运行模式">
+        <div class="pill-group" role="group" aria-label="运行模式与实战切换">
+          <div class="subview-switch" role="navigation" aria-label="实验与测验切换">
+            <RouterLink to="/lab" class="subview-pill is-active">🔬 链路实验</RouterLink>
+            <RouterLink to="/quiz" class="subview-pill">🎯 闯关测验</RouterLink>
+          </div>
           <button
             type="button"
             :disabled="store.isPagesBuild"

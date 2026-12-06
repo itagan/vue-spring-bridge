@@ -1,10 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { cheatRows } from '@/data/cheatsheetData'
+import { flattenLessons } from '@/data/curriculum'
+import { engineeringTopics } from '@/data/engineeringTopics'
 import { glossaryItems } from '@/data/glossary'
 import { projectFiles } from '@/data/projectFiles'
 import { stackComparisons } from '@/data/stackComparisons'
 import { syntaxTopics } from '@/data/syntaxTopics'
+import { useLearningStore } from '@/stores/useLearningStore'
 
 const props = defineProps<{
   open: boolean
@@ -16,21 +20,48 @@ const emit = defineEmits<{
 
 interface SearchResult {
   id: string
-  kind: '专题' | '语法' | '术语' | '源码'
+  kind: '课程' | '速查' | '工程' | '专题' | '语法' | '术语' | '源码'
+  badgeClass: 'stage-L1' | 'stage-L2' | 'stage-L3'
   title: string
   subtitle: string
-  to: { path: string; query?: Record<string, string> }
+  to: { path?: string; name?: string; params?: Record<string, string>; query?: Record<string, string> }
 }
 
 const router = useRouter()
+const learning = useLearningStore()
 const query = ref('')
 const activeIdx = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 const allItems = computed<SearchResult[]>(() => [
+  ...flattenLessons(learning.direction).map(({ lesson, moduleTitle }) => ({
+    id: `les-${lesson.id}`,
+    kind: '课程' as const,
+    badgeClass: 'stage-L1' as const,
+    title: `${lesson.stage} · ${lesson.title}`,
+    subtitle: `${moduleTitle} · 类比：${lesson.bridge.known} ⇄ ${lesson.bridge.target}`,
+    to: { name: 'learn', params: { lessonId: lesson.id } },
+  })),
+  ...cheatRows.map(c => ({
+    id: `ch-${c.id}`,
+    kind: '速查' as const,
+    badgeClass: 'stage-L2' as const,
+    title: `${c.concept}`,
+    subtitle: `${c.ts}  ⇄  ${c.java}`,
+    to: { path: '/cheatsheet' },
+  })),
+  ...engineeringTopics.map(e => ({
+    id: `eng-${e.id}`,
+    kind: '工程' as const,
+    badgeClass: 'stage-L2' as const,
+    title: `${e.icon} ${e.title}`,
+    subtitle: e.subtitle,
+    to: { path: '/engineering', query: { topic: e.id } },
+  })),
   ...stackComparisons.map(p => ({
     id: `p-${p.id}`,
     kind: '专题' as const,
+    badgeClass: 'stage-L3' as const,
     title: `${p.stage} · ${p.title}`,
     subtitle: p.subtitle,
     to: { path: '/compare', query: { pillar: p.id } },
@@ -38,13 +69,15 @@ const allItems = computed<SearchResult[]>(() => [
   ...syntaxTopics.map(t => ({
     id: `s-${t.id}`,
     kind: '语法' as const,
+    badgeClass: 'stage-L1' as const,
     title: `${t.title}（${t.group}）`,
-    subtitle: t.scenario,
+    subtitle: `${t.scenario} · ${t.note}`,
     to: { path: '/syntax', query: { topic: t.id } },
   })),
   ...glossaryItems.map(g => ({
     id: `g-${g.id}`,
     kind: '术语' as const,
+    badgeClass: 'stage-L2' as const,
     title: `${g.frontendTerm} ↔ ${g.backendTerm}`,
     subtitle: g.explanation,
     to: { path: '/guide', query: { tab: 'glossary' } },
@@ -52,6 +85,7 @@ const allItems = computed<SearchResult[]>(() => [
   ...projectFiles.map(f => ({
     id: `f-${f.id}`,
     kind: '源码' as const,
+    badgeClass: 'stage-L3' as const,
     title: f.path,
     subtitle: f.role,
     to: {
@@ -71,7 +105,7 @@ const results = computed(() => {
         `${item.kind} ${item.title} ${item.subtitle}`.toLowerCase().includes(term),
       )
     : allItems.value.slice(0, 12)
-  return list.slice(0, 16)
+  return list.slice(0, 18)
 })
 
 watch(
@@ -118,14 +152,21 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 
 <template>
   <Teleport to="body">
-    <div v-if="open" class="search-backdrop" role="dialog" aria-modal="true" aria-label="全站快速检索" @click.self="emit('close')">
+    <div
+      v-if="open"
+      class="search-backdrop"
+      role="dialog"
+      aria-modal="true"
+      aria-label="全站快速检索"
+      @click.self="emit('close')"
+    >
       <div class="search-modal">
         <div class="search-input-row">
           <input
             ref="inputRef"
             v-model="query"
             type="search"
-            placeholder="搜索专题、58张语法卡、术语或 24 个源码文件（↑↓ 选择，Enter 跳转）"
+            placeholder="搜课程、一行速查、工程化、58张语法卡或真实源码（如 pom.xml / Stream / ref / 乐观锁）"
           >
           <button type="button" class="btn-ghost" @click="emit('close')">Esc</button>
         </div>
@@ -139,7 +180,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
               @mouseenter="activeIdx = idx"
               @click="selectItem(item)"
             >
-              <span class="stage-badge stage-L1">{{ item.kind }}</span>
+              <span class="stage-badge" :class="item.badgeClass">{{ item.kind }}</span>
               <div class="search-item-text">
                 <strong>{{ item.title }}</strong>
                 <span>{{ item.subtitle }}</span>
@@ -147,7 +188,9 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             </button>
           </li>
         </ul>
-        <p v-else class="callout-note" style="margin: 0.75rem;">没有找到匹配的内容，试试「乐观锁」、「ref」、「TaskController」。</p>
+        <p v-else class="callout-note" style="margin: 0.75rem;">
+          没有找到匹配内容，试试搜索「equals」、「pom.xml」、「ref」、「乐观锁」或「TaskController」。
+        </p>
       </div>
     </div>
   </Teleport>
@@ -163,11 +206,11 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  padding-top: 10vh;
+  padding-top: 9vh;
 }
 
 .search-modal {
-  width: min(44rem, 92vw);
+  width: min(46rem, 94vw);
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: 14px;
@@ -190,10 +233,10 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   list-style: none;
   margin: 0;
   padding: 0.45rem;
-  max-height: 55vh;
+  max-height: 58vh;
   overflow-y: auto;
   display: grid;
-  gap: 0.25rem;
+  gap: 0.2rem;
 }
 
 .search-item {
@@ -212,13 +255,18 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
 }
 
 .search-item-text {
+  flex: 1;
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
 }
 
 .search-item-text strong {
-  font-size: 0.92rem;
+  font-size: 0.91rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .search-item-text span {

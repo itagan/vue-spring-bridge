@@ -2,7 +2,15 @@ export type LearningDirection = 'vue-to-java' | 'java-to-vue'
 export type ContentStage = 'L1' | 'L2' | 'L3'
 export type LearningStageFilter = 'all' | ContentStage
 export type ThemeMode = 'light' | 'dark'
-export type CodeLanguage = 'typescript' | 'javascript' | 'java' | 'xml' | 'json' | 'bash'
+export type CodeLanguage =
+  | 'typescript'
+  | 'javascript'
+  | 'java'
+  | 'xml'
+  | 'json'
+  | 'bash'
+  | 'properties'
+  | 'plaintext'
 
 export interface QuizQuestion {
   id: string
@@ -70,6 +78,88 @@ export interface FilePair {
   springHint?: string
   vueFocusMarker?: string
   springFocusMarker?: string
+}
+
+export interface CodeSample {
+  title: string
+  lang: CodeLanguage
+  code: string
+}
+
+/** 工程化对照主题（Vue 工程 ↔ Spring 工程） */
+export interface EngTopic {
+  id: string
+  icon: string
+  title: string
+  subtitle: string
+  summary: string
+  rows: ComparisonRow[]
+  vueCode?: CodeSample
+  springCode?: CodeSample
+  pitfalls?: string[]
+  relatedPairId?: string
+}
+
+export interface EngTreeNode {
+  name: string
+  depth: number
+  kind: 'dir' | 'file' | 'external'
+  note: string
+  /** 对应关系键：两侧拥有相同键的节点互为对照 */
+  match?: string[]
+}
+
+/** 速查表的一行：一个概念，两种写法 */
+export interface CheatRow {
+  id: string
+  category: string
+  concept: string
+  ts: string
+  java: string
+  note?: string
+  /** 语法卡标题，用于跳转详解 */
+  topic?: string
+}
+
+/** 课程内容块 */
+export type LessonBlock =
+  | { type: 'syntax'; title: string }
+  | { type: 'pillar'; id: string }
+  | { type: 'pair'; id: string }
+  | { type: 'eng'; id: string }
+  | { type: 'magic'; id: string }
+  | { type: 'tree' }
+  | { type: 'cheat'; category: string }
+  | { type: 'lab'; steps: string[] }
+  | { type: 'playbook' }
+
+export interface Lesson {
+  id: string
+  title: string
+  stage: ContentStage
+  minutes: number
+  goals: string[]
+  /** 类比桥：你已经会的 → 这里对应的 */
+  bridge: { known: string; target: string; explain: string }
+  blocks: LessonBlock[]
+  takeaways: string[]
+}
+
+export interface CourseModule {
+  id: string
+  title: string
+  summary: string
+  lessons: Lesson[]
+}
+
+export interface Track {
+  id: LearningDirection
+  label: string
+  audience: string
+  promise: string
+  knownLang: string
+  targetLang: string
+  modules: CourseModule[]
 }
 
 export interface PipelineStage {
