@@ -340,6 +340,46 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
             </tbody>
           </table>
         </div>
+
+        <div>
+          <h3 style="margin: 0 0 0.5rem;">前后端常用工程与调试命令速查</h3>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>场景</th>
+                <th>{{ learning.isVueFirst ? '前端 (npm / Vite / Vitest)' : '后端 (Maven / Spring Boot)' }}</th>
+                <th>{{ learning.isVueFirst ? '后端 (Maven / Spring Boot)' : '前端 (npm / Vite / Vitest)' }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-nowrap"><strong>安装与依赖树</strong></td>
+                <td><code>{{ learning.isVueFirst ? 'npm ci && npm ls --depth=0' : 'mvn -f backend/pom.xml dependency:tree' }}</code></td>
+                <td><code>{{ learning.isVueFirst ? 'mvn -f backend/pom.xml dependency:tree' : 'npm ci && npm ls --depth=0' }}</code></td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>本地开发启动</strong></td>
+                <td><code>{{ learning.isVueFirst ? 'npm --prefix frontend run dev' : 'mvn -f backend/pom.xml spring-boot:run' }}</code></td>
+                <td><code>{{ learning.isVueFirst ? 'mvn -f backend/pom.xml spring-boot:run' : 'npm --prefix frontend run dev' }}</code></td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>类型与自动化测试</strong></td>
+                <td><code>{{ learning.isVueFirst ? 'npm run typecheck && npm run test' : 'mvn -f backend/pom.xml test' }}</code></td>
+                <td><code>{{ learning.isVueFirst ? 'mvn -f backend/pom.xml test' : 'npm run typecheck && npm run test' }}</code></td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>生产构建产物</strong></td>
+                <td><code>{{ learning.isVueFirst ? 'npm run build  # → dist/' : 'mvn -f backend/pom.xml package  # → target/*.jar' }}</code></td>
+                <td><code>{{ learning.isVueFirst ? 'mvn -f backend/pom.xml package  # → target/*.jar' : 'npm run build  # → dist/' }}</code></td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>接口联调复现</strong></td>
+                <td>Chrome DevTools → Network → Copy as cURL</td>
+                <td><code>curl -i -X POST http://localhost:8080/api/tasks -H "Content-Type: application/json" -d '{"title":"测试"}'</code></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </template>
 

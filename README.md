@@ -1,13 +1,14 @@
 # 双向代码课 · Vue × Spring Boot 全栈工作台
 
-面向想学 Java 后端的前端开发者，以及想系统掌握 Vue 3 / TypeScript 工程体系的后端开发者。围绕同一个「任务清单」业务，提供**双向视角对比**、**真实源码对照**与**全栈请求链路实验室**。
+面向想学 Java 后端的前端开发者，以及想系统掌握 Vue 3 / TypeScript 工程体系的后端开发者。围绕同一个「任务清单」全栈业务，提供**分阶段（L1 入门 / L2 进阶 / L3 实战）**与**双向视角（Vue → Java / Java → Vue）**对比学习体验。
 
 ## 核心工作区
 
-- **技术栈深度对比**：系统拆解五大核心差异维度——运行时与并发模型、类型系统与数据契约、状态管理与持久化、架构分层与请求通信、工程化与部署，配有对比表、双栏高亮代码、踩坑提醒与随堂自测。
-- **语法与类型速查**：34 张可搜索卡片，支持 JavaScript / TypeScript 与 Java 17 并排对照及自测。
-- **工程与源码对照**：直接读取当前仓库的真实源码（Vue 3 + TS + Pinia + Vue Router ↔ Spring Boot 3.5 + JPA + H2 + `@RestControllerAdvice`），支持核心文件对照与 20 个文件全景浏览。
-- **业务链路实验室**：可视化 6 阶段全栈请求链路（Pinia Store → API Client/Proxy → Servlet Filter → Controller `@Valid` → Service `@Transactional` → JPA/H2），支持真实请求与浏览器模拟模式一键切换，并可触发 `400` 校验失败与 `404` 异常观察统一 `ApiResponse` 信封与 `X-Request-Id` / `X-Duration-Ms`。
+- **起步工作台 (`/start`)**：一键选择身份与当前阶段（`L1/L2/L3`），提供「跨端黑魔法拆解」（JPA 动态代理、IoC、`boolean` vs `Boolean`、`ref.value`、模板指令、TS 类型擦除）与**分阶段能力闯关自测**。
+- **技术栈对比 (`/compare`)**：按 `L1 → L2 → L3` 由浅入深拆解八大核心维度——类型系统与数据契约、架构分层与请求通信、状态管理与持久化、工程化与部署、测试策略与调试排障、运行时与并发模型、认证鉴权与安全边界、数据库性能与并发写。
+- **语法速查 (`/syntax`)**：44 张可搜索卡片（含日常高频实战写法），支持 JavaScript / TypeScript 与 Java 17 并排对照、阶段筛选、「只看未掌握」过滤及随堂自测。
+- **源码对照 (`/guide`)**：通过 Vite `?raw` 直接读取当前仓库真实源码（Vue 3 + TS + Pinia + Vue Router ↔ Spring Boot 3.5 + JPA + H2 + `@RestControllerAdvice` + `@Version`），支持核心文件关键行高亮导读、22 个文件全景浏览器、三阶段路线图、工程命令速查与 11 组术语互译词典。
+- **链路实验室 (`/lab`)**：可视化 6 阶段全栈请求链路，支持真实后端与浏览器模拟模式切换、完整 CRUD 与行内 `PATCH` 编辑、触发 `400` 校验/枚举错误与 `404`、历史报文回看、双侧执行轨迹/SQL 透视以及常见联调报错排障指南。
 
 ## 本地运行
 
@@ -40,5 +41,5 @@ mvn -f backend/pom.xml package
 npm --prefix frontend run typecheck
 npm --prefix frontend run test
 npm --prefix frontend run build
-npm --prefix frontend run build -- --mode pages
+npm --prefix frontend run build -- --mode pages --base /vue-spring-bridge/
 ```

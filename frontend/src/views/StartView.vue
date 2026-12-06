@@ -4,12 +4,58 @@ import { useRouter } from 'vue-router'
 import { stackComparisons } from '@/data/stackComparisons'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
-import type { ContentStage, LearningDirection } from '@/types/learning'
+import type { ContentStage, LearningDirection, LearningStageFilter, QuizQuestion } from '@/types/learning'
 import CodeBlock from '@/components/CodeBlock.vue'
+import QuizCard from '@/components/QuizCard.vue'
+
+interface AggregatedQuiz {
+  topicId: string
+  stage: ContentStage
+  sourceTitle: string
+  quiz: QuizQuestion
+}
 
 const router = useRouter()
 const learning = useLearningStore()
 const magicTab = ref<'fe-to-be' | 'be-to-fe'>(learning.isVueFirst ? 'fe-to-be' : 'be-to-fe')
+const quizStage = ref<LearningStageFilter>('all')
+const quizIndex = ref(0)
+
+const allQuizzes = computed<AggregatedQuiz[]>(() => [
+  ...stackComparisons.map(p => ({
+    topicId: p.id,
+    stage: p.stage,
+    sourceTitle: `专题 · ${p.title}`,
+    quiz: p.quiz,
+  })),
+  ...syntaxTopics
+    .filter((t): t is typeof t & { quiz: QuizQuestion } => Boolean(t.quiz))
+    .map(t => ({
+      topicId: t.id,
+      stage: t.stage,
+      sourceTitle: `语法 · ${t.title}`,
+      quiz: t.quiz,
+    })),
+])
+
+const filteredQuizzes = computed(() =>
+  quizStage.value === 'all'
+    ? allQuizzes.value
+    : allQuizzes.value.filter(q => q.stage === quizStage.value),
+)
+
+const passedQuizCount = computed(
+  () => filteredQuizzes.value.filter(q => learning.quizPassedIds.includes(q.topicId)).length,
+)
+
+const currentQuiz = computed(
+  () => filteredQuizzes.value[quizIndex.value % Math.max(1, filteredQuizzes.value.length)] ?? null,
+)
+
+function setQuizStage(next: LearningStageFilter) {
+  quizStage.value = next
+  quizIndex.value = 0
+}
 
 watch(
   () => learning.isVueFirst,
@@ -198,6 +244,54 @@ const activeQuestions = computed(() =>
           <CodeBlock :source="item.code" :language="item.lang" />
         </article>
       </div>
+    </section>
+
+    <section class="card" aria-label="分阶段能力闯关自测">
+      <div class="section-header">
+        <div>
+          <h3>分阶段能力闯关自测（{{ passedQuizCount }} / {{ filteredQuizzes.length }} 已通过）</h3>
+          <p>汇总全站核心对比与语法陷阱题，检验自己是否真正理解前后端差异。</p>
+        </div>
+        <div class="pill-group" role="group" aria-label="题目阶段筛选">
+          <button
+            v-for="st in (['all', 'L1', 'L2', 'L3'] as const)"
+            :key="st"
+            type="button"
+            :aria-pressed="quizStage === st"
+            @click="setQuizStage(st)"
+          >
+            {{ st === 'all' ? '全部' : st }}
+          </button>
+        </div>
+      </div>
+
+      <template v-if="currentQuiz">
+        <div class="pill-group" style="justify-content: space-between; margin-bottom: 0.5rem;">
+          <span style="display: inline-flex; align-items: center; gap: 0.5rem;">
+            <span class="stage-badge" :class="'stage-' + currentQuiz.stage">{{ currentQuiz.stage }}</span>
+            <strong>{{ currentQuiz.sourceTitle }}</strong>
+            <span style="font-size: 0.85rem; color: var(--muted);">
+              （第 {{ (quizIndex % filteredQuizzes.length) + 1 }} / {{ filteredQuizzes.length }} 题）
+            </span>
+          </span>
+          <div class="pill-group">
+            <button
+              type="button"
+              @click="quizIndex = (quizIndex - 1 + filteredQuizzes.length) % filteredQuizzes.length"
+            >
+              上一题
+            </button>
+            <button
+              type="button"
+              class="primary"
+              @click="quizIndex = (quizIndex + 1) % filteredQuizzes.length"
+            >
+              下一题
+            </button>
+          </div>
+        </div>
+        <QuizCard :quiz="currentQuiz.quiz" :topic-id="currentQuiz.topicId" />
+      </template>
     </section>
   </div>
 </template>
