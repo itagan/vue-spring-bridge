@@ -47,7 +47,7 @@ const currentTopic = computed(() => {
   <section class="split-workspace" aria-label="语法与类型速查">
     <aside class="sidebar-panel">
       <label style="display: block; margin-bottom: 0.65rem;">
-        <span class="sidebar-group-title" style="display: block; margin-top: 0;">搜索 34 个语法卡片</span>
+        <span class="sidebar-group-title" style="display: block; margin-top: 0;">搜索 {{ syntaxTopics.length }} 个语法卡片</span>
         <input
           v-model="query"
           type="search"
