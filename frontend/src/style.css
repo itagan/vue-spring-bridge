@@ -148,13 +148,13 @@ select {
 }
 
 .topbar-inner {
-  max-width: 82rem;
+  max-width: 90rem;
   margin: 0 auto;
-  padding: 0.75rem 1.25rem;
+  padding: 0.6rem 1.25rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 0.9rem;
+  gap: 0.75rem;
   flex-wrap: wrap;
 }
 
@@ -203,8 +203,9 @@ select {
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: 8px;
-  padding: 0.45rem 0.85rem;
-  font-size: 0.92rem;
+  padding: 0.38rem 0.7rem;
+  font-size: 0.88rem;
+  white-space: nowrap;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -233,9 +234,9 @@ select {
 }
 
 .workbench-main {
-  max-width: 82rem;
+  max-width: 90rem;
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 3.5rem;
+  padding: 1.25rem 1.25rem 3.5rem;
 }
 
 .card {
@@ -305,6 +306,7 @@ select {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  flex: 1;
 }
 
 .code-box-header {
@@ -335,6 +337,7 @@ select {
   padding: 0.85rem 0;
   overflow: auto;
   max-height: 28rem;
+  flex: 1;
   font: 0.86rem/1.6 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
@@ -442,12 +445,17 @@ select {
 .compare-table th {
   background: var(--surface);
   font-weight: 600;
+  white-space: nowrap;
+}
+
+.col-nowrap {
+  white-space: nowrap;
 }
 
 /* Sidebar workspace layout */
 .split-workspace {
   display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
+  grid-template-columns: 18rem minmax(0, 1fr);
   gap: 1.25rem;
   align-items: start;
 }
@@ -458,8 +466,8 @@ select {
   border-radius: 14px;
   padding: 1rem;
   position: sticky;
-  top: 4.8rem;
-  max-height: calc(100vh - 6rem);
+  top: 5.25rem;
+  max-height: calc(100vh - 6.25rem);
   overflow-y: auto;
 }
 
@@ -474,13 +482,14 @@ select {
 .sidebar-btn {
   width: 100%;
   text-align: left;
-  padding: 0.42rem 0.65rem;
+  padding: 0.45rem 0.65rem;
   margin-bottom: 0.25rem;
   font-size: 0.88rem;
+  line-height: 1.35;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.45rem;
 }
 
 .check-dot {
@@ -527,6 +536,11 @@ select {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+}
+
+.stage-card .pill-group {
+  margin-top: auto;
+  padding-top: 0.35rem;
 }
 
 .stage-card.is-current {

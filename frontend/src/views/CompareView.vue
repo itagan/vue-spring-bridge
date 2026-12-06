@@ -82,7 +82,7 @@ function selectPillar(id: string) {
         </thead>
         <tbody>
           <tr v-for="row in activePillar.rows" :key="row.dimension">
-            <td><strong>{{ row.dimension }}</strong></td>
+            <td class="col-nowrap"><strong>{{ row.dimension }}</strong></td>
             <td>{{ learning.isVueFirst ? row.vueSide : row.springSide }}</td>
             <td>{{ learning.isVueFirst ? row.springSide : row.vueSide }}</td>
             <td>{{ row.takeaway }}</td>
@@ -92,11 +92,11 @@ function selectPillar(id: string) {
 
       <DualCodeCompare>
         <template #vue>
-          <span class="side-badge">Frontend · {{ activePillar.vueCodeTitle }}</span>
+          <span class="side-badge">{{ activePillar.vueCodeTitle }}</span>
           <CodeBlock :source="activePillar.vueCode" language="typescript" title="TypeScript" />
         </template>
         <template #spring>
-          <span class="side-badge">Backend · {{ activePillar.springCodeTitle }}</span>
+          <span class="side-badge">{{ activePillar.springCodeTitle }}</span>
           <CodeBlock :source="activePillar.springCode" language="java" title="Java 17" />
         </template>
       </DualCodeCompare>

@@ -89,7 +89,12 @@ async function copyCode() {
   <div class="code-box">
     <div class="code-box-header">
       <span>{{ title || language.toUpperCase() }}</span>
-      <button type="button" class="code-copy-btn" @click="copyCode">
+      <button
+        v-if="source.trim() && source.trim() !== '无正文'"
+        type="button"
+        class="code-copy-btn"
+        @click="copyCode"
+      >
         {{ copied ? '已复制' : '复制代码' }}
       </button>
     </div>

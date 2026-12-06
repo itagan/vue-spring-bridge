@@ -51,7 +51,7 @@ const currentTopic = computed(() => {
         <input
           v-model="query"
           type="search"
-          placeholder="如 Stream / record / Promise"
+          placeholder="搜索 Stream / record..."
           style="width: 100%;"
         >
       </label>
@@ -111,16 +111,14 @@ const currentTopic = computed(() => {
 
       <DualCodeCompare>
         <template #vue>
-          <span class="side-badge">{{ useTypeScript ? 'TypeScript' : 'JavaScript' }}</span>
           <CodeBlock
             :source="useTypeScript ? currentTopic.tsCode : currentTopic.jsCode"
             :language="useTypeScript ? 'typescript' : 'javascript'"
-            :title="useTypeScript ? 'TypeScript' : 'JavaScript'"
+            :title="useTypeScript ? 'TypeScript (前端)' : 'JavaScript (前端)'"
           />
         </template>
         <template #spring>
-          <span class="side-badge">Java 17</span>
-          <CodeBlock :source="currentTopic.javaCode" language="java" title="Java 17" />
+          <CodeBlock :source="currentTopic.javaCode" language="java" title="Java 17 (后端)" />
         </template>
       </DualCodeCompare>
 

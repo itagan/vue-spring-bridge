@@ -43,6 +43,7 @@ const navItems = [
         <select
           :value="learning.stageFilter"
           aria-label="学习阶段"
+          style="padding: 0.36rem 0.55rem; font-size: 0.86rem;"
           @change="learning.setStageFilter(($event.target as HTMLSelectElement).value as LearningStageFilter)"
         >
           <option value="all">全部阶段 (L1-L3)</option>
@@ -53,17 +54,19 @@ const navItems = [
         <select
           :value="learning.direction"
           aria-label="学习视角"
+          style="padding: 0.36rem 0.55rem; font-size: 0.86rem;"
           @change="learning.setDirection(($event.target as HTMLSelectElement).value as LearningDirection)"
         >
-          <option value="vue-to-java">前端视角：Vue → Java</option>
-          <option value="java-to-vue">后端视角：Java → Vue</option>
+          <option value="vue-to-java">Vue → Java</option>
+          <option value="java-to-vue">Java → Vue</option>
         </select>
         <button
           type="button"
+          style="padding: 0.36rem 0.65rem; font-size: 0.86rem;"
           :aria-pressed="learning.theme === 'dark'"
           @click="learning.toggleTheme()"
         >
-          {{ learning.theme === 'dark' ? '浅色主题' : '深色主题' }}
+          {{ learning.theme === 'dark' ? '浅色' : '深色' }}
         </button>
       </div>
     </div>

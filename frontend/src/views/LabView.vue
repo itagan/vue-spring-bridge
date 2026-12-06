@@ -166,24 +166,25 @@ const executionTrace = computed(() => {
       />
 
       <div class="callout-note">
-        <strong>{{ activeStage.label }}（{{ activeStage.tech }}）：</strong>
-        {{ activeStage.summary }}
-      </div>
-
-      <div class="callout-note" style="margin-top: 0.6rem;">
-        <strong>分阶段实验指引：</strong>
-        <span v-if="learning.stageFilter === 'L1'">
-          <span class="stage-badge stage-L1">L1 入门</span> 先点击「新增任务 (POST)」与「刷新列表 (GET)」，观察请求/响应 JSON 与状态码 201 / 200。
-        </span>
-        <span v-else-if="learning.stageFilter === 'L2'">
-          <span class="stage-badge stage-L2">L2 进阶</span> 尝试行内「编辑 (PATCH)」修改标题或优先级，并点击「触发 400 / 404」观察 <code>@RestControllerAdvice</code> 的错误信封。
-        </span>
-        <span v-else-if="learning.stageFilter === 'L3'">
-          <span class="stage-badge stage-L3">L3 实战</span> 对比连续请求的 <code>X-Request-Id</code> 与 <code>X-Duration-Ms</code>，并在上方链路图查看 Filter → Service <code>@Transactional</code> → JPA 源码。
-        </span>
-        <span v-else>
-          可先从 L1（POST/GET 联调）→ L2（PATCH 局部更新与 400/404 异常）→ L3（Trace 耗时与事务链路）逐步体验。
-        </span>
+        <div>
+          <strong>{{ activeStage.label }}（{{ activeStage.tech }}）：</strong>
+          {{ activeStage.summary }}
+        </div>
+        <div style="margin-top: 0.45rem; font-size: 0.9rem; color: var(--muted);">
+          <strong>阶段指引：</strong>
+          <span v-if="learning.stageFilter === 'L1'">
+            <span class="stage-badge stage-L1">L1 入门</span> 先点击「新增任务 (POST)」与「刷新列表 (GET)」，观察请求/响应 JSON 与状态码 201 / 200。
+          </span>
+          <span v-else-if="learning.stageFilter === 'L2'">
+            <span class="stage-badge stage-L2">L2 进阶</span> 尝试行内「编辑 (PATCH)」修改标题或优先级，并点击「触发 400 / 404」观察 <code>@RestControllerAdvice</code> 的错误信封。
+          </span>
+          <span v-else-if="learning.stageFilter === 'L3'">
+            <span class="stage-badge stage-L3">L3 实战</span> 对比连续请求的 <code>X-Request-Id</code> 与 <code>X-Duration-Ms</code>，并在上方链路图查看 Filter → Service <code>@Transactional</code> → JPA 源码。
+          </span>
+          <span v-else>
+            可先从 L1（POST/GET 联调）→ L2（PATCH 局部更新与 400/404 异常）→ L3（Trace 耗时与事务链路）逐步体验。
+          </span>
+        </div>
       </div>
 
       <div style="margin-top: 0.75rem;">
@@ -215,9 +216,9 @@ const executionTrace = computed(() => {
         </div>
       </div>
 
-      <form class="pill-group" style="margin-bottom: 1rem;" @submit.prevent="handleCreate">
-        <label>
-          新任务标题
+      <form class="task-form" style="margin-bottom: 1rem;" @submit.prevent="handleCreate">
+        <label class="title-field">
+          <span>新任务标题</span>
           <input v-model="newTitle" maxlength="80" placeholder="输入任务标题" :disabled="store.pending">
         </label>
         <label>
@@ -263,9 +264,9 @@ const executionTrace = computed(() => {
       <ul v-if="store.filteredTasks.length" class="task-list">
         <li v-for="task in store.filteredTasks" :key="task.id" class="task-row">
           <template v-if="editingId === task.id">
-            <form class="pill-group" style="flex: 1;" @submit.prevent="saveEdit(task.id)">
+            <form class="task-form" style="flex: 1;" @submit.prevent="saveEdit(task.id)">
               <span class="task-id">#{{ task.id }}</span>
-              <input v-model="editTitle" maxlength="80" aria-label="编辑标题" :disabled="store.pending">
+              <input v-model="editTitle" maxlength="80" aria-label="编辑标题" style="flex: 1; min-width: 14rem;" :disabled="store.pending">
               <select v-model="editPriority" aria-label="编辑优先级" :disabled="store.pending">
                 <option value="HIGH">HIGH</option>
                 <option value="MEDIUM">MEDIUM</option>
@@ -346,16 +347,16 @@ const executionTrace = computed(() => {
       <div v-if="executionTrace" class="dual-grid" style="margin-top: 1rem;">
         <div class="callout-note" style="margin-top: 0;">
           <strong>前端执行轨迹（Vue + Pinia）</strong>
-          <ul style="margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.88rem;">
+          <ul class="trace-list">
             <li v-for="step in executionTrace.feSteps" :key="step">{{ step }}</li>
           </ul>
         </div>
         <div class="callout-note" style="margin-top: 0;">
           <strong>后端执行轨迹（Spring + JPA）</strong>
-          <ul style="margin: 0.4rem 0 0.5rem; padding-left: 1.1rem; font-size: 0.88rem;">
+          <ul class="trace-list">
             <li v-for="step in executionTrace.beSteps" :key="step">{{ step }}</li>
           </ul>
-          <code style="display: block; font-size: 0.8rem; opacity: 0.9;">{{ executionTrace.sql }}</code>
+          <pre class="sql-preview"><code>{{ executionTrace.sql }}</code></pre>
         </div>
       </div>
 
@@ -375,6 +376,46 @@ const executionTrace = computed(() => {
 </template>
 
 <style scoped>
+.task-form {
+  display: flex;
+  gap: 0.65rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.title-field {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 18rem;
+}
+
+.title-field input {
+  flex: 1;
+  min-width: 12rem;
+}
+
+.trace-list {
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.88rem;
+}
+
+.sql-preview {
+  margin: 0.6rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  border: 1px solid var(--code-border);
+  font: 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  overflow-x: auto;
+}
+
 .task-list {
   list-style: none;
   margin: 0.75rem 0 0;

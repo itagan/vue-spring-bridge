@@ -102,17 +102,17 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
         <h2>工程与源码对照</h2>
         <p>直接读取当前仓库真实源码，或按角色/阶段规划学习路线与查询跨端术语。</p>
       </div>
-      <div class="pill-group" role="group" aria-label="浏览模式">
-        <button type="button" :aria-pressed="mode === 'pairs'" @click="mode = 'pairs'">
+      <div class="guide-tabs" role="tablist" aria-label="浏览模式">
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'pairs'" @click="mode = 'pairs'">
           核心文件对照（{{ filePairs.length }} 组）
         </button>
-        <button type="button" :aria-pressed="mode === 'explorer'" @click="mode = 'explorer'">
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'explorer'" @click="mode = 'explorer'">
           工程浏览器（{{ projectFiles.length }}）
         </button>
-        <button type="button" :aria-pressed="mode === 'roadmap'" @click="mode = 'roadmap'">
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'roadmap'" @click="mode = 'roadmap'">
           学习路线与进度
         </button>
-        <button type="button" :aria-pressed="mode === 'glossary'" @click="mode = 'glossary'">
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'glossary'" @click="mode = 'glossary'">
           术语互译词典（{{ glossaryItems.length }}）
         </button>
       </div>
@@ -135,8 +135,7 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
 
       <DualCodeCompare>
         <template #vue>
-          <span class="side-badge">{{ pairVueFile.path }}</span>
-          <span style="font-size: 0.85rem; color: var(--muted);">{{ pairVueFile.role }}</span>
+          <span style="font-size: 0.88rem; color: var(--muted);">{{ pairVueFile.role }}</span>
           <CodeBlock
             :source="pairVueFile.source"
             :language="pairVueFile.language"
@@ -144,8 +143,7 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
           />
         </template>
         <template #spring>
-          <span class="side-badge">{{ pairSpringFile.path }}</span>
-          <span style="font-size: 0.85rem; color: var(--muted);">{{ pairSpringFile.role }}</span>
+          <span style="font-size: 0.88rem; color: var(--muted);">{{ pairSpringFile.role }}</span>
           <CodeBlock
             :source="pairSpringFile.source"
             :language="pairSpringFile.language"
@@ -158,21 +156,17 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
     <template v-else-if="mode === 'explorer'">
       <DualCodeCompare>
         <template #vue>
-          <span class="side-badge">Frontend 工程目录（Vue 3 + TS + Pinia + Vitest）</span>
-          <div class="pill-group">
-            <button
-              v-for="file in vueFiles"
-              :key="file.id"
-              type="button"
-              :aria-pressed="selectedVueId === file.id"
-              @click="selectedVueId = file.id"
-            >
-              {{ file.path.split('/').slice(-2).join('/') }}
-            </button>
+          <div class="explorer-selector">
+            <label class="side-badge">
+              Frontend 文件
+              <select v-model="selectedVueId" style="flex: 1; min-width: 0;">
+                <option v-for="file in vueFiles" :key="file.id" :value="file.id">
+                  {{ file.path.replace('frontend/', '') }}
+                </option>
+              </select>
+            </label>
+            <p class="explorer-role">{{ pickedVueFile.role }}</p>
           </div>
-          <p class="callout-note" style="margin-top: 0.4rem;">
-            <strong>{{ pickedVueFile.path }}</strong> — {{ pickedVueFile.role }}
-          </p>
           <CodeBlock
             :source="pickedVueFile.source"
             :language="pickedVueFile.language"
@@ -181,21 +175,17 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
         </template>
 
         <template #spring>
-          <span class="side-badge">Backend 工程目录（Spring Boot + JPA + H2 + MockMvc）</span>
-          <div class="pill-group">
-            <button
-              v-for="file in springFiles"
-              :key="file.id"
-              type="button"
-              :aria-pressed="selectedSpringId === file.id"
-              @click="selectedSpringId = file.id"
-            >
-              {{ file.path.split('/').at(-1) }}
-            </button>
+          <div class="explorer-selector">
+            <label class="side-badge">
+              Backend 文件
+              <select v-model="selectedSpringId" style="flex: 1; min-width: 0;">
+                <option v-for="file in springFiles" :key="file.id" :value="file.id">
+                  {{ file.path.replace('backend/src/main/java/learn/bridge/', '').replace('backend/', '') }}
+                </option>
+              </select>
+            </label>
+            <p class="explorer-role">{{ pickedSpringFile.role }}</p>
           </div>
-          <p class="callout-note" style="margin-top: 0.4rem;">
-            <strong>{{ pickedSpringFile.path }}</strong> — {{ pickedSpringFile.role }}
-          </p>
           <CodeBlock
             :source="pickedSpringFile.source"
             :language="pickedSpringFile.language"
@@ -347,8 +337,8 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
           </thead>
           <tbody>
             <tr v-for="item in filteredGlossary" :key="item.id">
-              <td><span class="stage-badge" :class="'stage-' + item.stage">{{ item.stage }}</span></td>
-              <td>{{ item.category }}</td>
+              <td class="col-nowrap"><span class="stage-badge" :class="'stage-' + item.stage">{{ item.stage }}</span></td>
+              <td class="col-nowrap">{{ item.category }}</td>
               <td><strong>{{ learning.isVueFirst ? item.frontendTerm : item.backendTerm }}</strong></td>
               <td><strong>{{ learning.isVueFirst ? item.backendTerm : item.frontendTerm }}</strong></td>
               <td>{{ item.explanation }}</td>
@@ -361,6 +351,49 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
 </template>
 
 <style scoped>
+.guide-tabs {
+  display: flex;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.35rem;
+  flex-wrap: wrap;
+}
+
+.guide-tab {
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  padding: 0.45rem 0.85rem;
+  font-size: 0.92rem;
+}
+
+.guide-tab[aria-pressed="true"] {
+  background: var(--green-soft);
+  border-bottom-color: var(--green);
+}
+
+.explorer-selector {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.explorer-selector label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.explorer-role {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
 .preset-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
