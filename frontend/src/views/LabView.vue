@@ -64,6 +64,72 @@ function formatJson(value: unknown): string {
   if (value === null || value === undefined) return '无正文'
   return JSON.stringify(value, null, 2)
 }
+
+const executionTrace = computed(() => {
+  const ex = shownExchange.value
+  if (!ex) return null
+  const feSteps = [
+    `1. Pinia Action (${ex.method === 'GET' ? 'fetchTasks' : ex.method === 'POST' ? 'createTask' : ex.method === 'PATCH' ? 'updateTask' : 'deleteTask'}) 置 pending = true`,
+    `2. client.ts 发起 ${ex.method} ${ex.url}${ex.mode === 'demo' ? '（浏览器模拟拦截）' : '（经 Vite Proxy 转发至 8080）'}`,
+    ex.ok
+      ? `3. 收到 HTTP ${ex.status}，解包 ApiResponse.data 并响应式更新 tasks 列表`
+      : `3. 收到 HTTP ${ex.status}，提取 ApiResponse.error.message 展示错误提示`,
+    '4. finally 块恢复 pending = false，解除按钮禁用',
+  ]
+
+  let beSteps: string[] = []
+  let sql = '-- 未触发数据库查询'
+  if (ex.status === 400) {
+    beSteps = [
+      '1. RequestTraceFilter 生成 X-Request-Id 并开始计时',
+      '2. Jackson 反序列化 JSON → CreateTaskRequest / UpdateTaskRequest',
+      '3. @Valid 校验失败 → 直接进入 GlobalExceptionHandler.handleValidation',
+      '4. 返回 HTTP 400 与 VALIDATION_ERROR（未进入 Service 与数据库）',
+    ]
+  } else if (ex.status === 404) {
+    beSteps = [
+      '1. RequestTraceFilter 生成 X-Request-Id 并开始计时',
+      '2. TaskController 路由匹配 → 调用 TaskService (@Transactional)',
+      '3. JPA 查询目标 ID 不存在 → 抛出 ResourceNotFoundException',
+      '4. 事务回滚 → GlobalExceptionHandler 返回 HTTP 404 NOT_FOUND',
+    ]
+    sql = 'SELECT t.id, t.title, t.done, t.priority, t.created_at FROM tasks t WHERE t.id = ?'
+  } else if (ex.method === 'GET') {
+    beSteps = [
+      '1. RequestTraceFilter 注入 X-Request-Id',
+      '2. TaskController.list → TaskService.list (@Transactional(readOnly = true))',
+      '3. TaskRepository 查询 H2 内存表并映射为 List<TaskResponse>',
+      '4. 返回 HTTP 200 ApiResponse.ok(data) 与 X-Duration-Ms',
+    ]
+    sql = ex.url.includes('done=')
+      ? 'SELECT * FROM tasks WHERE done = ? ORDER BY id ASC;'
+      : 'SELECT * FROM tasks ORDER BY id ASC;'
+  } else if (ex.method === 'POST') {
+    beSteps = [
+      '1. RequestTraceFilter 注入 X-Request-Id',
+      '2. @Valid 校验 CreateTaskRequest 通过 → TaskService.create (@Transactional)',
+      '3. Titles.cleanTitle() 去空白 → repository.save(entity) 持久化到 H2',
+      '4. 事务提交 → 返回 HTTP 201 CREATED 与新建 TaskResponse',
+    ]
+    sql = 'INSERT INTO tasks (title, done, priority, created_at) VALUES (?, false, ?, ?);'
+  } else if (ex.method === 'PATCH') {
+    beSteps = [
+      '1. RequestTraceFilter 注入 X-Request-Id',
+      '2. TaskService.update (@Transactional) 按 ID 查出实体并仅更新非空字段',
+      '3. 事务提交时 Hibernate Dirty Checking 触发 UPDATE',
+      '4. 返回 HTTP 200 ApiResponse.ok(updated)',
+    ]
+    sql = 'SELECT * FROM tasks WHERE id = ?;\nUPDATE tasks SET title = ?, done = ?, priority = ? WHERE id = ?;'
+  } else {
+    beSteps = [
+      '1. RequestTraceFilter 注入 X-Request-Id',
+      '2. TaskService.delete (@Transactional) 确认记录存在后执行删除',
+      '3. 返回 HTTP 204 NO_CONTENT（无响应体）',
+    ]
+    sql = 'DELETE FROM tasks WHERE id = ?;'
+  }
+  return { feSteps, beSteps, sql }
+})
 </script>
 
 <template>
@@ -274,6 +340,22 @@ function formatJson(value: unknown): string {
             language="json"
             title="Response JSON (ApiResponse)"
           />
+        </div>
+      </div>
+
+      <div v-if="executionTrace" class="dual-grid" style="margin-top: 1rem;">
+        <div class="callout-note" style="margin-top: 0;">
+          <strong>前端执行轨迹（Vue + Pinia）</strong>
+          <ul style="margin: 0.4rem 0 0; padding-left: 1.1rem; font-size: 0.88rem;">
+            <li v-for="step in executionTrace.feSteps" :key="step">{{ step }}</li>
+          </ul>
+        </div>
+        <div class="callout-note" style="margin-top: 0;">
+          <strong>后端执行轨迹（Spring + JPA）</strong>
+          <ul style="margin: 0.4rem 0 0.5rem; padding-left: 1.1rem; font-size: 0.88rem;">
+            <li v-for="step in executionTrace.beSteps" :key="step">{{ step }}</li>
+          </ul>
+          <code style="display: block; font-size: 0.8rem; opacity: 0.9;">{{ executionTrace.sql }}</code>
         </div>
       </div>
 
