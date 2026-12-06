@@ -2,12 +2,12 @@
 
 面向想学 Java 后端的前端开发者，以及想上手 Vue 的 Java 开发者。用同一个任务清单理解语法、目录结构和 HTTP 请求。
 
-- **语法速查**提供 26 张可搜索的 JavaScript / Java 对照卡片。切换学习方向可以交换代码栏顺序。
-- **工程导览**并排查看启动命令、构建产物和项目目录。可打开 19 个实际项目文件，也可以按 9 个主题对照，例如 package.json 与 pom.xml、api.js 与 TaskController.java。
-- **业务链路**通过真实请求观察新增任务（201）、查询列表（200）和空标题校验（400）。每一步提供带行号的源码片段，可打开完整文件，并通过案例练习检验理解。
+- **从零开始**串起语言基础、工程工具链、依赖与自定义 Util，再沿新增任务读完一次前后端调用。
+- **语法速查**提供 34 张可搜索的卡片。可切换 JavaScript / TypeScript 与 Java 对照，链接记住主题和语言。
+- **工程导览**以 Vue 3 + Vite 与 Java 17 + Spring Boot 为主，包含 Vite / webpack 对比、Vue 2.6 / 2.7 简注，以及 13 组真实文件对照。工程专题可直达，并提供相关源码和官方参考。
+- **业务链路**展示真实请求的状态与 JSON。每一步提供带行号的源码片段，练习收在案例底部。
 
-- **工程专题**并排对比项目结构、命名与文件位置、代码风格、编码建议和工具链，包含按业务模块组织的目录示例。主题可以直达，并链接到仓库真实文件对照。工具选型参考 [Vue 工具链](https://vuejs.org/guide/scaling-up/tooling.html) 和 [Spring Boot 代码结构](https://docs.spring.io/spring-boot/reference/using/structuring-your-code.html)。
-
+`frontend/examples/typed-task/` 是可放入 Vue + TypeScript 工程阅读和试用的组件示例，包括带类型的 props、事件与工具函数导入。学习站自身使用 JavaScript。
 
 ## 在线体验
 

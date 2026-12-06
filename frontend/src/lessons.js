@@ -22,7 +22,7 @@ lessons.push(
   ['捕获异常', '在读取失败时提供提示', 'try {\n  throw new Error("读取失败")\n} catch (error) {\n  console.log(error.message)\n}', 'try {\n    throw new IllegalStateException("读取失败");\n} catch (IllegalStateException error) {\n    System.out.println(error.getMessage());\n}', '读取失败', 'Java catch 可按异常类型匹配。JS 的 catch 接收被抛出的值，业务代码通常抛 Error 对象。'],
   ['空值访问', '安全地读取任务标题', 'const label = task?.title ?? "未命名"', 'String label = task == null || task.title() == null\n    ? "未命名" : task.title();', 'task 或标题为空时得到「未命名」', '这里 Java 的 task 是 Task record。Java 也可以用 Optional 组合多步读取。'],
   ['相等比较', '判断两个标题内容相同', 'const same = firstTitle === secondTitle', 'boolean same = Objects.equals(firstTitle, secondTitle);', '按字符串内容比较', 'JS 的 === 比较原始字符串内容。Java 对象上的 == 比较引用，Objects.equals 支持空值。'],
-  ['模块导入', '使用另一个文件定义的工具', 'import { cleanTitle } from "./titles.js"\nconst title = cleanTitle(" 读文档 ")', 'import learn.bridge.Titles;\n// 在方法中使用 Titles.cleanTitle(" 读文档 ")', '读文档', 'JS 导入模块导出的绑定。Java 的 import 让当前源文件可以用类的简单名称。'],
+  ['模块导入', '使用另一个文件定义的工具', 'import { cleanTitle } from "./utils/titles.js"\nconst title = cleanTitle(" 读文档 ")', 'import learn.bridge.util.Titles;\n// 在方法中使用 Titles.cleanTitle(" 读文档 ")', '读文档', 'JS 导入模块导出的绑定。Java 的 import 让当前源文件可以用类的简单名称。'],
   ['排序', '按预计耗时从小到大排序', 'const order = [...minutes].sort((a, b) => a - b)', 'var order = minutes.stream().sorted().toList();', '[10, 15, 30]', '输入为 30、10、15。JS sort 原地修改数组，所以先复制。Java 的 Stream.sorted 返回排序后的流。'],
   ['分组', '按任务完成状态分组', 'const groups = Map.groupBy(tasks, task => task.done)', 'var groups = tasks.stream().collect(Collectors.groupingBy(Task::done));', '以 true 和 false 为键的分组', 'Map.groupBy 需要支持该 API 的现代浏览器。Java 示例需要导入 java.util.stream.Collectors。'],
   ['不可变更新', '保留原任务并创建完成版本', 'const updated = { ...task, done: true }', 'var updated = new Task(task.id(), task.title(), true);', '新任务的 done 为 true', 'JS 展开是浅复制。Java record 的组件引用固定，更新时可构造新值。'],
@@ -30,8 +30,20 @@ lessons.push(
   ['JSON 字段缺失', '区分未提交的字段与显式 null', 'const absent = !Object.hasOwn(patch, "done")', 'boolean absent = !patch.has("done");', '输入 {} 得到 true，输入 {"done":null} 得到 false', 'Java 示例使用 Spring 项目中 Jackson 的 JsonNode。PATCH 用字段是否存在来区分保留原值和校验输入。'],
 )
 
+lessons.push(
+  ['循环与提前返回', '判断是否存在未完成任务', 'function hasOpenTask(tasks) {\n  for (const task of tasks) {\n    if (!task.done) return true\n  }\n  return false\n}', 'static boolean hasOpenTask(List<Task> tasks) {\n    for (Task task : tasks) {\n        if (!task.done()) return true;\n    }\n    return false;\n}', '存在待完成任务时返回 true', '只需要判断是否存在时，可用 Array.some 或 Stream.anyMatch。空集合返回 false。'],
+  ['对象解构', '读取任务标题与完成状态', 'const { title, done } = task', 'String title = task.title();\nboolean done = task.done();', '取得 title 和 done', '解构按属性名取值。Java 17 中可调用 record 的访问器。'],
+  ['联合类型与枚举', '把任务状态转换为标签', 'function statusLabel(status) {\n  switch (status) {\n    case "open": return "待完成"\n    case "done": return "已完成"\n    default: throw new Error("未知状态")\n  }\n}', 'enum Status { OPEN, DONE }\n\nstatic String statusLabel(Status status) {\n    return switch (status) {\n        case OPEN -> "待完成";\n        case DONE -> "已完成";\n    };\n}', 'open / OPEN → 待完成', '字符串联合类型在编译时列出允许的值。Java enum 定义真实的运行时常量。跨 HTTP 时需要约定序列化字符串。'],
+  ["外部数据校验", "检查 JSON 的 done 字段确实是布尔值", "const payload = JSON.parse('{\"done\":true}')\nconst done = payload?.done\nif (typeof done !== \"boolean\") {\n  throw new Error(\"done 必须为布尔值\")\n}", "var payload = new ObjectMapper().readTree(\"{\\\"done\\\":true}\");\nvar done = payload.path(\"done\");\nif (!done.isBoolean()) {\n    throw new IllegalArgumentException(\"done 必须为布尔值\");\n}\nboolean value = done.booleanValue();", "true；输入 \"true\" 字符串时拒绝", "Java 例子使用 Jackson，readTree 可能抛出解析异常。TypeScript 的类型断言也无法检查 JSON，外部数据须在运行时验证。"],
+  ['并行等待', '并行读取两个已启动的请求的结果', 'const [tasks, labels] = await Promise.all([\n  fetchTasks(),\n  fetchLabels(),\n])', 'var tasks = fetchTasks();\nvar labels = fetchLabels();\nCompletableFuture.allOf(tasks, labels).join();\nvar taskList = tasks.join();\nvar labelList = labels.join();', '分别取得任务列表和标签列表', '假设读取函数返回 Promise 或 CompletableFuture。聚合等待不会自动取消另一个请求，Java join 可以阻塞当前线程。'],
+  ['数字与精度', '用整数分计算金额', 'const unitCents = 1999\nconst totalCents = unitCents * 3\nif (!Number.isSafeInteger(totalCents)) {\n  throw new RangeError("金额超出安全整数范围")\n}', 'long unitCents = 1999L;\nlong totalCents = Math.multiplyExact(unitCents, 3L);', '5997 分', '整数分适用固定小数位的金额。JS number 只在安全整数范围内精确表示整数，Java long 也有固定范围。需要小数运算与明确舍入时，Java 可用 BigDecimal。'],
+  ["类与构造器", "构造一个任务对象并生成标签", "class Task {\n  constructor(title) {\n    this.title = title\n  }\n\n  label() {\n    return this.title\n  }\n}\nconst text = new Task(\"读文档\").label()", "class Task {\n    private final String title;\n\n    Task(String title) {\n        this.title = title;\n    }\n\n    String label() {\n        return title;\n    }\n}\n// 在调用方使用 new Task(\"读文档\").label()", "读文档", "JavaScript class 的实例方法由原型共享。Java 字段与构造器签名是类定义的一部分。这里定义普通类作为示例，仓库的 Task 使用 record。"],
+  ["接口与结构类型", "把任意能返回标签的对象传给函数", "function printLabel(item) {\n  console.log(item.label())\n}\n\nprintLabel({ label: () => \"读文档\" })", "interface Labeled {\n    String label();\n}\n\nstatic void printLabel(Labeled item) {\n    System.out.println(item.label());\n}\n// 在调用方使用 printLabel(() -> \"读文档\")", "打印「读文档」", "JS 在调用时查找 label 方法。TypeScript 按结构检查方法签名。Java 接口是显式类型，这里的 lambda 能用是因为 Labeled 只有一个抽象方法。"],
+)
+
 export const lessonGroups = [
-  { title: '值与类型', indices: [0, 1, 4, 6, 8, 9, 18, 19, 24, 25] },
-  { title: '集合与数据处理', indices: [2, 3, 10, 11, 12, 13, 14, 21, 22, 23] },
+  { title: '值与类型', indices: [0, 1, 4, 6, 8, 9, 18, 19, 27, 28, 32, 33] },
+  { title: '集合与数据处理', indices: [2, 3, 10, 11, 12, 13, 14, 21, 22, 26] },
   { title: '函数、异步与异常', indices: [5, 7, 15, 16, 17, 20] },
+  { title: '实际开发常用技巧', indices: [23, 24, 25, 29, 30, 31] },
 ]

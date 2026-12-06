@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { cleanTitle } from './utils/titles.js'
 import { createTask, listTasks, mutateTask } from './api'
 import { createDemoTask, listDemoTasks, mutateDemoTask } from './demo-api'
 
@@ -15,8 +16,8 @@ const exchange = ref(null)
 const error = ref('')
 const pending = ref(false)
 const requestBody = computed(() => props.method === 'POST'
-  ? { title: props.invalid ? '' : title.value.trim() }
-  : props.operation === 'rename' ? { title: title.value.trim() }
+  ? { title: props.invalid ? '' : cleanTitle(title.value) }
+  : props.operation === 'rename' ? { title: cleanTitle(title.value) }
   : props.operation === 'complete' ? { done: done.value }
   : null)
 

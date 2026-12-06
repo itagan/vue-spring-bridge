@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { lessons, lessonGroups } from './lessons'
+import { typedLessons } from './typedLessons'
 import CodeCompare from './CodeCompare.vue'
 import SourceCode from './SourceCode.vue'
 import TaskDemo from './TaskDemo.vue'
@@ -14,11 +15,16 @@ const section = ref('工程导览')
 const selected = ref(3)
 const directoryOpen = ref(false)
 const query = ref('')
+const useTypeScript = ref(false)
+const previewLanguage = computed(() => useTypeScript.value ? 'TypeScript' : 'JavaScript')
+const syntaxLanguages = computed(() => route.value === 'backend'
+  ? [previewLanguage.value, 'Java']
+  : ['Java', previewLanguage.value])
 const matchingGroups = computed(() => {
   const term = query.value.trim().toLowerCase()
   return lessonGroups.map(group => ({
     title: group.title,
-    indices: group.indices.filter(index => lessons[index].join(' ').toLowerCase().includes(term)),
+    indices: group.indices.filter(index => [...lessons[index], ...typedLessons[index]].join(' ').toLowerCase().includes(term)),
   })).filter(group => group.indices.length)
 })
 const visibleLesson = computed(() => {
@@ -28,6 +34,7 @@ const visibleLesson = computed(() => {
 const activeCase = ref(0)
 const sections = ['工程导览', '语法速查', '业务链路']
 const lesson = computed(() => lessons[visibleLesson.value])
+const typedLesson = computed(() => typedLessons[visibleLesson.value])
 const scenario = computed(() => cases[activeCase.value])
 const step = ref(0)
 const activeStep = computed(() => scenario.value.steps[step.value])
@@ -61,6 +68,7 @@ function readLocation() {
   const params = new URLSearchParams(queryString)
   section.value = Object.hasOwn(sectionsByKey, key) ? sectionsByKey[key] : '语法速查'
   if (section.value === '语法速查') {
+    useTypeScript.value = params.get('lang') === 'ts'
     if (document.activeElement?.type !== 'search' && !matchingGroups.value.some(group => group.indices.includes(Number(params.get('topic'))))) query.value = ''
     selected.value = validIndex(params.get('topic'), lessons.length, 3)
   } else if (section.value === '业务链路') {
@@ -95,15 +103,19 @@ async function restoreFlow(from) {
   flowSection.value?.querySelector('.steps [aria-pressed="true"]')?.focus()
 }
 
+function openSyntax(index, typed = useTypeScript.value) {
+  go('syntax', { topic: index, ...(typed && { lang: 'ts' }) })
+}
+
 function selectLesson(index) {
-  go('syntax', { topic: index })
+  openSyntax(index)
   directoryOpen.value = false
   nextTick(() => document.getElementById('lesson-title')?.focus())
 }
 function navigate(item) {
   if (item === '工程导览') go('project')
   else if (item === '业务链路') go('flow', { case: activeCase.value, step: step.value })
-  else go('syntax', { topic: selected.value })
+  else openSyntax(selected.value)
 }
 
 onMounted(() => {
@@ -150,13 +162,18 @@ onUnmounted(() => {
       <article v-if="lesson">
         <h2 id="lesson-title" tabindex="-1">{{ lesson[0] }}</h2>
         <p>{{ lesson[1] }}</p>
-        <CodeCompare :labels="route === 'backend' ? ['JavaScript', 'Java'] : ['Java', 'JavaScript']">
-          <div v-for="lang in route === 'backend' ? ['JavaScript', 'Java'] : ['Java', 'JavaScript']" :key="lang">
-            <h3>{{ lang }}</h3><SourceCode :key="visibleLesson" :source="lesson[lang === 'JavaScript' ? 2 : 3]" />
+        <div class="choices" role="group" aria-label="前端语言">
+          <button :aria-pressed="!useTypeScript" @click="openSyntax(visibleLesson, false)">JavaScript</button>
+          <button :aria-pressed="useTypeScript" @click="openSyntax(visibleLesson, true)">TypeScript</button>
+        </div>
+        <CodeCompare :labels="syntaxLanguages">
+          <div v-for="lang in syntaxLanguages" :key="lang">
+            <h3>{{ lang }}</h3><SourceCode :key="visibleLesson" :source="lang === 'TypeScript' ? typedLesson[0] : lesson[lang === 'JavaScript' ? 2 : 3]" />
           </div>
         </CodeCompare>
         <p><strong>结果</strong> <code>{{ lesson[4] }}</code></p>
         <p class="note">{{ lesson[5] }}</p>
+        <p v-if="useTypeScript" class="note"><strong>TypeScript</strong> · {{ typedLesson[1] }}</p>
       </article>
       <article v-else><p role="status">没有匹配的主题，试试「集合」或「Stream」。</p></article>
     </section>

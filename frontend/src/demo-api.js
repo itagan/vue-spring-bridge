@@ -1,3 +1,5 @@
+import { cleanTitle } from './utils/titles.js'
+
 // Browser-only task store for the static GitHub Pages edition.
 const tasks = [{ id: 1, title: '阅读新增任务教程', done: true }]
 
@@ -8,12 +10,12 @@ export function listDemoTasks() {
 }
 
 export function createDemoTask(title) {
-  const cleanTitle = title.trim()
-  if (!cleanTitle || title.length > 80) {
-    const message = !cleanTitle ? '请输入任务标题' : '标题最多 80 个字符'
+  const trimmedTitle = cleanTitle(title)
+  if (!trimmedTitle || title.length > 80) {
+    const message = !trimmedTitle ? '请输入任务标题' : '标题最多 80 个字符'
     return { status: 400, ok: false, json: { message } }
   }
-  const task = { id: nextId++, title: cleanTitle, done: false }
+  const task = { id: nextId++, title: trimmedTitle, done: false }
   tasks.push(task)
   return { status: 201, ok: true, json: task }
 }
@@ -23,7 +25,7 @@ export function mutateDemoTask(method, id, patch) {
     if (!patch || !Object.keys(patch).length || Object.keys(patch).some(key => key !== 'title' && key !== 'done')) {
       return { status: 400, ok: false, json: { message: '请提供 title 或 done' } }
     }
-    if ('title' in patch && (typeof patch.title !== 'string' || !patch.title.trim() || patch.title.length > 80)) {
+    if ('title' in patch && (typeof patch.title !== 'string' || !cleanTitle(patch.title) || patch.title.length > 80)) {
       return { status: 400, ok: false, json: { message: '标题必须为 1 到 80 个字符' } }
     }
     if ('done' in patch && typeof patch.done !== 'boolean') {
@@ -37,7 +39,7 @@ export function mutateDemoTask(method, id, patch) {
     return { status: 204, ok: true, json: null }
   }
   const task = { ...tasks[index], ...patch }
-  task.title = task.title.trim()
+  task.title = cleanTitle(task.title)
   tasks[index] = task
   return { status: 200, ok: true, json: task }
 }

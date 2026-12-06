@@ -1,6 +1,7 @@
 package learn.bridge;
 
 import java.util.List;
+import learn.bridge.util.Titles;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -16,11 +17,11 @@ class TaskService {
     }
 
     Task create(String title) {
-        return repository.insert(title.strip());
+        return repository.insert(Titles.cleanTitle(title));
     }
 
     Task update(long id, String title, Boolean done) {
-        return repository.update(id, title == null ? null : title.strip(), done);
+        return repository.update(id, title == null ? null : Titles.cleanTitle(title), done);
     }
 
     boolean delete(long id) {

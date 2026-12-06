@@ -47,6 +47,78 @@ export const engineeringTopics = [
     ],
     pair: '依赖与构建',
   },
+  {
+    id: 'dependencies', title: '常用依赖',
+    rows: [
+      ['先查项目已用什么', '本例的运行依赖是 vue，构建依赖是 vite 和 @vitejs/plugin-vue。在 TaskDemo.vue 用 import { ref, computed } from "vue"。npm ls --depth=0 看直接依赖，npm ci 按锁文件安装。', '本例声明 spring-boot-starter-web 和 spring-boot-starter-validation。前者提供 MVC 与 Jackson 等依赖，后者提供 Bean Validation 实现。用 mvn -f backend/pom.xml dependency:tree 看解析后的依赖树。'],
+      ['安装与版本', '运行依赖用 npm install <包名>，仅供构建或测试的包用 npm install -D <包名>。把 package.json 和 package-lock.json 一起提交。', '在 pom.xml 写 groupId 和 artifactId。Spring Boot 父 POM 管理的依赖可以省略 version，测试库可用 test scope。Maven 的版本管理和 npm 锁文件承担不同职责。'],
+      ['路由与 HTTP', 'Vue Router 处理浏览器页面路由，安装 vue-router 后通过 createRouter 注册路由。本例用原生 fetch；需要 Axios 实例或拦截器时可安装 axios，再用 axios.get 请求。', 'spring-boot-starter-web 支持 @RestController 与 @GetMapping。调用其他服务可用 Spring RestClient。页面路由和 HTTP 路由分别运行在浏览器和服务端。'],
+      ['状态与存储', '跨页面共享状态可选 Pinia：app.use(createPinia()) 后用 defineStore 定义 store。只在一个组件使用的数据先用 ref。', '需要关系数据库时可加 spring-boot-starter-data-jpa 与 JDBC 驱动，再定义 JpaRepository。本例使用内存 Repository；Pinia 管界面状态，JPA 管数据库存储。'],
+      ['校验与序列化', '外部 JSON 可用 Zod 做 schema 校验，例如 z.object({ done: z.boolean() }).safeParse(value)。安装 zod 后通过 import { z } from "zod" 引用。', 'HTTP DTO 可用 @Valid 配合 @NotBlank、@Size，JSON 映射由 Jackson 处理。即使页面已校验，服务端也应校验入参。'],
+      ['测试依赖', 'Vitest 用于函数和组件测试，可配合 @vue/test-utils 的 mount；Playwright 验证从点击到页面更新的完整流程。', 'spring-boot-starter-test 提供 JUnit Jupiter 等支持。纯业务逻辑用 JUnit，验证 MVC 的请求和状态码用 MockMvc。'],
+    ],
+    pair: '依赖与构建',
+    links: [
+      ['npm ci', 'https://docs.npmjs.com/cli/v11/commands/npm-ci/'],
+      ['Spring Boot 依赖管理', 'https://docs.spring.io/spring-boot/3.5/reference/using/build-systems.html'],
+    ],
+  },
+  {
+    id: 'utilities', title: '自定义 Util',
+    rows: [
+      ['定义位置', '把清理标题的纯函数放在 src/utils/titles.js，共用时用命名导出 export function cleanTitle。专用于任务模块时可以和功能代码放在一起。', '把通用标题操作放在 learn.bridge.util.Titles。示例用 final 类、私有构造器和 public static 方法。'],
+      ['怎么引用', 'TaskDemo.vue 通过 import { cleanTitle } from "./utils/titles.js" 引用，然后调用 cleanTitle(title.value)。TypeScript 示例在 TypedTaskTitle.vue 中用同样的命名导入。', 'TaskService.java 用 import learn.bridge.util.Titles，再调用 Titles.cleanTitle(title)。Java 也可以 static import 单个方法。'],
+      ['什么时候抽出来', '输入输出只取决于参数时写普通工具函数；需要 ref、computed 或生命周期时考虑 useXxx composable；需要发请求时放 API 模块。', '纯转换可用静态方法；涉及 Repository、事务、配置或外部服务时放到由构造器注入依赖的组件里。'],
+      ['边界和测试', 'trim() 的输入应是字符串。测试空字符串、普通空格和原值，明确清理与表单校验的顺序。', 'strip() 与 trim() 的空白字符定义存在差异。约定跨端行为时应列出要处理的字符和测试输入。'],
+    ],
+    pair: '工具函数定义',
+    morePairs: ['工具函数调用', 'TS 工具函数'],
+  },
+  {
+    id: 'vue-typescript', title: 'Vue 3 + TypeScript',
+    rows: [
+      ['在什么文件写', '普通类型与纯函数写在 .ts。Vue 组件用 <script setup lang="ts">，类型模块可用 import type 引入。示例放在 frontend/examples/typed-task/。', 'Java 类型声明在 .java 源文件。请求 DTO、领域 record、响应模型可以按用途拆分。'],
+      ['输入和输出', 'defineProps<{ initialTitle: string }>() 描述组件输入，defineEmits<{ save: [title: string] }>() 描述事件输出。ref 保存草稿，computed 生成清理后的标题。', 'Controller 通过 @RequestBody 绑定 DTO，通过 @Valid 在运行时校验，通过返回值描述 HTTP 响应。组件的 props / emit 与 HTTP 是不同边界。'],
+      ['转译和检查', 'Vite 把 TS 转为 JS。用 vue-tsc --noEmit 单独检查 .vue 模板与 .ts，并在 tsconfig 打开 strict。类型断言无法校验网络数据。', 'Maven 调用 javac 产生 JVM 字节码并检查静态类型。业务校验仍由 Bean Validation 或业务规则执行。'],
+    ],
+    pair: '类型化的输入与输出',
+    morePairs: ['TS 工具函数'],
+    links: [
+      ['Vue 的 TypeScript 指南', 'https://vuejs.org/guide/typescript/overview.html'],
+      ['TypeScript 基础类型', 'https://www.typescriptlang.org/docs/handbook/2/everyday-types.html'],
+    ],
+  },
+  {
+    id: 'bundlers', title: 'Vite 与 webpack',
+    labels: { vue: 'Vite（本工程）', spring: 'webpack' },
+    rows: [
+      ['开发服务器', '从 index.html 进入。开发阶段按需处理 ESM 模块和依赖，配合 Vue 插件完成 HMR。', '典型配置指定 entry，基于模块图编译，webpack-dev-server 提供开发服务和热更新。'],
+      ['配置入口与 Vue 支持', 'vite.config.js 的 plugins 注册 @vitejs/plugin-vue。server.proxy 配置本地 API 转发。', 'webpack.config.js 用 module.rules 配置 loader、用 plugins 扩展构建。Vue 单文件组件通常交给 vue-loader。Vue CLI 项目往往先看 vue.config.js。'],
+      ['生产构建', 'vite build 生成静态文件。本站用 base 表达部署子路径，outDir 控制输出位置。', 'webpack 依据 entry 和模块依赖生成 bundle；output.path 设置输出目录，output.publicPath 影响资源 URL。'],
+      ['迁移时检查', '对照入口 HTML、代理、别名、环境变量、静态资源路径和部署子路径。浏览器侧公开变量通常从 import.meta.env.VITE_* 取值。', '检查 webpack DefinePlugin 注入的变量、loader 行为和资源上下文。Vue CLI 的 VUE_APP_* 约定属于 CLI。需要逐项核实插件是否有替代方案。'],
+    ],
+    note: 'npm 管依赖和脚本，Vite 或 webpack 构建浏览器资源。Maven 在 Java 一侧负责依赖解析与构建生命周期，Spring Boot 插件生成可启动 JAR。',
+    pair: '开发代理',
+    links: [
+      ['Vite 工作方式', 'https://vite.dev/guide/why.html'],
+      ['webpack 核心概念', 'https://webpack.js.org/concepts/'],
+    ],
+  },
+  {
+    id: 'vue-versions', title: 'Vue 2 简注',
+    labels: { vue: 'Vue 3（主线）', spring: 'Vue 2.6 / 2.7（维护旧项目）' },
+    rows: [
+      ['入口与组件写法', 'createApp(App).mount("#app")。支持 Options API，也可用 Composition API 和 <script setup>。', '2.6 通常使用 new Vue(...).$mount("#app") 与 Options API，可通过 @vue/composition-api 使用 Composition API。2.7 回移了 Composition API 和 <script setup>，仍用 Vue 2 的应用入口。'],
+      ['响应式与组件契约', 'reactive 以 Proxy 为基础。组件默认 v-model 使用 modelValue / update:modelValue。', '2.6 与 2.7 仍基于 Vue 2 的响应式机制，新增属性和数组索引更新有旧限制。组件默认 v-model 是 value / input。'],
+    ],
+    note: 'Vue 2 社区维护已于 2023 年底结束。阅读旧工程先确认实际版本、编译插件以及 Router 或状态库的兼容版本。Vue 2.7 使用 Vite 时对应 @vitejs/plugin-vue2。',
+    pair: '应用启动',
+    links: [
+      ['Vue 2.7 发布说明', 'https://blog.vuejs.org/posts/vue-2-7-naruto'],
+      ['Vue 3 迁移指南', 'https://v3-migration.vuejs.org/'],
+      ['Vue 2 停止维护说明', 'https://v2.vuejs.org/eol/'],
+    ],
+  },
 ]
 
 export const featureTrees = {

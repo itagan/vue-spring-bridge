@@ -4,11 +4,13 @@ const sources = import.meta.glob([
   '../vite.config.js',
   './*.vue',
   './*.js',
+  './utils/*.js',
+  '../examples/typed-task/*.{vue,ts}',
   './style.css',
   '!./projectGuide.js',
   '../../backend/pom.xml',
   '../../backend/src/main/resources/application.properties',
-  '../../backend/src/main/java/learn/bridge/*.java',
+  '../../backend/src/main/java/learn/bridge/**/*.java',
 ], { eager: true, query: '?raw', import: 'default' })
 
 const vue = (path, detail) => ({ path, detail, source: sources[path.replace(/^frontend\//, '../').replace('../src/', './')] })
@@ -33,12 +35,19 @@ export const projects = {
         vue('frontend/src/main.js', '创建 Vue 应用并挂载 App，同时引入全局样式。'),
         vue('frontend/src/App.vue', '组织语法、工程和业务栏目，维护学习方向和栏目状态。'),
         vue('frontend/src/TaskDemo.vue', '处理表单、请求状态、错误提示和结果渲染。'),
-        vue('frontend/src/api.js', '封装 GET / POST 请求，提取 HTTP 状态与 JSON。'),
+        vue('frontend/src/api.js', '封装 GET、POST、PATCH 和 DELETE，处理 HTTP 状态与 JSON。'),
         vue('frontend/src/demo-api.js', '为 GitHub Pages 提供浏览器内的任务模拟。'),
         vue('frontend/src/ProjectGuide.vue', '显示工程目录、源码与按职责配对的文件。'),
         vue('frontend/src/scenarios.js', '定义业务步骤、实际源码定位和练习。'),
         vue('frontend/src/lessons.js', '定义语法对照的内容与主题分组。'),
         vue('frontend/src/style.css', '定义代码阅读区、控件、布局和响应式规则。'),
+      ] },
+      { dir: 'frontend/src/utils/', files: [
+        vue('frontend/src/utils/titles.js', '导出纯函数 cleanTitle，供表单和浏览器模拟接口复用。'),
+      ] },
+      { dir: 'frontend/examples/typed-task/ · TypeScript 示例', files: [
+        vue('frontend/examples/typed-task/TypedTaskTitle.vue', '演示带类型的 props、save 事件、ref、computed，以及对工具函数的引用。'),
+        vue('frontend/examples/typed-task/titles.ts', 'TypeScript 版标题工具。显式声明字符串输入与输出。'),
       ] },
     ],
   },
@@ -61,6 +70,9 @@ export const projects = {
         spring('TaskRepository.java', '保存在内存中的任务，提供快照并生成 ID。'),
         spring('Task.java', '用 record 描述任务的 ID、标题和完成状态。'),
       ] },
+      { dir: 'backend/src/main/java/learn/bridge/util/', files: [
+        spring('util/Titles.java', '用静态方法提供纯字符串工具，由 Service 导入。'),
+      ] },
     ],
   },
 }
@@ -74,6 +86,10 @@ export const filePairs = [
   { title: 'HTTP 契约', vue: 'api.js', spring: 'TaskController.java', detail: '沿 /api/tasks 阅读。Vue 决定发送的 method 和 JSON，Controller 决定接收的参数、校验和状态码。' },
   { title: '表单与校验', vue: 'TaskDemo.vue', spring: 'TaskController.java', detail: '前端先处理空输入并显示错误；后端独立验证请求，直接调用 API 也会触发校验。' },
   { title: '数据转换与展示', vue: 'TaskDemo.vue', spring: 'Task.java', detail: 'Spring 将 Task record 序列化成 JSON，Vue 从响应读取 id、title 和 done，用于列表渲染。' },
+  { title: '工具函数定义', vue: 'titles.js', spring: 'Titles.java', detail: 'JS 模块以 export 暴露函数。Java 用带私有构造器的 final 类和 public static 方法。两边都不需要 Vue 或 Spring 容器。' },
+  { title: '工具函数调用', vue: 'TaskDemo.vue', spring: 'TaskService.java', detail: '前端 import { cleanTitle } 后直接调用；后端 import Titles 后调用 Titles.cleanTitle。两端分别在表单边界和业务层规范化标题。' },
+  { title: 'TS 工具函数', vue: 'titles.ts', spring: 'Titles.java', detail: 'TypeScript 标注函数形参和返回值，Java 方法签名属于编译后的 JVM 类型体系。输入来自 HTTP 时仍由边界校验。' },
+  { title: '类型化的输入与输出', vue: 'TypedTaskTitle.vue', spring: 'TaskController.java', detail: 'Vue 示例的 props 与 emit 类型描述组件契约。Spring 的请求 DTO、Bean Validation 和响应状态描述服务器的 HTTP 契约。' },
   { title: '任务存储演示', vue: 'demo-api.js', spring: 'TaskRepository.java', detail: '线上演示的数据保存在浏览器内存，真实接口的数据保存在 JVM 内存。两者分别随页面刷新和服务重启重置。' },
 ]
 

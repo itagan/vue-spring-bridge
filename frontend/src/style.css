@@ -148,3 +148,11 @@ main { padding-top: 0; }
 }
 
 .demo-mode { color: var(--muted); font-size: .88rem; margin: 1rem 0 0; }
+
+.reading-path { max-width: 56rem; margin-top: 1.1rem; }
+.reading-path > p { color: var(--muted); }
+.reading-path ol { padding-left: 1.5rem; }
+.reading-path li { border-top: 1px solid var(--line); padding: .75rem 0; }
+.reading-path li p { margin: .35rem 0; }
+.path-links { display: flex; flex-wrap: wrap; gap: .35rem 1rem; }
+.path-links a { color: var(--green); text-underline-offset: .2em; padding-block: .25rem; }
