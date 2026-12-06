@@ -138,6 +138,9 @@ const currentTopic = computed(() => {
       <div class="callout-note">
         <strong>语言差异解析：</strong>{{ currentTopic.note }}
       </div>
+      <div v-if="currentTopic.why" class="callout-warn">
+        <strong>为什么这样设计（底层原因）：</strong>{{ currentTopic.why }}
+      </div>
       <div v-if="useTypeScript" class="callout-note">
         <strong>TypeScript 补充：</strong>{{ currentTopic.tsNote }}
       </div>

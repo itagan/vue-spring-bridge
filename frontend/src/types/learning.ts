@@ -24,6 +24,7 @@ export interface SyntaxTopic {
   javaCode: string
   result: string
   note: string
+  why?: string
   quiz?: QuizQuestion
 }
 

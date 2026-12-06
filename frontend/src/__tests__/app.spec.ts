@@ -190,8 +190,9 @@ describe('projectFiles dynamic markers & syntaxTopics coverage', () => {
     }
   })
 
-  it('includes 52 syntax topics covering Vue 响应与组件', () => {
-    expect(syntaxTopics).toHaveLength(52)
+  it('includes 58 syntax topics covering Vue 响应与组件 and design rationales', () => {
+    expect(syntaxTopics).toHaveLength(58)
     expect(syntaxTopics.some(t => t.group === 'Vue 响应与组件')).toBe(true)
+    expect(syntaxTopics[0].why).toBeTruthy()
   })
 })

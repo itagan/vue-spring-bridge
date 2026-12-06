@@ -170,6 +170,28 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 1,
     explanation: 'JS 只有 6 个经典假值：false、0、""、null、undefined、NaN；"0"、[]、{} 全都是真值（Truthy）！',
   },
+  52: {
+    id: 'syn-q-52',
+    prompt: 'JS 可以随时写 obj[dynamicKey] = value，为什么在 Java 的 record 或普通 class 上不能这样写？',
+    options: [
+      'Java 类在编译期固定了内存字段布局，动态键值对必须使用 Map<String, V>（如 HashMap）',
+      'Java 不支持字符串类型作为键',
+      'Java 的对象只能存数字不能存字符串',
+    ],
+    correctIndex: 0,
+    explanation: 'JVM 通过固定字段偏移量实现高性能访问，不支持运行期给普通类动态挂新属性；需要动态键时应使用 Map 接口。',
+  },
+  56: {
+    id: 'syn-q-56',
+    prompt: '前端同学写 Java 时遇到报错 "unreported exception IOException; must be caught or declared"，这说明什么？',
+    options: [
+      'Java 编译器故障，重启即可',
+      'IOException 是受检异常（Checked Exception），Java 强制你在编译期显式 try/catch 或在方法签名声明 throws',
+      'Java 不支持读取文件',
+    ],
+    correctIndex: 1,
+    explanation: 'Java 把异常分为受检异常（如 IOException，编译期强制处理）与非受检异常（RuntimeException，如空指针/参数非法）。',
+  },
 }
 
 interface RawPair {
@@ -182,6 +204,7 @@ interface RawPair {
   java: string
   result: string
   note: string
+  why?: string
 }
 
 const rawTopics: RawPair[] = [
@@ -195,6 +218,7 @@ const rawTopics: RawPair[] = [
     java: 'int count = 0;             // 显式类型，可重新赋值\nfinal int MAX_LEN = 80;    // 不可重新赋值（类比 JS const）\nvar title = "读文档";       // Java 10+ 局部变量编译期类型推断（依然强类型！）',
     result: 'count 可递增修改；maxLen / MAX_LEN 不可重绑',
     note: '极大误区：Java 的 var 是块级强类型编译期推断（等效于省略重复类型），与 JS 旧式 var 的弱类型变量提升完全不同！',
+    why: 'Java 要求每个变量在编译期就确定唯一内存大小与类型（int 占 4 字节、引用占指针）；var 只是让编译器根据右侧表达式自动推断类型，而不是变成动态类型。',
   },
   {
     group: '值与类型',
@@ -217,6 +241,7 @@ const rawTopics: RawPair[] = [
     java: 'var fixed = List.of("读文档", "发请求"); // 不可变集合！调用 .add() 会报错\nvar list = new ArrayList<>(List.of("读文档"));\nlist.add("发请求");                      // 可变集合才支持增删\nlist.remove(0);',
     result: 'fixed 禁止修改；list 最终为 ["发请求"]',
     note: '初学者高频踩坑：Java 的 List.of(...) 和 Arrays.asList(...) 不能增删元素，需要增删必须包一层 new ArrayList<>(...)。',
+    why: 'JS 只有一种 Array，同时承担固定列表与动态栈；Java 区分 List 接口与 ArrayList/ImmutableList 实现，不可变集合能省去并发防御性拷贝并节省内存。',
   },
   {
     group: '集合与数据处理',
@@ -228,6 +253,7 @@ const rawTopics: RawPair[] = [
     java: 'var titles = tasks.stream()\n    .filter(Task::done)\n    .map(Task::title)\n    .toList();',
     result: '["读文档"]',
     note: '假设 tasks 包含已完成的「读文档」和待完成的「发请求」。Java Stream 在终端操作 toList 时执行。',
+    why: 'JS 数组每次 .filter/.map 都会立刻生成新数组；Java 把“链式变换”放到惰性的 Stream 上，只在最后 .toList() 时遍历一次，避免大集合产生多次中间数组拷贝。',
   },
   {
     group: '值与类型',
@@ -239,6 +265,7 @@ const rawTopics: RawPair[] = [
     java: 'record Task(long id, String title, boolean done) {}\nvar task = new Task(1, "读文档", true);\nvar title = task.title();',
     result: '读文档',
     note: 'Java record 声明固定的组件和访问方法。JS 通过属性读取字段。',
+    why: 'JS 的 {} 可以随手字面量创建、随时增删属性（底层是哈希字典）；Java 没有无名对象字面量，必须先定义 record/class，换取编译期拼写检查与紧凑的固定内存结构。',
   },
   {
     group: '函数、异步与异常',
@@ -250,6 +277,7 @@ const rawTopics: RawPair[] = [
     java: '// Java 不支持参数默认值，通常用“方法重载”提供默认行为：\nstatic String tag(String name) { return tag(name, "#"); }\nstatic String tag(String name, String prefix) { return prefix + name; }\n// 函数式变量使用 Lambda：\nFunction<String, String> clean = s -> s.strip();',
     result: 'tag("Java") 得到 "#Java"',
     note: 'Java 方法必须属于某个类；JS 函数是一等公民可随处传递，Java 通过函数式接口（Function/Consumer）+ Lambda 实现同样效果。',
+    why: 'Java 字节码里每个方法签名（方法名 + 参数类型列表）是唯一标识，重载在编译期就静态绑定到具体版本，避免运行期动态解析默认参数的开销。',
   },
   {
     group: '值与类型',
@@ -448,6 +476,7 @@ const rawTopics: RawPair[] = [
     java: 'var updated = new Task(task.id(), task.title(), true);',
     result: '新任务的 done 为 true',
     note: 'JS 展开是浅复制。Java record 的组件引用固定，更新时可构造新值。',
+    why: '前端习惯写 { ...task, done: true } 局部替换字段，但 Java 没有通用的对象展开语法——因为 class/record 可以有私有字段与构造校验逻辑，绕过构造器浅拷贝会破坏封装不变性。',
   },
   {
     group: '实际开发常用技巧',
@@ -492,6 +521,7 @@ const rawTopics: RawPair[] = [
     java: 'String title = task.title();\nboolean done = task.done();',
     result: '取得 title 和 done',
     note: '解构按属性名取值。Java 17 中可调用 record 的访问器。',
+    why: 'JS/TS 把对象当属性字典，可以 const { title } = task 按名字拆出局部绑定；Java 中字段归属于强类型对象，通常直接 task.title() 调用，或用 Java 21+ Record Pattern 解构。',
   },
   {
     group: '值与类型',
@@ -757,9 +787,81 @@ const rawTopics: RawPair[] = [
     result: '任意前置条件不满足立即返回或抛出异常',
     note: '无论是 Vue 表单提交前校验，还是 Spring Service 层业务校验，早返回都是保持浅层嵌套的最佳实践。',
   },
+  {
+    group: '值与类型',
+    title: '动态对象 obj[key] ↔ Java Map',
+    scenario: '按动态键名读写、遍历所有键值对',
+    js: 'const dict = { HIGH: "高", LOW: "低" }\nconst key = "HIGH"\nconst label = dict[key]\nfor (const [k, v] of Object.entries(dict)) console.log(k, v)',
+    ts: 'const dict: Record<string, string> = { HIGH: "高", LOW: "低" }\nconst label: string | undefined = dict["HIGH"]',
+    tsNote: 'TS 用 Record<K, V> 或 Map<K, V> 描述动态字典；若开启 noUncheckedIndexedAccess，读取结果为 string | undefined。',
+    java: 'var dict = new HashMap<String, String>(Map.of("HIGH", "高", "LOW", "低"));\nString label = dict.get("HIGH"); // 不可写 dict["HIGH"]\nfor (var entry : dict.entrySet()) {\n    System.out.println(entry.getKey() + "=" + entry.getValue());\n}',
+    result: '得到 "高" 并遍历所有键值对',
+    note: 'Java 中不能用 obj[key] 动态读写实体属性，动态键必须显式放进 Map。',
+    why: 'JS 对象本身就是键值对字典；而 Java 普通类的字段在编译期固化为内存偏移量（不支持运行期增删键），只有 Map 容器才支持动态键名。',
+  },
+  {
+    group: '值与类型',
+    title: '联合类型 A | B ↔ sealed interface',
+    scenario: '表达“要么成功返回 Task，要么返回错误消息”',
+    js: 'function parse(raw) {\n  return raw ? { ok: true, data: raw } : { ok: false, error: "为空" }\n}',
+    ts: 'type Result = { ok: true; title: string } | { ok: false; message: string }\nfunction handle(r: Result) {\n  return r.ok ? r.title : r.message\n}',
+    tsNote: 'TS 的可辨识联合（Discriminated Union）通过 ok 字段自动收窄分支类型。',
+    java: 'sealed interface Result permits Ok, Err {}\nrecord Ok(String title) implements Result {}\nrecord Err(String message) implements Result {}\n// Java 17+ 用 instanceof 或 Java 21 switch 模式匹配分派：\nif (r instanceof Ok ok) return ok.title();',
+    result: '类型安全地分支处理成功或失败结果',
+    note: 'Java 变量不能声明为 Task | String 这种匿名联合类型；需要用 sealed interface 显式列出允许的实现子类型。',
+    why: 'Java 是名义类型（Nominal Typing）语言，任何变量在运行时必须归属于同一个明确的父类型或接口，sealed interface 既能约束有限分支，又能保留运行期类型安全。',
+  },
+  {
+    group: '函数、异步与异常',
+    title: '把函数当参数传递 ↔ 函数式接口',
+    scenario: '传入成功回调 / 自定义转换器函数',
+    js: 'function transform(title, formatter) {\n  return formatter(title)\n}\ntransform(" vue ", s => s.trim().toUpperCase())',
+    ts: 'function transform(title: string, formatter: (s: string) => string): string {\n  return formatter(title)\n}',
+    tsNote: 'TS 可以直接用 (s: string) => string 描述函数签名。',
+    java: 'static String transform(String title, Function<String, String> formatter) {\n    return formatter.apply(title);\n}\n// 调用：transform(" vue ", s -> s.strip().toUpperCase());',
+    result: '"VUE"',
+    note: 'Java 四大内置函数式接口：Function<T,R>（有入有出）、Consumer<T>（只消费无返回）、Supplier<T>（无参提供值）、Predicate<T>（返回 boolean）。',
+    why: '在 JVM 字节码中，函数不能脱离接口/类单独存在；Java 8 通过“只有一个抽象方法的接口（@FunctionalInterface）”把 Lambda 语法糖编译为接口实例，兼顾灵活性与强类型。',
+  },
+  {
+    group: '值与类型',
+    title: '多行字符串与文本切片',
+    scenario: '写多行 JSON 模板与截取前 5 个字符',
+    js: 'const json = `{\n  "title": "读文档"\n}`\nconst head = "abcdef".slice(0, 10) // 不越界，安全返回 "abcdef"',
+    ts: 'const json: string = `{\n  "title": "读文档"\n}`\nconst head: string = "abcdef".slice(0, 10)',
+    tsNote: 'JS/TS 模板字符串支持 ${expr} 插值与任意换行，slice 越界时会自动钳位。',
+    java: 'String json = """\n    {\n      "title": "读文档"\n    }\n    """; // Java 15+ Text Block（自动对齐缩进）\nString s = "abcdef";\nString head = s.substring(0, Math.min(10, s.length())); // 必须防越界！',
+    result: '格式化 JSON 与安全截取文本',
+    note: 'Java 17 的 """ 文本块非常好用（配合 .formatted(...) 插入变量）；但要注意 Java 的 substring 越界会抛 StringIndexOutOfBoundsException！',
+    why: 'JS 设计偏向浏览器容错，越界 slice 静默截断；Java 偏向严格暴露下标错误，因此 substring 必须自己用 Math.min 保护边界。',
+  },
+  {
+    group: '函数、异步与异常',
+    title: '受检异常 vs 非受检异常',
+    scenario: '为什么 Java 有的异常编译器强制要求 try/catch',
+    js: '// JS 不区分受检异常，所有异常都在运行期抛出：\nconst data = JSON.parse(rawText) // 编译器不强迫你写 try/catch',
+    ts: '// TS 同样没有编译期 Checked Exception，函数签名不声明 throws：\nconst data: unknown = JSON.parse(rawText)',
+    tsNote: 'TS 里函数会抛出什么异常无法通过类型签名静态得知，全靠文档或 Result 包装。',
+    java: '// 1. 受检异常（Checked，如 IOException）：不写 try/catch 或 throws 就编译失败！\nString content = Files.readString(Path.of("a.txt")); // 必须处理 IOException\n// 2. 非受检异常（Unchecked，继承 RuntimeException，如 IllegalArgumentException）：\nthrow new IllegalArgumentException("参数错误"); // Spring 中通常用它配合全局拦截',
+    result: '明确异常是否必须在编译期显式处理',
+    note: 'Spring 业务代码（Service/Controller）推荐抛出继承自 RuntimeException 的自定义异常（如 ResourceNotFoundException），交由 @RestControllerAdvice 统一处理。',
+    why: 'Java 设计初衷是强迫开发者处理“可恢复的环境故障”（如文件不存在、网络断开），所以设为受检异常；但业务层层声明 throws 太繁琐，现代 Spring 架构普遍改用非受检异常 + 全局异常处理器。',
+  },
+  {
+    group: '函数、异步与异常',
+    title: '文件组织与 public 导出规则',
+    scenario: '为什么 Java 文件名必须和类一模一样',
+    js: '// titles.js：一个文件可以随便 export 多个函数、变量和类\nexport const MAX_LEN = 80\nexport function cleanTitle(s) { return s.trim() }',
+    ts: '// task.ts：同一个文件可以导出多个 interface、type 和函数\nexport interface Task { id: number }\nexport function cleanTitle(s: string) { return s.trim() }',
+    tsNote: 'TS/ESM 按文件路径导入（import { ... } from "./titles"），文件名与导出符号名无需绑定。',
+    java: '// Titles.java：文件名必须与唯一的 public 顶层类型完全一致！\npackage learn.bridge.util;\npublic final class Titles {\n    public static final int MAX_LEN = 80;\n    public static String cleanTitle(String s) { return s.strip(); }\n}',
+    result: 'TS 自由导出多符号；Java 严格一文件一 public 类',
+    note: '如果只在本包（同目录）内部使用，Java 类可以不写 public（包级私有），本仓库的早期 Controller 就用了包级私有。',
+    why: 'Java 编译器（javac）和 JVM ClassLoader 直接根据“package 包名 + public 类名”去磁盘路径查找对应文件，强制同名能实现 O(1) 定位而无需额外的索引配置文件。',
+  },
 ]
 
-const l1Indices = new Set([0, 1, 2, 4, 5, 6, 8, 9, 10, 19, 20, 26, 27, 32, 36, 37, 41, 44, 45, 50, 51])
+const l1Indices = new Set([0, 1, 2, 4, 5, 6, 8, 9, 10, 19, 20, 26, 27, 32, 36, 37, 41, 44, 45, 50, 51, 52, 54, 55, 57])
 const l3Indices = new Set([15, 16, 24, 25, 30, 31, 33, 38, 39, 43, 48])
 
 function stageFor(idx: number): ContentStage {
@@ -780,6 +882,7 @@ export const syntaxTopics: SyntaxTopic[] = rawTopics.map((item, idx) => ({
   javaCode: item.java,
   result: item.result,
   note: item.note,
+  why: item.why,
   quiz: quizzes[idx],
 }))
 
