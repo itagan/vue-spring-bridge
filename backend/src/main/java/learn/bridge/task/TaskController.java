@@ -29,8 +29,11 @@ public class TaskController {
     }
 
     @GetMapping
-    public ApiResponse<List<TaskResponse>> list(@RequestParam(required = false) Boolean done) {
-        return ApiResponse.ok(service.list(done));
+    public ApiResponse<List<TaskResponse>> list(
+        @RequestParam(required = false) Boolean done,
+        @RequestParam(required = false) String keyword
+    ) {
+        return ApiResponse.ok(service.list(done, keyword));
     }
 
     @PostMapping

@@ -181,29 +181,41 @@ const executionTrace = computed(() =>
         </button>
       </form>
 
-      <div class="pill-group" style="margin-bottom: 0.75rem;">
-        <span>筛选：</span>
-        <button
-          type="button"
-          :aria-pressed="store.filter === 'all'"
-          @click="store.filter = 'all'; inspectedExchange = null; store.fetchTasks()"
-        >
-          全部
-        </button>
-        <button
-          type="button"
-          :aria-pressed="store.filter === 'open'"
-          @click="store.filter = 'open'; inspectedExchange = null; store.fetchTasks()"
-        >
-          待完成
-        </button>
-        <button
-          type="button"
-          :aria-pressed="store.filter === 'done'"
-          @click="store.filter = 'done'; inspectedExchange = null; store.fetchTasks()"
-        >
-          已完成
-        </button>
+      <div class="pill-group" style="margin-bottom: 0.75rem; justify-content: space-between;">
+        <div class="pill-group">
+          <span>筛选：</span>
+          <button
+            type="button"
+            :aria-pressed="store.filter === 'all'"
+            @click="store.filter = 'all'; inspectedExchange = null; store.fetchTasks()"
+          >
+            全部
+          </button>
+          <button
+            type="button"
+            :aria-pressed="store.filter === 'open'"
+            @click="store.filter = 'open'; inspectedExchange = null; store.fetchTasks()"
+          >
+            待完成
+          </button>
+          <button
+            type="button"
+            :aria-pressed="store.filter === 'done'"
+            @click="store.filter = 'done'; inspectedExchange = null; store.fetchTasks()"
+          >
+            已完成
+          </button>
+        </div>
+        <form class="pill-group" @submit.prevent="inspectedExchange = null; store.fetchTasks()">
+          <input
+            v-model="store.keyword"
+            type="search"
+            placeholder="关键词搜索 (?keyword=)"
+            aria-label="按标题关键词搜索任务"
+            :disabled="store.pending"
+          >
+          <button type="submit" :disabled="store.pending">搜索 (GET)</button>
+        </form>
       </div>
 
       <p v-if="store.error" role="alert" class="callout-error">{{ store.error }}</p>

@@ -46,9 +46,13 @@ async function sendLiveRequest(
 }
 
 export const taskApi = {
-  list(useDemo: boolean, done?: boolean): Promise<HttpExchange> {
-    if (useDemo) return runDemoList(done)
-    const url = done === undefined ? '/api/tasks' : `/api/tasks?done=${done}`
+  list(useDemo: boolean, done?: boolean, keyword?: string): Promise<HttpExchange> {
+    if (useDemo) return runDemoList(done, keyword)
+    const params = new URLSearchParams()
+    if (done !== undefined) params.set('done', String(done))
+    if (keyword?.trim()) params.set('keyword', keyword.trim())
+    const qs = params.toString()
+    const url = qs ? `/api/tasks?${qs}` : '/api/tasks'
     return sendLiveRequest('GET', url)
   },
 

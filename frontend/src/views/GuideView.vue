@@ -380,6 +380,51 @@ function applyPreset(preset: (typeof rolePresets)[number]) {
             </tbody>
           </table>
         </div>
+
+        <div>
+          <h3 style="margin: 0 0 0.5rem;">新增一个全栈业务模块的 6 步标准清单</h3>
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th>顺序</th>
+                <th>后端（Spring Boot）</th>
+                <th>前端（Vue 3 + TS + Pinia）</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="col-nowrap"><strong>1. 数据建模</strong></td>
+                <td>定义 <code>@Entity</code>（含 <code>@Version</code>）与 <code>enum</code></td>
+                <td>在 <code>src/types/</code> 定义对应的 TS <code>interface</code> 与联合类型</td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>2. 契约与校验</strong></td>
+                <td>编写 <code>record</code> DTO + <code>@NotBlank</code> / <code>@Size</code></td>
+                <td>同步 <code>CreateRequest</code> / <code>UpdateRequest</code> 类型与表单约束</td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>3. 数据访问与请求</strong></td>
+                <td>声明继承 <code>JpaRepository</code> 的查询接口</td>
+                <td>在 <code>src/api/</code> 封装 HTTP 方法并接入 <code>AbortSignal.timeout</code></td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>4. 业务与状态层</strong></td>
+                <td>在 <code>@Service</code> 编写 <code>@Transactional</code> 逻辑并转 DTO</td>
+                <td>在 Pinia Store 维护 <code>tasks</code>、<code>pending</code>、<code>error</code> 与 <code>computed</code></td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>5. 路由与视图</strong></td>
+                <td>在 <code>@RestController</code> 暴露 REST 路径与 <code>@Valid</code></td>
+                <td>在 <code>router/index.ts</code> 注册页面并在 View 中绑定表单与列表</td>
+              </tr>
+              <tr>
+                <td class="col-nowrap"><strong>6. 验证与部署</strong></td>
+                <td>编写 MockMvc 测试并构建 Fat JAR / <code>Dockerfile</code></td>
+                <td>运行 <code>vue-tsc</code> + Vitest，打包 <code>dist/</code> 并配 Nginx 代理</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
     </template>
 

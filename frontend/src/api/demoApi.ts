@@ -82,11 +82,18 @@ function buildExchange(
   }
 }
 
-export async function runDemoList(done?: boolean): Promise<HttpExchange> {
+export async function runDemoList(done?: boolean, keyword?: string): Promise<HttpExchange> {
   const start = performance.now()
   await new Promise(resolve => setTimeout(resolve, 40))
-  const list = done === undefined ? [...demoTasks] : demoTasks.filter(t => t.done === done)
-  const url = done === undefined ? '/api/tasks' : `/api/tasks?done=${done}`
+  const kw = (keyword ?? '').trim().toLowerCase()
+  const list = demoTasks.filter(
+    t => (done === undefined || t.done === done) && (!kw || t.title.toLowerCase().includes(kw)),
+  )
+  const params = new URLSearchParams()
+  if (done !== undefined) params.set('done', String(done))
+  if (kw) params.set('keyword', kw)
+  const qs = params.toString()
+  const url = qs ? `/api/tasks?${qs}` : '/api/tasks'
   return buildExchange('GET', url, 200, null, okEnvelope(list), start)
 }
 

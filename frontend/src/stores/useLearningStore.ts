@@ -89,6 +89,11 @@ export const useLearningStore = defineStore('learning', () => {
     return completedIds.value.includes(id)
   }
 
+  function resetProgress() {
+    completedIds.value = []
+    quizPassedIds.value = []
+  }
+
   applyTheme(theme.value)
 
   watch([direction, stageFilter, theme, completedIds, quizPassedIds], () => {
@@ -121,5 +126,6 @@ export const useLearningStore = defineStore('learning', () => {
     toggleCompleted,
     markQuizPassed,
     isCompleted,
+    resetProgress,
   }
 })

@@ -14,6 +14,7 @@ export const useTaskStore = defineStore('tasks', () => {
   const useDemo = ref<boolean>(isPagesBuild)
   const tasks = ref<Task[]>([])
   const filter = ref<'all' | 'open' | 'done'>('all')
+  const keyword = ref('')
   const pending = ref(false)
   const error = ref('')
   const lastExchange = ref<HttpExchange | null>(null)
@@ -60,7 +61,7 @@ export const useTaskStore = defineStore('tasks', () => {
   async function fetchTasks() {
     const doneParam = filter.value === 'all' ? undefined : filter.value === 'done'
     await runAction<Task[]>(
-      () => taskApi.list(useDemo.value, doneParam),
+      () => taskApi.list(useDemo.value, doneParam, keyword.value),
       (data) => {
         if (Array.isArray(data)) tasks.value = data
       },
@@ -106,6 +107,7 @@ export const useTaskStore = defineStore('tasks', () => {
     useDemo,
     tasks,
     filter,
+    keyword,
     filteredTasks,
     pending,
     error,

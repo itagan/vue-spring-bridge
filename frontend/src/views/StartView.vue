@@ -175,6 +175,14 @@ const activeQuestions = computed(() =>
             <span class="stage-badge" :class="'stage-' + st">{{ st }}</span>
             {{ stageProgress(st).done }}/{{ stageProgress(st).total }}
           </span>
+          <button
+            v-if="learning.totalCompletedCount > 0"
+            type="button"
+            style="font-size: 0.8rem; padding: 0.3rem 0.6rem;"
+            @click="learning.resetProgress()"
+          >
+            重置进度
+          </button>
         </div>
       </div>
 

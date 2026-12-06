@@ -90,6 +90,11 @@ class TaskControllerTest {
             .andExpect(jsonPath("$.success").value(true))
             .andExpect(jsonPath("$.data[0].done").value(true));
 
+        mockMvc.perform(get("/api/tasks?keyword=jpa"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data", hasSize(1)));
+
         mockMvc.perform(patch("/api/tasks/1")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{}"))

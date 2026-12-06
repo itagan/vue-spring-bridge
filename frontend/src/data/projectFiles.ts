@@ -10,6 +10,7 @@ import fePackageJson from '../../package.json?raw'
 import feViteConfig from '../../vite.config.ts?raw'
 import feTsConfig from '../../tsconfig.json?raw'
 import feTest from '@/__tests__/app.spec.ts?raw'
+import feNginx from '../../../deploy/nginx.conf?raw'
 
 import bePom from '../../../backend/pom.xml?raw'
 import beProps from '../../../backend/src/main/resources/application.properties?raw'
@@ -23,6 +24,7 @@ import beRepo from '../../../backend/src/main/java/learn/bridge/task/TaskReposit
 import beService from '../../../backend/src/main/java/learn/bridge/task/TaskService.java?raw'
 import beController from '../../../backend/src/main/java/learn/bridge/task/TaskController.java?raw'
 import beTest from '../../../backend/src/test/java/learn/bridge/task/TaskControllerTest.java?raw'
+import beDockerfile from '../../../backend/Dockerfile?raw'
 
 export const projectFiles: ProjectFileItem[] = [
   {
@@ -201,6 +203,22 @@ export const projectFiles: ProjectFileItem[] = [
     language: 'java',
     source: beTest,
   },
+  {
+    id: 'fe-nginx',
+    side: 'vue',
+    path: 'deploy/nginx.conf',
+    role: '生产环境 Nginx 配置：托管 dist/ 静态文件并反向代理 /api 至 8080',
+    language: 'bash',
+    source: feNginx,
+  },
+  {
+    id: 'be-docker',
+    side: 'spring',
+    path: 'backend/Dockerfile',
+    role: '多阶段 Docker 构建：Maven 编译打包 Fat JAR 并运行在 JRE 17 Alpine',
+    language: 'bash',
+    source: beDockerfile,
+  },
 ]
 
 export const filePairs: FilePair[] = [
@@ -269,6 +287,17 @@ export const filePairs: FilePair[] = [
     springHint: '前端同学看这里：mockMvc.perform(post(...)) 不启动真实端口即可完整走完校验、事务与 H2 数据库。',
     vueFocusLine: 72,
     springFocusLine: 37,
+  },
+  {
+    id: 'pair-deploy',
+    title: '生产部署（Nginx 反向代理 ↔ Dockerfile）',
+    summary: '对比前端生产静态托管与 /api 反向代理配置 vs 后端多阶段 Maven + JRE 17 容器化构建。',
+    vueFileId: 'fe-nginx',
+    springFileId: 'be-docker',
+    vueHint: '后端同学看这里：生产环境没有 Vite 开发服务器，需要 Nginx try_files 配合 proxy_pass /api/ 避免跨域。',
+    springHint: '前端同学看这里：多阶段构建先用 Maven JDK 镜像打 JAR，再复制到轻量 JRE 镜像运行，大幅减小体积。',
+    vueFocusLine: 14,
+    springFocusLine: 10,
   },
 ]
 

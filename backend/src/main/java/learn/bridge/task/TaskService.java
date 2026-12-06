@@ -19,10 +19,18 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public List<TaskResponse> list(Boolean done) {
-        List<TaskEntity> entities = done == null
-            ? repository.findAllByOrderByIdAsc()
-            : repository.findByDoneOrderByIdAsc(done);
+    public List<TaskResponse> list(Boolean done, String keyword) {
+        String kw = keyword == null ? "" : keyword.strip();
+        List<TaskEntity> entities;
+        if (done == null && kw.isEmpty()) {
+            entities = repository.findAllByOrderByIdAsc();
+        } else if (done != null && kw.isEmpty()) {
+            entities = repository.findByDoneOrderByIdAsc(done);
+        } else if (done == null) {
+            entities = repository.findByTitleContainingIgnoreCaseOrderByIdAsc(kw);
+        } else {
+            entities = repository.findByDoneAndTitleContainingIgnoreCaseOrderByIdAsc(done, kw);
+        }
         return entities.stream().map(TaskResponse::from).toList();
     }
 

@@ -68,6 +68,9 @@ describe('useLearningStore & components', () => {
     store.markQuizPassed('runtime')
     expect(store.isCompleted('runtime')).toBe(true)
     expect(store.totalCompletedCount).toBe(1)
+
+    store.resetProgress()
+    expect(store.totalCompletedCount).toBe(0)
   })
 
   it('renders highlighted CodeBlock with active line', () => {
@@ -144,5 +147,11 @@ describe('buildExecutionTrace & useTaskStore', () => {
 
     taskStore.filter = 'done'
     expect(taskStore.filteredTasks.every(t => t.done)).toBe(true)
+
+    taskStore.filter = 'all'
+    taskStore.keyword = 'JPA'
+    await taskStore.fetchTasks()
+    expect(taskStore.lastExchange?.url).toContain('keyword=jpa')
+    expect(taskStore.tasks.every(t => t.title.toLowerCase().includes('jpa'))).toBe(true)
   })
 })

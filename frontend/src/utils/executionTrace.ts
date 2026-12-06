@@ -75,9 +75,11 @@ export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
         '3. TaskRepository 查询 H2 内存表并映射为 List<TaskResponse>',
         '4. 返回 HTTP 200 ApiResponse.ok(data) 与 X-Duration-Ms',
       ],
-      sql: ex.url.includes('done=')
-        ? 'SELECT * FROM tasks WHERE done = ? ORDER BY id ASC;'
-        : 'SELECT * FROM tasks ORDER BY id ASC;',
+      sql: ex.url.includes('keyword=')
+        ? 'SELECT * FROM tasks WHERE LOWER(title) LIKE LOWER(?) ORDER BY id ASC;'
+        : ex.url.includes('done=')
+          ? 'SELECT * FROM tasks WHERE done = ? ORDER BY id ASC;'
+          : 'SELECT * FROM tasks ORDER BY id ASC;',
     }
   }
 
