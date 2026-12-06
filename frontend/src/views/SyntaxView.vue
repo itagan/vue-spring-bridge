@@ -1,15 +1,21 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { syntaxGroups, syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
 import QuizCard from '@/components/QuizCard.vue'
 
+const route = useRoute()
+const router = useRouter()
 const learning = useLearningStore()
 const query = ref('')
 const useTypeScript = ref(true)
-const selectedId = ref(syntaxTopics[3].id)
+
+function selectTopic(id: string) {
+  router.replace({ query: { ...route.query, topic: id } })
+}
 
 const groupedTopics = computed(() => {
   const term = query.value.trim().toLowerCase()
@@ -31,7 +37,8 @@ const groupedTopics = computed(() => {
 
 const currentTopic = computed(() => {
   const flat = groupedTopics.value.flatMap(g => g.items)
-  return flat.find(t => t.id === selectedId.value) ?? flat[0] ?? null
+  const qId = typeof route.query.topic === 'string' ? route.query.topic : syntaxTopics[3].id
+  return flat.find(t => t.id === qId) ?? flat[0] ?? null
 })
 </script>
 
@@ -56,7 +63,7 @@ const currentTopic = computed(() => {
           type="button"
           class="sidebar-btn"
           :aria-pressed="currentTopic?.id === item.id"
-          @click="selectedId = item.id"
+          @click="selectTopic(item.id)"
         >
           <span>{{ item.title }}</span>
           <span v-if="learning.isCompleted(item.id)" class="check-dot">✓</span>

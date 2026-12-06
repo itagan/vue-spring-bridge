@@ -9,6 +9,7 @@ import feTitles from '@/utils/titles.ts?raw'
 import fePackageJson from '../../package.json?raw'
 import feViteConfig from '../../vite.config.ts?raw'
 import feTsConfig from '../../tsconfig.json?raw'
+import feTest from '@/__tests__/app.spec.ts?raw'
 
 import bePom from '../../../backend/pom.xml?raw'
 import beProps from '../../../backend/src/main/resources/application.properties?raw'
@@ -21,6 +22,7 @@ import beDto from '../../../backend/src/main/java/learn/bridge/task/TaskDto.java
 import beRepo from '../../../backend/src/main/java/learn/bridge/task/TaskRepository.java?raw'
 import beService from '../../../backend/src/main/java/learn/bridge/task/TaskService.java?raw'
 import beController from '../../../backend/src/main/java/learn/bridge/task/TaskController.java?raw'
+import beTest from '../../../backend/src/test/java/learn/bridge/task/TaskControllerTest.java?raw'
 
 export const projectFiles: ProjectFileItem[] = [
   {
@@ -183,6 +185,22 @@ export const projectFiles: ProjectFileItem[] = [
     language: 'bash',
     source: beProps,
   },
+  {
+    id: 'fe-test',
+    side: 'vue',
+    path: 'frontend/src/__tests__/app.spec.ts',
+    role: 'Vitest 单元测试：验证 demoApi 契约、Pinia Store 与组件渲染',
+    language: 'typescript',
+    source: feTest,
+  },
+  {
+    id: 'be-test',
+    side: 'spring',
+    path: 'backend/src/test/java/learn/bridge/task/TaskControllerTest.java',
+    role: 'Spring Boot MockMvc 集成测试：验证 CRUD、400 校验与 404 异常',
+    language: 'java',
+    source: beTest,
+  },
 ]
 
 export const filePairs: FilePair[] = [
@@ -220,6 +238,13 @@ export const filePairs: FilePair[] = [
     summary: '对比 npm 依赖与 Vite 代理配置 vs Maven Starter BOM 与 H2/JPA 配置。',
     vueFileId: 'fe-pkg',
     springFileId: 'be-pom',
+  },
+  {
+    id: 'pair-tests',
+    title: '自动化测试（Vitest ↔ MockMvc）',
+    summary: '对比前端 Vitest + @vue/test-utils 组件/Store 测试与后端 @SpringBootTest + MockMvc 全链路集成测试。',
+    vueFileId: 'fe-test',
+    springFileId: 'be-test',
   },
 ]
 

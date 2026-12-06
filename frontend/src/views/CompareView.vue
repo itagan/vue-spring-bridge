@@ -1,17 +1,24 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { stackComparisons } from '@/data/stackComparisons'
 import { useLearningStore } from '@/stores/useLearningStore'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
 import QuizCard from '@/components/QuizCard.vue'
 
+const route = useRoute()
+const router = useRouter()
 const learning = useLearningStore()
-const activeId = ref(stackComparisons[0].id)
 
-const activePillar = computed(
-  () => stackComparisons.find(p => p.id === activeId.value) ?? stackComparisons[0],
-)
+const activePillar = computed(() => {
+  const id = typeof route.query.pillar === 'string' ? route.query.pillar : ''
+  return stackComparisons.find(p => p.id === id) ?? stackComparisons[0]
+})
+
+function selectPillar(id: string) {
+  router.replace({ query: { ...route.query, pillar: id } })
+}
 </script>
 
 <template>
@@ -24,7 +31,7 @@ const activePillar = computed(
         type="button"
         class="sidebar-btn"
         :aria-pressed="activePillar.id === item.id"
-        @click="activeId = item.id"
+        @click="selectPillar(item.id)"
       >
         <span>{{ item.title }}</span>
         <span v-if="learning.isCompleted(item.id)" class="check-dot" aria-label="已掌握">✓</span>

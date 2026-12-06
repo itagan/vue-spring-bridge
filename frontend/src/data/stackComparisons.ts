@@ -340,4 +340,140 @@ public class RequestTraceFilter extends OncePerRequestFilter {
       explanation: '前端构建产物最终运行在用户的浏览器里，所有内联环境变量都是公开的；敏感密钥必须保存在后端服务端配置中。',
     },
   },
+  {
+    id: 'security',
+    title: '6. 认证、鉴权与安全边界',
+    subtitle: 'Vue Router 守卫 / Token 携带 vs Spring Security / Session / JWT',
+    summary:
+      '前端的“登录拦截”只是为了优化跳转体验，浏览器端代码随时可被篡改；真正的权限边界必须建立在后端接口的认证过滤器与方法级鉴权之上。',
+    rows: [
+      {
+        dimension: '身份凭证机制',
+        vueSide: 'Cookie（HttpOnly 由浏览器自动携带）或 Authorization: Bearer <JWT>（由请求拦截器手动注入）。',
+        springSide: '传统 Stateful Session（内存/Redis）或 Stateless JWT（Spring Security 解析签名并构建 SecurityContext）。',
+        takeaway: 'HttpOnly Cookie 能防 XSS 窃取 Token，但需配合 SameSite / CSRF 防护；Bearer JWT 天生免疫 CSRF，但需妥善防 XSS。',
+      },
+      {
+        dimension: '路由与接口守卫',
+        vueSide: 'router.beforeEach 检查 Pinia 中的登录态与角色，未登录重定向到 /login，并隐藏无权限按钮。',
+        springSide: 'SecurityFilterChain 配置 URL 规则（如 .requestMatchers("/api/admin/**").hasRole("ADMIN")）或 @PreAuthorize。',
+        takeaway: '前端隐藏按钮只是“UI 礼貌”，后端 @PreAuthorize 才是“安全底线”。',
+      },
+      {
+        dimension: '常见 Web 安全防护',
+        vueSide: 'Vue 模板 {{ }} 默认转义 HTML 防 XSS；避免直接 v-html 渲染不可信用户输入。',
+        springSide: '配置精确的 CORS 白名单（AllowedOrigins）、密码必须用 BCryptPasswordEncoder 哈希存储，绝不返回明文或堆栈。',
+        takeaway: '前后端共同守卫边界：前端防脚本注入与误跳转，后端防越权、重放与敏感信息泄露。',
+      },
+    ],
+    vueCodeTitle: 'Vue Router + Fetch：导航守卫与统一携带 Token',
+    vueCode: `router.beforeEach((to) => {
+  const auth = useAuthStore()
+  if (to.meta.requiresAuth && !auth.isLoggedIn) {
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+})
+
+// 请求拦截器中统一附带凭证，遇到 401 自动登出
+async function authFetch(url: string, init: RequestInit = {}) {
+  const res = await fetch(url, {
+    ...init,
+    headers: { ...init.headers, Authorization: \`Bearer \${getToken()}\` },
+  })
+  if (res.status === 401) router.push('/login')
+  return res
+}`,
+    springCodeTitle: 'Spring Security：无状态 API 鉴权规则示例',
+    springCode: `@Bean
+SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    return http
+        .csrf(csrf -> csrf.disable()) // 纯 Bearer Token 无状态接口可关闭 CSRF
+        .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .authorizeHttpRequests(auth -> auth
+            .requestMatchers("/api/auth/**").permitAll()
+            .requestMatchers(HttpMethod.DELETE, "/api/tasks/**").hasRole("ADMIN")
+            .anyRequest().authenticated()
+        )
+        .build();
+}`,
+    pitfalls: [
+      '仅在前端做了菜单隐藏或 router.beforeEach，后端接口却没校验角色，攻击者用 curl 直接请求 DELETE /api/tasks/1 依然能成功。',
+      '把 JWT 存在 localStorage 时一旦页面存在 XSS 漏洞即可被脚本读走；高安全场景优先考虑 HttpOnly + Secure + SameSite Cookie。',
+    ],
+    quiz: {
+      id: 'quiz-security',
+      prompt: '如果前端已经在 Vue Router 中拦截了普通用户访问 /admin 页面，后端 Spring Boot 还需要鉴权吗？',
+      options: [
+        '不需要，Vue Router 已经阻止了页面渲染',
+        '必须需要，因为任何人都可以绕过浏览器界面，直接用 curl 或 Postman 请求后端 /api/admin/** 接口',
+        '只需要在 Vite proxy 里配置拦截即可',
+      ],
+      correctIndex: 1,
+      explanation: '浏览器端的一切校验和路由守卫都能被绕过，后端必须在 HTTP 入口层（如 Spring Security）对每个受保护接口执行独立的认证与权限校验。',
+    },
+  },
+  {
+    id: 'testing',
+    title: '7. 测试策略与调试排障',
+    subtitle: 'Vitest / @vue/test-utils / DevTools vs JUnit 5 / MockMvc / JVM 调试',
+    summary:
+      '全栈工程师的信心来自自动化测试金字塔。前端侧重“纯函数 + 组件渲染/交互 + API 契约模拟”；后端侧重“Service 单元测试 + MockMvc 集成测试（联动真实 H2/Validation）”。',
+    rows: [
+      {
+        dimension: '单元测试与组件测试',
+        vueSide: 'Vitest 测试 Pinia Store 与工具函数；@vue/test-utils 的 mount() 在 jsdom 中挂载组件并断言 DOM 与事件。',
+        springSide: 'JUnit 5（@Test）测试 Service 业务规则，配合 Mockito 隔离外部依赖，或直接注入内存 H2 验证真实 SQL。',
+        takeaway: '本仓库的 app.spec.ts 与 TaskControllerTest.java 分别代表了两端的标准测试写法。',
+      },
+      {
+        dimension: 'HTTP 契约与集成验证',
+        vueSide: '在测试中 Mock fetch 或用 demoApi 验证 200/400/404 信封解析；端到端流程可用 Playwright 驱动真实浏览器。',
+        springSide: '@SpringBootTest + @AutoConfigureMockMvc 无需启动真端口即可走完 Filter → Controller → @Valid → Service → JPA 全链路。',
+        takeaway: 'MockMvc 既快又能真实触发 Jackson 反序列化、@Valid 校验和 @RestControllerAdvice。',
+      },
+      {
+        dimension: '日常调试与排障路径',
+        vueSide: 'Chrome DevTools（Network 看请求/状态码，Console 看报错，Vue Devtools 看响应式状态与 Pinia）。',
+        springSide: 'IDE 断点调试、查看 Spring 启动日志与 Hibernate SQL，或用 curl / httpie 直接复现接口问题。',
+        takeaway: '联调报错时“先看 Network 状态码和响应体，再决定查前端还是查后端”。',
+      },
+    ],
+    vueCodeTitle: 'Frontend Vitest：测试 Pinia Store 与组件渲染（本仓库真实用例）',
+    vueCode: `it('orders DualCodeCompare columns based on learning direction', async () => {
+  const store = useLearningStore()
+  const wrapper = mount(DualCodeCompare, {
+    slots: { vue: '<span>VUE</span>', spring: '<span>SPRING</span>' },
+  })
+  expect(wrapper.text()).toBe('VUESPRING')
+  store.setDirection('java-to-vue')
+  await wrapper.vm.$nextTick()
+  expect(wrapper.text()).toBe('SPRINGVUE')
+})`,
+    springCodeTitle: 'Backend MockMvc：验证校验失败与统一异常信封（本仓库真实用例）',
+    springCode: `@Test
+void blankTitleReturns400ValidationEnvelope() throws Exception {
+    mockMvc.perform(post("/api/tasks")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\\"title\\":\\"   \\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.success").value(false))
+        .andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
+        .andExpect(jsonPath("$.error.fieldErrors.title").value("请输入任务标题"));
+}`,
+    pitfalls: [
+      '前端测试里只测了“正常 200 返回”，漏测 400/404/网络断开时的错误提示与 loading 状态恢复（finally 块）。',
+      '后端测试里过度 Mock Repository，导致 JPA 查询方法名拼写错误或 @Column 长度限制直到上线才暴露；用 H2 跑 MockMvc 集成测试能提前兜住。',
+    ],
+    quiz: {
+      id: 'quiz-testing',
+      prompt: '在 Spring Boot 中使用 @AutoConfigureMockMvc 编写测试有什么优势？',
+      options: [
+        '它会自动启动一个真实的 Chrome 浏览器点击页面',
+        '无需监听真实网络端口，即可完整测试 Filter、Controller 路由、@Valid 校验、@RestControllerAdvice 与 JPA/H2 链路',
+        '它可以替代前端的 TypeScript 类型检查',
+      ],
+      correctIndex: 1,
+      explanation: 'MockMvc 模拟 DispatcherServlet 分发请求，能以极快的速度验证完整的后端 HTTP 契约、状态码、JSON 序列化和数据库持久化。',
+    },
+  },
 ]

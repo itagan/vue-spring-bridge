@@ -1,21 +1,29 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { findProjectFile, pipelineStages } from '@/data/projectFiles'
+import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
-import type { TaskPriority } from '@/types/task'
+import type { HttpExchange, Task, TaskPriority } from '@/types/task'
 import CodeBlock from '@/components/CodeBlock.vue'
 import FlowPipeline from '@/components/FlowPipeline.vue'
 
 const store = useTaskStore()
+const learning = useLearningStore()
 const activeStageId = ref(pipelineStages[0].id)
 const newTitle = ref('验证前后端全栈链路')
 const newPriority = ref<TaskPriority>('HIGH')
-const targetId = ref(1)
+
+// Inline PATCH edit state
+const editingId = ref<number | null>(null)
+const editTitle = ref('')
+const editPriority = ref<TaskPriority>('MEDIUM')
+const inspectedExchange = ref<HttpExchange | null>(null)
 
 const activeStage = computed(
   () => pipelineStages.find(s => s.id === activeStageId.value) ?? pipelineStages[0],
 )
 const stageFile = computed(() => findProjectFile(activeStage.value.fileId))
+const shownExchange = computed(() => inspectedExchange.value ?? store.lastExchange)
 
 onMounted(() => {
   if (!store.tasks.length) {
@@ -24,15 +32,32 @@ onMounted(() => {
 })
 
 async function handleCreate() {
+  inspectedExchange.value = null
   await store.createTask({ title: newTitle.value, priority: newPriority.value })
 }
 
 async function handleTrigger400() {
+  inspectedExchange.value = null
   await store.createTask({ title: '   ', priority: 'MEDIUM' })
 }
 
 async function handleTrigger404() {
+  inspectedExchange.value = null
   await store.deleteTask(9999)
+}
+
+function startEdit(task: Task) {
+  editingId.value = task.id
+  editTitle.value = task.title
+  editPriority.value = task.priority
+}
+
+async function saveEdit(id: number) {
+  inspectedExchange.value = null
+  await store.updateTask(id, { title: editTitle.value, priority: editPriority.value })
+  if (!store.error) {
+    editingId.value = null
+  }
 }
 
 function formatJson(value: unknown): string {
@@ -54,14 +79,14 @@ function formatJson(value: unknown): string {
             type="button"
             :disabled="store.isPagesBuild"
             :aria-pressed="!store.useDemo"
-            @click="store.setDemoMode(false); store.fetchTasks()"
+            @click="store.setDemoMode(false); inspectedExchange = null; store.fetchTasks()"
           >
             真实 Spring Boot (8080)
           </button>
           <button
             type="button"
             :aria-pressed="store.useDemo"
-            @click="store.setDemoMode(true); store.fetchTasks()"
+            @click="store.setDemoMode(true); inspectedExchange = null; store.fetchTasks()"
           >
             浏览器模拟模式
           </button>
@@ -93,10 +118,10 @@ function formatJson(value: unknown): string {
       <div class="section-header">
         <div>
           <h3>Task API 交互台（{{ store.useDemo ? '浏览器模拟' : '真实后端 /api/tasks' }}）</h3>
-          <p>支持正常 CRUD 与故意触发 400 校验失败 / 404 不存在，观察统一信封与 Trace Header。</p>
+          <p>支持完整 CRUD、行内 PATCH 局部更新、故意触发 400/404 与历史报文回看。</p>
         </div>
         <div class="pill-group">
-          <button type="button" :disabled="store.pending" @click="store.fetchTasks()">
+          <button type="button" :disabled="store.pending" @click="inspectedExchange = null; store.fetchTasks()">
             刷新列表 (GET)
           </button>
           <button type="button" :disabled="store.pending" @click="handleTrigger400">
@@ -131,21 +156,21 @@ function formatJson(value: unknown): string {
         <button
           type="button"
           :aria-pressed="store.filter === 'all'"
-          @click="store.filter = 'all'; store.fetchTasks()"
+          @click="store.filter = 'all'; inspectedExchange = null; store.fetchTasks()"
         >
           全部
         </button>
         <button
           type="button"
           :aria-pressed="store.filter === 'open'"
-          @click="store.filter = 'open'; store.fetchTasks()"
+          @click="store.filter = 'open'; inspectedExchange = null; store.fetchTasks()"
         >
           待完成
         </button>
         <button
           type="button"
           :aria-pressed="store.filter === 'done'"
-          @click="store.filter = 'done'; store.fetchTasks()"
+          @click="store.filter = 'done'; inspectedExchange = null; store.fetchTasks()"
         >
           已完成
         </button>
@@ -155,53 +180,98 @@ function formatJson(value: unknown): string {
 
       <ul v-if="store.filteredTasks.length" class="task-list">
         <li v-for="task in store.filteredTasks" :key="task.id" class="task-row">
-          <div class="task-info">
-            <span class="task-id">#{{ task.id }}</span>
-            <span class="task-priority">{{ task.priority }}</span>
-            <span :class="{ 'task-done': task.done }">{{ task.title }}</span>
-          </div>
-          <div class="pill-group">
-            <button
-              type="button"
-              :disabled="store.pending"
-              @click="store.updateTask(task.id, { done: !task.done })"
-            >
-              {{ task.done ? '标为待完成' : '标为已完成' }} (PATCH)
-            </button>
-            <button
-              type="button"
-              :disabled="store.pending"
-              @click="targetId = task.id; store.deleteTask(task.id)"
-            >
-              删除 (DELETE)
-            </button>
-          </div>
+          <template v-if="editingId === task.id">
+            <form class="pill-group" style="flex: 1;" @submit.prevent="saveEdit(task.id)">
+              <span class="task-id">#{{ task.id }}</span>
+              <input v-model="editTitle" maxlength="80" aria-label="编辑标题" :disabled="store.pending">
+              <select v-model="editPriority" aria-label="编辑优先级" :disabled="store.pending">
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+              </select>
+              <button type="submit" class="primary" :disabled="store.pending">保存 (PATCH)</button>
+              <button type="button" :disabled="store.pending" @click="editingId = null">取消</button>
+            </form>
+          </template>
+          <template v-else>
+            <div class="task-info">
+              <span class="task-id">#{{ task.id }}</span>
+              <span class="task-priority">{{ task.priority }}</span>
+              <span :class="{ 'task-done': task.done }">{{ task.title }}</span>
+            </div>
+            <div class="pill-group">
+              <button type="button" :disabled="store.pending" @click="startEdit(task)">
+                编辑 (PATCH)
+              </button>
+              <button
+                type="button"
+                :disabled="store.pending"
+                @click="inspectedExchange = null; store.updateTask(task.id, { done: !task.done })"
+              >
+                {{ task.done ? '标为待完成' : '标为已完成' }}
+              </button>
+              <button
+                type="button"
+                :disabled="store.pending"
+                @click="inspectedExchange = null; store.deleteTask(task.id)"
+              >
+                删除 (DELETE)
+              </button>
+            </div>
+          </template>
         </li>
       </ul>
       <p v-else class="callout-note">当前筛选条件下暂无任务。</p>
 
-      <div v-if="store.lastExchange" class="dual-grid" style="margin-top: 1.25rem;">
+      <div v-if="store.history.length" style="margin-top: 1.1rem;">
+        <div class="sidebar-group-title" style="margin-top: 0;">最近请求历史（点击可回看报文）</div>
+        <div class="pill-group">
+          <button
+            v-for="(item, idx) in store.history"
+            :key="item.requestId + '-' + idx"
+            type="button"
+            :aria-pressed="shownExchange === item"
+            @click="inspectedExchange = item"
+          >
+            {{ item.method }} {{ item.url }} · {{ item.status }} ({{ item.durationMs }}ms)
+          </button>
+        </div>
+      </div>
+
+      <div v-if="shownExchange" class="dual-grid" style="margin-top: 1rem;">
         <div class="dual-col">
           <span class="side-badge">
-            请求报文 · {{ store.lastExchange.method }} {{ store.lastExchange.url }}
+            请求报文 · {{ shownExchange.method }} {{ shownExchange.url }}
           </span>
           <CodeBlock
-            :source="formatJson(store.lastExchange.requestBody)"
+            :source="formatJson(shownExchange.requestBody)"
             language="json"
             title="Request JSON"
           />
         </div>
         <div class="dual-col">
           <span class="side-badge">
-            响应报文 · HTTP {{ store.lastExchange.status }} · X-Request-Id: {{ store.lastExchange.requestId }} · {{ store.lastExchange.durationMs }}ms
+            响应报文 · HTTP {{ shownExchange.status }} · X-Request-Id: {{ shownExchange.requestId }} · {{ shownExchange.durationMs }}ms
           </span>
           <CodeBlock
-            :source="formatJson(store.lastExchange.responseBody)"
+            :source="formatJson(shownExchange.responseBody)"
             language="json"
             title="Response JSON (ApiResponse)"
           />
         </div>
       </div>
+
+      <details class="callout-note" style="margin-top: 1.25rem;">
+        <summary style="cursor: pointer; font-weight: 600;">
+          全栈实战挑战（{{ learning.isVueFirst ? '前端 → 后端练习' : '后端 → 前端练习' }}）
+        </summary>
+        <p v-if="learning.isVueFirst" style="margin: 0.5rem 0 0;">
+          试着为任务新增一个 <code>dueDate</code>（截止日期）字段：从前端 <code>types/task.ts</code> 与表单出发，一路追踪到后端 <code>TaskDto.java</code>、<code>TaskEntity.java</code> 和 <code>TaskService.java</code>，观察 <code>@Valid</code> 与 H2 表结构如何联动。
+        </p>
+        <p v-else style="margin: 0.5rem 0 0;">
+          试着在前端 Pinia Store（<code>useTaskStore.ts</code>）中新增一个派生统计 <code>highPriorityCount</code>，并在本页顶部展示高优先级未完成任务数，体会 Vue <code>computed</code> 与 Java Stream 过滤的差异。
+        </p>
+      </details>
     </section>
   </div>
 </template>

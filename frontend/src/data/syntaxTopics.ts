@@ -49,6 +49,61 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: '部分更新（PATCH）时，{} 表示“什么都不改”，{"title": null} 可能是“尝试清空标题”，两者语义完全不同。',
   },
+  4: {
+    id: 'syn-q-4',
+    prompt: 'Java 17 的 record 与 TypeScript 的 type Task = { ... } 相比，最本质的差异是什么？',
+    options: [
+      'Java record 是运行期真实存在的不可变数据类（自动生成访问器、equals、hashCode），TS type 在编译后会被擦除',
+      'Java record 的字段可以在构造后随意修改',
+      'TypeScript type 会在浏览器中自动生成 SQL 表',
+    ],
+    correctIndex: 0,
+    explanation: 'Java record 既是编译期类型也是运行期类定义；TS type 仅用于编译期静态检查。',
+  },
+  13: {
+    id: 'syn-q-13',
+    prompt: '查找第一条满足条件的任务时，JS Array.find 与 Java Stream.findFirst 找不到时分别返回什么？',
+    options: [
+      'JS 返回 null，Java 抛出 NullPointerException',
+      'JS 返回 undefined，Java 返回 Optional.empty()',
+      '两者都返回空数组 []',
+    ],
+    correctIndex: 1,
+    explanation: 'JS 用 undefined 表达未命中；Java 用 Optional<T> 容器显式强制调用方处理空值情况（如 orElse / orElseThrow）。',
+  },
+  16: {
+    id: 'syn-q-16',
+    prompt: '关于 JS 的 await 与 Java 的 CompletableFuture.join()，以下说法正确的是？',
+    options: [
+      'await 挂起当前异步函数让出事件循环，不阻塞主线程；join() 会阻塞当前 JVM 线程直到结果就绪',
+      '两者都会彻底阻塞整个进程的所有线程',
+      'Java 的 join() 只能在浏览器中运行',
+    ],
+    correctIndex: 0,
+    explanation: 'JS 依赖单线程事件循环，await 不会卡死 UI；Java 的 join() 会阻塞调用线程，因此高并发场景需配合异步编排或虚拟线程。',
+  },
+  28: {
+    id: 'syn-q-28',
+    prompt: 'TypeScript 字符串联合类型 "open" | "done" 与 Java enum Status { OPEN, DONE } 的主要区别是？',
+    options: [
+      'TS 联合类型只在编译期约束字面量，运行时是普通字符串；Java enum 是运行期真实的单例常量对象',
+      'Java enum 不能用在 switch 语句中',
+      'TS 联合类型在运行时会自动转换为整数',
+    ],
+    correctIndex: 0,
+    explanation: '跨 HTTP 传输时，Jackson 会将 JSON 字符串反序列化为 Java enum 常量（若传非法值则抛出反序列化异常）。',
+  },
+  33: {
+    id: 'syn-q-33',
+    prompt: '为什么 TypeScript 中 { label: () => "读文档" } 不用写 implements Labeled 也能传给 printLabel(item: Labeled)？',
+    options: [
+      '因为 TypeScript 采用结构类型（Structural Typing），只要对象形状匹配接口即可',
+      '因为 TypeScript 会自动修改 Object.prototype',
+      '因为 JavaScript 运行时强制检查了 interface',
+    ],
+    correctIndex: 0,
+    explanation: 'TS 按“结构形状”匹配类型；而 Java 是名义类型（Nominal Typing），必须显式声明 implements 或使用函数式接口 Lambda。',
+  },
 }
 
 interface RawPair {
