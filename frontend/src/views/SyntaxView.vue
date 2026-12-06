@@ -25,6 +25,7 @@ const groupedTopics = computed(() => {
       items: syntaxTopics.filter(
         t =>
           t.group === group &&
+          (learning.stageFilter === 'all' || t.stage === learning.stageFilter) &&
           (!term ||
             [t.title, t.scenario, t.jsCode, t.tsCode, t.javaCode, t.note]
               .join(' ')
@@ -66,7 +67,10 @@ const currentTopic = computed(() => {
           @click="selectTopic(item.id)"
         >
           <span>{{ item.title }}</span>
-          <span v-if="learning.isCompleted(item.id)" class="check-dot">✓</span>
+          <span style="display: inline-flex; align-items: center; gap: 0.3rem;">
+            <span class="stage-badge" :class="'stage-' + item.stage">{{ item.stage }}</span>
+            <span v-if="learning.isCompleted(item.id)" class="check-dot">✓</span>
+          </span>
         </button>
       </div>
     </aside>
@@ -74,7 +78,10 @@ const currentTopic = computed(() => {
     <article v-if="currentTopic" class="card">
       <div class="section-header">
         <div>
-          <h2>{{ currentTopic.title }}</h2>
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <span class="stage-badge" :class="'stage-' + currentTopic.stage">{{ currentTopic.stage }}</span>
+            <h2 style="margin: 0;">{{ currentTopic.title }}</h2>
+          </div>
           <p>场景：{{ currentTopic.scenario }}</p>
         </div>
         <div class="pill-group">

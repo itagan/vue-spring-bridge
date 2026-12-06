@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { filePairs, findProjectFile, projectFiles } from '@/data/projectFiles'
+import { useLearningStore } from '@/stores/useLearningStore'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
 
+const learning = useLearningStore()
 const mode = ref<'pairs' | 'explorer' | 'roadmap'>('pairs')
 const activePairId = ref(filePairs[0].id)
 const selectedVueId = ref('fe-store')
@@ -131,28 +133,59 @@ const pickedSpringFile = computed(() => findProjectFile(selectedSpringId.value))
     <template v-else>
       <div style="display: grid; gap: 1.25rem;">
         <div>
-          <h3 style="margin: 0 0 0.5rem;">四步走通全栈学习路线</h3>
-          <ol class="roadmap-list">
-            <li>
-              <strong>第一步：建立语言映射（JS/TS ↔ Java 17）</strong>
-              <p>先从变量、集合、Stream 与 Optional、异步 Promise 与 CompletableFuture 开始消除语法陌生感。</p>
-              <RouterLink to="/syntax">前往「语法与类型速查」→</RouterLink>
-            </li>
-            <li>
-              <strong>第二步：理解七大架构与心智差异</strong>
-              <p>重点对比事件循环 vs 多线程、编译期类型擦除 vs 运行时注解校验、Pinia vs JPA 事务、认证鉴权与测试策略。</p>
-              <RouterLink to="/compare">前往「技术栈深度对比」→</RouterLink>
-            </li>
-            <li>
-              <strong>第三步：对照真实工程目录与契约</strong>
-              <p>切回本页「核心文件对照」，把 TS Interface ↔ Java Record、Pinia Store ↔ Spring Service 一一对应起来。</p>
-            </li>
-            <li>
-              <strong>第四步：在实验室发送真实请求</strong>
-              <p>点击 6 阶段请求链路图，亲手触发 201 创建、PATCH 局部更新、400 校验失败与 404 异常。</p>
-              <RouterLink to="/lab">前往「业务链路实验室」→</RouterLink>
-            </li>
-          </ol>
+          <h3 style="margin: 0 0 0.65rem;">
+            三阶段全栈进阶矩阵（当前视角：{{ learning.isVueFirst ? '前端转全栈 Vue → Java' : '后端转全栈 Java → Vue' }}）
+          </h3>
+          <div class="stage-grid">
+            <div class="stage-card" :class="{ 'is-current': learning.stageFilter === 'L1' }">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="stage-badge stage-L1">L1 入门过渡</span>
+                <button type="button" @click="learning.setStageFilter('L1')">聚焦 L1</button>
+              </div>
+              <strong>目标：跑通第一次前后端联调</strong>
+              <p style="margin: 0; font-size: 0.9rem; color: var(--muted);">
+                {{ learning.isVueFirst
+                  ? '对比 JS/TS 与 Java 基础语法，看懂 Spring Controller 路由与 DTO 绑定，在实验室发出第一条 POST 请求。'
+                  : '对比 Java 与 JS/TS 基础语法，看懂 Vue 3 <script setup> 与 Vite 代理，在实验室观察前端状态更新。' }}
+              </p>
+              <div class="pill-group">
+                <RouterLink to="/syntax" @click="learning.setStageFilter('L1')">L1 语法卡</RouterLink>
+                <RouterLink to="/compare" @click="learning.setStageFilter('L1')">类型与架构</RouterLink>
+              </div>
+            </div>
+
+            <div class="stage-card" :class="{ 'is-current': learning.stageFilter === 'L2' }">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="stage-badge stage-L2">L2 业务进阶</span>
+                <button type="button" @click="learning.setStageFilter('L2')">聚焦 L2</button>
+              </div>
+              <strong>目标：独立开发规范的 CRUD 模块</strong>
+              <p style="margin: 0; font-size: 0.9rem; color: var(--muted);">
+                {{ learning.isVueFirst
+                  ? '掌握 Stream / Optional、JPA @Entity 与 @Transactional、@RestControllerAdvice 全局异常及 MockMvc 测试。'
+                  : '掌握 Pinia 状态管理、Vue Router 路由、TS 严格类型契约、PATCH 局部更新及 Vitest 组件测试。' }}
+              </p>
+              <div class="pill-group">
+                <RouterLink to="/compare" @click="learning.setStageFilter('L2')">状态与测试</RouterLink>
+                <RouterLink to="/lab">PATCH 实操</RouterLink>
+              </div>
+            </div>
+
+            <div class="stage-card" :class="{ 'is-current': learning.stageFilter === 'L3' }">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="stage-badge stage-L3">L3 架构实战</span>
+                <button type="button" @click="learning.setStageFilter('L3')">聚焦 L3</button>
+              </div>
+              <strong>目标：应对高并发、安全与性能演进</strong>
+              <p style="margin: 0; font-size: 0.9rem; color: var(--muted);">
+                深入理解 JVM 多线程/CompletableFuture vs EventLoop、Spring Security vs 路由守卫、N+1 查询与 @Version 乐观锁。
+              </p>
+              <div class="pill-group">
+                <RouterLink to="/compare" @click="learning.setStageFilter('L3')">L3 深度专题</RouterLink>
+                <RouterLink to="/syntax" @click="learning.setStageFilter('L3')">并发与精度</RouterLink>
+              </div>
+            </div>
+          </div>
         </div>
 
         <div>

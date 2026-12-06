@@ -1,4 +1,6 @@
 export type LearningDirection = 'vue-to-java' | 'java-to-vue'
+export type ContentStage = 'L1' | 'L2' | 'L3'
+export type LearningStageFilter = 'all' | ContentStage
 export type ThemeMode = 'light' | 'dark'
 export type CodeLanguage = 'typescript' | 'javascript' | 'java' | 'xml' | 'json' | 'bash'
 
@@ -13,6 +15,7 @@ export interface QuizQuestion {
 export interface SyntaxTopic {
   id: string
   title: string
+  stage: ContentStage
   group: '值与类型' | '集合与数据处理' | '函数、异步与异常' | '实际开发常用技巧'
   scenario: string
   jsCode: string
@@ -33,6 +36,7 @@ export interface ComparisonRow {
 
 export interface StackComparisonPillar {
   id: string
+  stage: ContentStage
   title: string
   subtitle: string
   summary: string

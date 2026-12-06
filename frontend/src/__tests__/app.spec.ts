@@ -50,11 +50,15 @@ describe('useLearningStore & components', () => {
     setActivePinia(createPinia())
   })
 
-  it('tracks theme, direction, and quiz completion', () => {
+  it('tracks theme, direction, stageFilter, and quiz completion', () => {
     const store = useLearningStore()
     expect(store.isVueFirst).toBe(true)
+    expect(store.stageFilter).toBe('all')
     store.setDirection('java-to-vue')
     expect(store.isVueFirst).toBe(false)
+
+    store.setStageFilter('L2')
+    expect(store.stageFilter).toBe('L2')
 
     store.toggleTheme()
     expect(store.theme).toBe('dark')

@@ -11,9 +11,15 @@ const route = useRoute()
 const router = useRouter()
 const learning = useLearningStore()
 
+const visiblePillars = computed(() =>
+  learning.stageFilter === 'all'
+    ? stackComparisons
+    : stackComparisons.filter(p => p.stage === learning.stageFilter),
+)
+
 const activePillar = computed(() => {
   const id = typeof route.query.pillar === 'string' ? route.query.pillar : ''
-  return stackComparisons.find(p => p.id === id) ?? stackComparisons[0]
+  return visiblePillars.value.find(p => p.id === id) ?? visiblePillars.value[0] ?? stackComparisons[0]
 })
 
 function selectPillar(id: string) {
@@ -24,9 +30,11 @@ function selectPillar(id: string) {
 <template>
   <section class="split-workspace" aria-label="技术栈深度对比">
     <aside class="sidebar-panel">
-      <div class="sidebar-group-title">五大核心对比维度</div>
+      <div class="sidebar-group-title">
+        {{ learning.stageFilter === 'all' ? '八大核心对比维度' : `${learning.stageFilter} 阶段专题` }}
+      </div>
       <button
-        v-for="item in stackComparisons"
+        v-for="item in visiblePillars"
         :key="item.id"
         type="button"
         class="sidebar-btn"
@@ -34,14 +42,20 @@ function selectPillar(id: string) {
         @click="selectPillar(item.id)"
       >
         <span>{{ item.title }}</span>
-        <span v-if="learning.isCompleted(item.id)" class="check-dot" aria-label="已掌握">✓</span>
+        <span style="display: inline-flex; align-items: center; gap: 0.3rem;">
+          <span class="stage-badge" :class="'stage-' + item.stage">{{ item.stage }}</span>
+          <span v-if="learning.isCompleted(item.id)" class="check-dot" aria-label="已掌握">✓</span>
+        </span>
       </button>
     </aside>
 
     <article class="card">
       <div class="section-header">
         <div>
-          <h2>{{ activePillar.title }}</h2>
+          <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+            <span class="stage-badge" :class="'stage-' + activePillar.stage">{{ activePillar.stage }}</span>
+            <h2 style="margin: 0;">{{ activePillar.title }}</h2>
+          </div>
           <p>{{ activePillar.subtitle }}</p>
         </div>
         <button

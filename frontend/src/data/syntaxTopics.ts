@@ -1,4 +1,4 @@
-import type { QuizQuestion, SyntaxTopic } from '@/types/learning'
+import type { ContentStage, QuizQuestion, SyntaxTopic } from '@/types/learning'
 
 type GroupName = SyntaxTopic['group']
 
@@ -495,9 +495,19 @@ const rawTopics: RawPair[] = [
   },
 ]
 
+const l1Indices = new Set([0, 1, 2, 4, 5, 6, 8, 9, 10, 19, 20, 26, 27, 32])
+const l3Indices = new Set([15, 16, 24, 25, 30, 31, 33])
+
+function stageFor(idx: number): ContentStage {
+  if (l1Indices.has(idx)) return 'L1'
+  if (l3Indices.has(idx)) return 'L3'
+  return 'L2'
+}
+
 export const syntaxTopics: SyntaxTopic[] = rawTopics.map((item, idx) => ({
   id: `topic-${idx}`,
   title: item.title,
+  stage: stageFor(idx),
   group: item.group,
   scenario: item.scenario,
   jsCode: item.js,

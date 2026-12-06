@@ -104,6 +104,22 @@ function formatJson(value: unknown): string {
         {{ activeStage.summary }}
       </div>
 
+      <div class="callout-note" style="margin-top: 0.6rem;">
+        <strong>分阶段实验指引：</strong>
+        <span v-if="learning.stageFilter === 'L1'">
+          <span class="stage-badge stage-L1">L1 入门</span> 先点击「新增任务 (POST)」与「刷新列表 (GET)」，观察请求/响应 JSON 与状态码 201 / 200。
+        </span>
+        <span v-else-if="learning.stageFilter === 'L2'">
+          <span class="stage-badge stage-L2">L2 进阶</span> 尝试行内「编辑 (PATCH)」修改标题或优先级，并点击「触发 400 / 404」观察 <code>@RestControllerAdvice</code> 的错误信封。
+        </span>
+        <span v-else-if="learning.stageFilter === 'L3'">
+          <span class="stage-badge stage-L3">L3 实战</span> 对比连续请求的 <code>X-Request-Id</code> 与 <code>X-Duration-Ms</code>，并在上方链路图查看 Filter → Service <code>@Transactional</code> → JPA 源码。
+        </span>
+        <span v-else>
+          可先从 L1（POST/GET 联调）→ L2（PATCH 局部更新与 400/404 异常）→ L3（Trace 耗时与事务链路）逐步体验。
+        </span>
+      </div>
+
       <div style="margin-top: 0.75rem;">
         <CodeBlock
           :source="stageFile.source"

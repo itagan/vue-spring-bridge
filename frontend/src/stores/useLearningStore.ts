@@ -1,11 +1,12 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import type { LearningDirection, ThemeMode } from '@/types/learning'
+import type { LearningDirection, LearningStageFilter, ThemeMode } from '@/types/learning'
 
 const STORAGE_KEY = 'vue-spring-bridge:learning:v2'
 
 interface PersistedState {
   direction: LearningDirection
+  stageFilter: LearningStageFilter
   theme: ThemeMode
   completedIds: string[]
   quizPassedIds: string[]
@@ -14,6 +15,7 @@ interface PersistedState {
 function loadState(): PersistedState {
   const fallback: PersistedState = {
     direction: 'vue-to-java',
+    stageFilter: 'all',
     theme: 'light',
     completedIds: [],
     quizPassedIds: [],
@@ -22,8 +24,12 @@ function loadState(): PersistedState {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return fallback
     const parsed = JSON.parse(raw) as Partial<PersistedState>
+    const validStages: LearningStageFilter[] = ['all', 'L1', 'L2', 'L3']
     return {
       direction: parsed.direction === 'java-to-vue' ? 'java-to-vue' : 'vue-to-java',
+      stageFilter: validStages.includes(parsed.stageFilter as LearningStageFilter)
+        ? (parsed.stageFilter as LearningStageFilter)
+        : 'all',
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
       completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
       quizPassedIds: Array.isArray(parsed.quizPassedIds) ? parsed.quizPassedIds : [],
@@ -36,6 +42,7 @@ function loadState(): PersistedState {
 export const useLearningStore = defineStore('learning', () => {
   const initial = loadState()
   const direction = ref<LearningDirection>(initial.direction)
+  const stageFilter = ref<LearningStageFilter>(initial.stageFilter)
   const theme = ref<ThemeMode>(initial.theme)
   const completedIds = ref<string[]>(initial.completedIds)
   const quizPassedIds = ref<string[]>(initial.quizPassedIds)
@@ -55,6 +62,10 @@ export const useLearningStore = defineStore('learning', () => {
 
   function setDirection(next: LearningDirection) {
     direction.value = next
+  }
+
+  function setStageFilter(next: LearningStageFilter) {
+    stageFilter.value = next
   }
 
   function toggleCompleted(id: string) {
@@ -80,11 +91,12 @@ export const useLearningStore = defineStore('learning', () => {
 
   applyTheme(theme.value)
 
-  watch([direction, theme, completedIds, quizPassedIds], () => {
+  watch([direction, stageFilter, theme, completedIds, quizPassedIds], () => {
     applyTheme(theme.value)
     try {
       const payload: PersistedState = {
         direction: direction.value,
+        stageFilter: stageFilter.value,
         theme: theme.value,
         completedIds: completedIds.value,
         quizPassedIds: quizPassedIds.value,
@@ -97,6 +109,7 @@ export const useLearningStore = defineStore('learning', () => {
 
   return {
     direction,
+    stageFilter,
     theme,
     completedIds,
     quizPassedIds,
@@ -104,6 +117,7 @@ export const useLearningStore = defineStore('learning', () => {
     totalCompletedCount,
     toggleTheme,
     setDirection,
+    setStageFilter,
     toggleCompleted,
     markQuizPassed,
     isCompleted,

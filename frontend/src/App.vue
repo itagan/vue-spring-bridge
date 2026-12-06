@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useLearningStore } from '@/stores/useLearningStore'
+import type { LearningDirection, LearningStageFilter } from '@/types/learning'
 
 const learning = useLearningStore()
 
@@ -40,9 +41,19 @@ const navItems = [
           进度 <strong>{{ learning.totalCompletedCount }}</strong> 项
         </span>
         <select
+          :value="learning.stageFilter"
+          aria-label="学习阶段"
+          @change="learning.setStageFilter(($event.target as HTMLSelectElement).value as LearningStageFilter)"
+        >
+          <option value="all">全部阶段 (L1-L3)</option>
+          <option value="L1">L1 入门过渡</option>
+          <option value="L2">L2 业务进阶</option>
+          <option value="L3">L3 架构实战</option>
+        </select>
+        <select
           :value="learning.direction"
           aria-label="学习视角"
-          @change="learning.setDirection(($event.target as HTMLSelectElement).value as 'vue-to-java' | 'java-to-vue')"
+          @change="learning.setDirection(($event.target as HTMLSelectElement).value as LearningDirection)"
         >
           <option value="vue-to-java">前端视角：Vue → Java</option>
           <option value="java-to-vue">后端视角：Java → Vue</option>

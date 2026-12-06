@@ -3,6 +3,7 @@ import type { StackComparisonPillar } from '@/types/learning'
 export const stackComparisons: StackComparisonPillar[] = [
   {
     id: 'runtime',
+    stage: 'L3',
     title: '1. 运行时与并发模型',
     subtitle: 'JS 单线程 EventLoop vs JVM 多线程与虚拟线程',
     summary:
@@ -66,6 +67,7 @@ export const stackComparisons: StackComparisonPillar[] = [
   },
   {
     id: 'types',
+    stage: 'L1',
     title: '2. 类型系统与数据契约',
     subtitle: 'TypeScript 结构类型（编译期消失）vs Java 名义类型（运行时存在）',
     summary:
@@ -134,6 +136,7 @@ public ApiResponse<TaskResponse> create(@Valid @RequestBody CreateTaskRequest in
   },
   {
     id: 'state',
+    stage: 'L2',
     title: '3. 状态管理与持久化',
     subtitle: 'Vue 响应式 / Pinia vs Spring Bean / JPA / @Transactional',
     summary:
@@ -204,6 +207,7 @@ public class TaskService {
   },
   {
     id: 'architecture',
+    stage: 'L1',
     title: '4. 架构分层与请求通信',
     subtitle: 'Vue 组件/Router/Fetch 封装 vs Filter/Controller/Service/Advice',
     summary:
@@ -275,6 +279,7 @@ public class RequestTraceFilter extends OncePerRequestFilter {
   },
   {
     id: 'engineering',
+    stage: 'L2',
     title: '5. 工程化、构建与部署',
     subtitle: 'Vite / npm / ESM 静态打包 vs Maven / JAR / Spring Boot 自动装配',
     summary:
@@ -342,6 +347,7 @@ public class RequestTraceFilter extends OncePerRequestFilter {
   },
   {
     id: 'security',
+    stage: 'L3',
     title: '6. 认证、鉴权与安全边界',
     subtitle: 'Vue Router 守卫 / Token 携带 vs Spring Security / Session / JWT',
     summary:
@@ -414,6 +420,7 @@ SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
   },
   {
     id: 'testing',
+    stage: 'L2',
     title: '7. 测试策略与调试排障',
     subtitle: 'Vitest / @vue/test-utils / DevTools vs JUnit 5 / MockMvc / JVM 调试',
     summary:
@@ -474,6 +481,73 @@ void blankTitleReturns400ValidationEnvelope() throws Exception {
       ],
       correctIndex: 1,
       explanation: 'MockMvc 模拟 DispatcherServlet 分发请求，能以极快的速度验证完整的后端 HTTP 契约、状态码、JSON 序列化和数据库持久化。',
+    },
+  },
+  {
+    id: 'performance',
+    stage: 'L3',
+    title: '8. 数据库性能、缓存与并发写',
+    subtitle: '前端请求瀑布流 / SWR 缓存 vs 后端 N+1 查询 / 索引 / 乐观锁',
+    summary:
+      '系统进入中大型流量阶段后，前端的瓶颈在于网络请求瀑布流与大数据列表渲染，后端的瓶颈在于数据库 N+1 查询、慢 SQL 与并发覆盖写。',
+    rows: [
+      {
+        dimension: '请求与查询优化',
+        vueSide: '避免串行 await 瀑布流，使用 Promise.all 并行或按需分页/虚拟滚动减少 DOM 压力。',
+        springSide: '警惕 JPA 懒加载导致的 N+1 SQL，使用 @EntityGraph / JOIN FETCH 一次查出关联，并始终用 Pageable 分页。',
+        takeaway: '前端要消灭“串行请求瀑布”，后端要消灭“循环查库（N+1）”。',
+      },
+      {
+        dimension: '缓存与一致性',
+        vueSide: '在内存/Pinia 或 TanStack Query 中缓存列表（stale-while-revalidate），变更后主动失效并重拉。',
+        springSide: '高频读数据引入 Spring Cache + Redis，更新/删除时通过 @CacheEvict 或延迟双删保持一致。',
+        takeaway: '缓存的核心难题永远不是“怎么存”，而是“数据变更后何时失效”。',
+      },
+      {
+        dimension: '并发写冲突',
+        vueSide: '提交按钮禁用防连点（pending 锁），或防抖（debounce）搜索输入，避免重复请求。',
+        springSide: '多用户同时改同一条记录时，在实体增加 @Version 乐观锁字段，冲突时捕获 ObjectOptimisticLockingFailureException。',
+        takeaway: '前端防连点只能防住“同一个人的手抖”，后端 @Version 才能防住“两个人的并发覆盖”。',
+      },
+    ],
+    vueCodeTitle: 'Frontend：防连点 + 并行拉取 + 游标/分页参数',
+    vueCode: `async function loadPage(page: number, size = 20) {
+  if (pending.value) return // 防连点
+  pending.value = true
+  try {
+    const res = await fetch(\`/api/tasks?page=\${page}&size=\${size}\`)
+    return await res.json()
+  } finally {
+    pending.value = false
+  }
+}`,
+    springCodeTitle: 'Backend：@Version 乐观锁 + Pageable 分页 + @EntityGraph',
+    springCode: `@Entity
+public class TaskEntity {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Version // 每次 UPDATE 自动校验并递增版本号，防止并发覆盖
+    private Long version;
+}
+
+public interface TaskRepository extends JpaRepository<TaskEntity, Long> {
+    Page<TaskEntity> findByDone(boolean done, Pageable pageable);
+}`,
+    pitfalls: [
+      '在 for 循环里调用 repository.findById() 或触发 @OneToMany 懒加载，100 条数据会发出 101 条 SQL，直接拖垮数据库。',
+      '接口不加分页直接 findAll() 返回几万条 JSON，不仅后端 OOM，前端渲染 DOM 也会瞬间卡死。',
+    ],
+    quiz: {
+      id: 'quiz-perf',
+      prompt: '在 JPA 实体中添加 @Version 字段的主要作用是什么？',
+      options: [
+        '记录当前 Spring Boot 的版本号',
+        '实现乐观锁，防止两个并发请求同时修改同一条记录时发生静默覆盖',
+        '自动把数据缓存到浏览器 localStorage',
+      ],
+      correctIndex: 1,
+      explanation: '@Version 会在 UPDATE SQL 的 WHERE 条件中带上当前版本号，若期间已被他人修改则影响行数为 0 并抛出乐观锁异常。',
     },
   },
 ]
