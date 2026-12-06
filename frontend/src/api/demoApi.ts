@@ -197,6 +197,16 @@ export async function runDemoUpdate(id: number, input: UpdateTaskRequest): Promi
     )
   }
   const current = demoTasks[index]
+  if (input.version !== undefined && input.version !== current.version) {
+    return buildExchange(
+      'PATCH',
+      url,
+      409,
+      input,
+      errorEnvelope('CONFLICT', '数据已被其他请求修改，请刷新后重试'),
+      start,
+    )
+  }
   let nextTitle = current.title
   if (input.title !== undefined) {
     const trimmed = input.title.trim()

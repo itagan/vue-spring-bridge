@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useLearningStore } from '@/stores/useLearningStore'
 import type { LearningDirection, LearningStageFilter } from '@/types/learning'
+import GlobalSearchModal from '@/components/GlobalSearchModal.vue'
 
 const learning = useLearningStore()
+const searchOpen = ref(false)
 
 const navItems = [
   { to: '/start', label: '起步工作台' },
@@ -11,6 +14,16 @@ const navItems = [
   { to: '/guide', label: '源码对照' },
   { to: '/lab', label: '链路实验室' },
 ]
+
+function onGlobalShortcut(e: KeyboardEvent) {
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+    e.preventDefault()
+    searchOpen.value = !searchOpen.value
+  }
+}
+
+onMounted(() => window.addEventListener('keydown', onGlobalShortcut))
+onUnmounted(() => window.removeEventListener('keydown', onGlobalShortcut))
 </script>
 
 <template>
@@ -38,6 +51,14 @@ const navItems = [
       </nav>
 
       <div class="toolbar-controls">
+        <button
+          type="button"
+          style="padding: 0.36rem 0.65rem; font-size: 0.84rem;"
+          title="全站快速检索 (Ctrl/Cmd + K)"
+          @click="searchOpen = true"
+        >
+          速查 ⌘K
+        </button>
         <span class="progress-pill" title="已掌握专题或通过自测的数量">
           进度 <strong>{{ learning.totalCompletedCount }}</strong> 项
         </span>
@@ -76,4 +97,6 @@ const navItems = [
   <main id="main-content" class="workbench-main" tabindex="-1">
     <RouterView />
   </main>
+
+  <GlobalSearchModal :open="searchOpen" @close="searchOpen = false" />
 </template>

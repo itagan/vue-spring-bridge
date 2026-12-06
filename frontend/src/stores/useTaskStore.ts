@@ -101,8 +101,11 @@ export const useTaskStore = defineStore('tasks', () => {
   }
 
   async function updateTask(id: number, input: UpdateTaskRequest) {
+    const current = tasks.value.find(t => t.id === id)
+    const payload: UpdateTaskRequest =
+      input.version === undefined && current ? { ...input, version: current.version } : input
     await runAction<Task>(
-      () => taskApi.update(useDemo.value, id, input),
+      () => taskApi.update(useDemo.value, id, payload),
       (updated) => {
         if (updated) {
           tasks.value = tasks.value.map(t => (t.id === id ? updated : t))

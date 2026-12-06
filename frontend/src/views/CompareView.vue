@@ -108,6 +108,19 @@ function selectPillar(id: string) {
         </ul>
       </div>
 
+      <div class="pill-group" style="margin-top: 1rem;">
+        <RouterLink
+          v-if="activePillar.relatedPairId"
+          class="nav-link"
+          :to="{ path: '/guide', query: { tab: 'pairs', pair: activePillar.relatedPairId } }"
+        >
+          查看本专题对应的真实源码对照 →
+        </RouterLink>
+        <RouterLink class="nav-link" to="/lab">
+          前往链路实验室实操演练 →
+        </RouterLink>
+      </div>
+
       <QuizCard :quiz="activePillar.quiz" :topic-id="activePillar.id" />
     </article>
   </section>

@@ -1,6 +1,7 @@
 package learn.bridge.task;
 
 import java.util.List;
+import java.util.Objects;
 import learn.bridge.common.PageResponse;
 import learn.bridge.common.ResourceNotFoundException;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -76,6 +78,10 @@ public class TaskService {
         TaskEntity entity = repository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("任务 #" + id + " 不存在"));
 
+        if (input.version() != null && !Objects.equals(entity.getVersion(), input.version())) {
+            throw new ObjectOptimisticLockingFailureException(TaskEntity.class, id);
+        }
+
         if (input.title() != null) {
             String cleaned = Titles.cleanTitle(input.title());
             if (cleaned.isEmpty()) {
@@ -89,7 +95,7 @@ public class TaskService {
         if (input.priority() != null) {
             entity.setPriority(input.priority());
         }
-        return TaskResponse.from(repository.save(entity));
+        return TaskResponse.from(repository.saveAndFlush(entity));
     }
 
     @Transactional

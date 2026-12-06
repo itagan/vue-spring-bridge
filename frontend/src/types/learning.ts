@@ -16,7 +16,7 @@ export interface SyntaxTopic {
   id: string
   title: string
   stage: ContentStage
-  group: '值与类型' | '集合与数据处理' | '函数、异步与异常' | '实际开发常用技巧'
+  group: '值与类型' | '集合与数据处理' | '函数、异步与异常' | '实际开发常用技巧' | 'Vue 响应与组件'
   scenario: string
   jsCode: string
   tsCode: string
@@ -47,6 +47,7 @@ export interface StackComparisonPillar {
   springCode: string
   pitfalls: string[]
   quiz: QuizQuestion
+  relatedPairId?: string
 }
 
 export interface ProjectFileItem {
@@ -66,8 +67,8 @@ export interface FilePair {
   springFileId: string
   vueHint?: string
   springHint?: string
-  vueFocusLine?: number
-  springFocusLine?: number
+  vueFocusMarker?: string
+  springFocusMarker?: string
 }
 
 export interface PipelineStage {
@@ -77,5 +78,5 @@ export interface PipelineStage {
   tech: string
   summary: string
   fileId: string
-  highlightLine: number
+  focusMarker: string
 }

@@ -18,6 +18,7 @@ export interface UpdateTaskRequest {
   title?: string
   done?: boolean
   priority?: TaskPriority
+  version?: number
 }
 
 export interface ApiError {

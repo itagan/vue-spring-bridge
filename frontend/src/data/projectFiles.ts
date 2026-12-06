@@ -10,12 +10,14 @@ import fePackageJson from '../../package.json?raw'
 import feViteConfig from '../../vite.config.ts?raw'
 import feTsConfig from '../../tsconfig.json?raw'
 import feTest from '@/__tests__/app.spec.ts?raw'
+import feTrace from '@/utils/executionTrace.ts?raw'
 import feNginx from '../../../deploy/nginx.conf?raw'
 
 import bePom from '../../../backend/pom.xml?raw'
 import beProps from '../../../backend/src/main/resources/application.properties?raw'
 import beApp from '../../../backend/src/main/java/learn/bridge/BridgeApplication.java?raw'
 import beApiResponse from '../../../backend/src/main/java/learn/bridge/common/ApiResponse.java?raw'
+import bePageResponse from '../../../backend/src/main/java/learn/bridge/common/PageResponse.java?raw'
 import beAdvice from '../../../backend/src/main/java/learn/bridge/common/GlobalExceptionHandler.java?raw'
 import beFilter from '../../../backend/src/main/java/learn/bridge/common/RequestTraceFilter.java?raw'
 import beEntity from '../../../backend/src/main/java/learn/bridge/task/TaskEntity.java?raw'
@@ -204,12 +206,28 @@ export const projectFiles: ProjectFileItem[] = [
     source: beTest,
   },
   {
+    id: 'fe-trace',
+    side: 'vue',
+    path: 'frontend/src/utils/executionTrace.ts',
+    role: '执行轨迹推导器：把 HTTP 交换映射为前后端步骤与等价 SQL',
+    language: 'typescript',
+    source: feTrace,
+  },
+  {
     id: 'fe-nginx',
     side: 'vue',
     path: 'deploy/nginx.conf',
     role: '生产环境 Nginx 配置：托管 dist/ 静态文件并反向代理 /api 至 8080',
     language: 'bash',
     source: feNginx,
+  },
+  {
+    id: 'be-page-response',
+    side: 'spring',
+    path: 'backend/src/main/java/learn/bridge/common/PageResponse.java',
+    role: '显式分页 DTO：封装 Spring Data Page<T>',
+    language: 'java',
+    source: bePageResponse,
   },
   {
     id: 'be-docker',
@@ -230,8 +248,8 @@ export const filePairs: FilePair[] = [
     springFileId: 'be-app',
     vueHint: '后端同学看这里：app.use(...) 就是把 Pinia 状态库和 Router 插件注册到 Vue 应用实例上，对应 Spring 的自动装配。',
     springHint: '前端同学看这里：@SpringBootApplication 放在 learn.bridge 根包，Spring 会自动扫描所有子包里的组件并启动 8080 端口。',
-    vueFocusLine: 7,
-    springFocusLine: 6,
+    vueFocusMarker: 'createPinia()',
+    springFocusMarker: '@SpringBootApplication',
   },
   {
     id: 'pair-contract',
@@ -241,8 +259,8 @@ export const filePairs: FilePair[] = [
     springFileId: 'be-dto',
     vueHint: '后端同学看这里：interface 只在编译期检查 JSON 形状，TaskPriority 联合类型相当于 Java 的枚举。',
     springHint: '前端同学看这里：record 是不可变数据类；注意 UpdateTaskRequest 用 Boolean（允许 null）来区分“未传”与 false。',
-    vueFocusLine: 3,
-    springFocusLine: 19,
+    vueFocusMarker: 'export interface Task',
+    springFocusMarker: 'record UpdateTaskRequest',
   },
   {
     id: 'pair-http',
@@ -251,9 +269,9 @@ export const filePairs: FilePair[] = [
     vueFileId: 'fe-client',
     springFileId: 'be-advice',
     vueHint: '后端同学看这里：sendLiveRequest 统一封装了 fetch、8 秒超时控制和 X-Request-Id 读取。',
-    springHint: '前端同学看这里：@RestControllerAdvice 相当于全局 try/catch 拦截器，把校验失败或 404 异常统一转成 ApiResponse JSON。',
-    vueFocusLine: 19,
-    springFocusLine: 18,
+    springHint: '前端同学看这里：@RestControllerAdvice 相当于全局 try/catch 拦截器，把校验失败、404 或 409 冲突统一转成 ApiResponse JSON。',
+    vueFocusMarker: 'AbortSignal.timeout',
+    springFocusMarker: '@RestControllerAdvice',
   },
   {
     id: 'pair-state',
@@ -263,8 +281,8 @@ export const filePairs: FilePair[] = [
     springFileId: 'be-service',
     vueHint: '后端同学看这里：ref() 定义响应式状态，computed() 派生过滤列表，读取和赋值都要带 .value。',
     springHint: '前端同学看这里：@Transactional 保证方法内数据库操作要么全成功要么全回滚，最后把 Entity 转为 DTO 返回。',
-    vueFocusLine: 20,
-    springFocusLine: 26,
+    vueFocusMarker: 'filteredTasks',
+    springFocusMarker: 'public TaskResponse update',
   },
   {
     id: 'pair-build',
@@ -274,8 +292,8 @@ export const filePairs: FilePair[] = [
     springFileId: 'be-pom',
     vueHint: '后端同学看这里：dependencies 是运行时依赖，devDependencies 仅用于编译、类型检查与测试。',
     springHint: '前端同学看这里：spring-boot-starter-* 相当于“官方全家桶”，继承 parent POM 后无需手写每个库的版本号。',
-    vueFocusLine: 12,
-    springFocusLine: 12,
+    vueFocusMarker: '"dependencies"',
+    springFocusMarker: 'spring-boot-starter-data-jpa',
   },
   {
     id: 'pair-tests',
@@ -285,8 +303,8 @@ export const filePairs: FilePair[] = [
     springFileId: 'be-test',
     vueHint: '后端同学看这里：mount() 在 jsdom 模拟浏览器环境中渲染 Vue 组件并断言 DOM 文本与事件。',
     springHint: '前端同学看这里：mockMvc.perform(post(...)) 不启动真实端口即可完整走完校验、事务与 H2 数据库。',
-    vueFocusLine: 72,
-    springFocusLine: 37,
+    vueFocusMarker: 'orders DualCodeCompare',
+    springFocusMarker: 'staleVersionReturns409Conflict',
   },
   {
     id: 'pair-deploy',
@@ -296,8 +314,8 @@ export const filePairs: FilePair[] = [
     springFileId: 'be-docker',
     vueHint: '后端同学看这里：生产环境没有 Vite 开发服务器，需要 Nginx try_files 配合 proxy_pass /api/ 避免跨域。',
     springHint: '前端同学看这里：多阶段构建先用 Maven JDK 镜像打 JAR，再复制到轻量 JRE 镜像运行，大幅减小体积。',
-    vueFocusLine: 14,
-    springFocusLine: 10,
+    vueFocusMarker: 'proxy_pass',
+    springFocusMarker: 'FROM eclipse-temurin',
   },
 ]
 
@@ -309,7 +327,7 @@ export const pipelineStages: PipelineStage[] = [
     tech: 'useTaskStore.ts',
     summary: '组件触发 createTask / fetchTasks 等 Action，统一管理 loading、error 与任务列表状态。',
     fileId: 'fe-store',
-    highlightLine: 52,
+    focusMarker: 'async function createTask',
   },
   {
     id: 'stage-http',
@@ -318,7 +336,7 @@ export const pipelineStages: PipelineStage[] = [
     tech: 'client.ts → Vite',
     summary: 'fetch 发送 JSON 至 /api/tasks，开发期由 Vite Proxy 转发到 127.0.0.1:8080 避免跨域。',
     fileId: 'fe-client',
-    highlightLine: 11,
+    focusMarker: 'async function sendLiveRequest',
   },
   {
     id: 'stage-filter',
@@ -327,7 +345,7 @@ export const pipelineStages: PipelineStage[] = [
     tech: 'RequestTraceFilter',
     summary: '请求进入 Spring MVC 前先经过 Filter，生成 X-Request-Id 并在结束后写入 X-Duration-Ms。',
     fileId: 'be-filter',
-    highlightLine: 25,
+    focusMarker: 'X-Request-Id',
   },
   {
     id: 'stage-controller',
@@ -336,28 +354,34 @@ export const pipelineStages: PipelineStage[] = [
     tech: 'TaskController',
     summary: 'Jackson 将 JSON 反序列化为 CreateTaskRequest，@Valid 触发校验；失败由 @RestControllerAdvice 返回 400。',
     fileId: 'be-controller',
-    highlightLine: 36,
+    focusMarker: '@PostMapping',
   },
   {
     id: 'stage-service',
     layer: 'service',
     label: 'Service 事务层',
     tech: '@Transactional',
-    summary: 'TaskService 清理标题空白、开启数据库事务，调用 Repository 并把 Entity 转换为 TaskResponse。',
+    summary: 'TaskService 清理标题空白、开启数据库事务，校验 @Version 乐观锁并把 Entity 转换为 TaskResponse。',
     fileId: 'be-service',
-    highlightLine: 26,
+    focusMarker: 'ObjectOptimisticLockingFailureException',
   },
   {
     id: 'stage-jpa',
     layer: 'jpa',
     label: 'JPA & H2 DB',
     tech: 'TaskRepository',
-    summary: 'Spring Data JPA 自动生成 SQL 持久化到 H2 内存数据库，返回带自增 ID 的实体。',
+    summary: 'Spring Data JPA 自动生成 SQL 持久化到 H2 内存数据库，返回带自增 ID 与版本号的实体。',
     fileId: 'be-repo',
-    highlightLine: 6,
+    focusMarker: 'interface TaskRepository',
   },
 ]
 
 export function findProjectFile(id: string): ProjectFileItem {
   return projectFiles.find(f => f.id === id) ?? projectFiles[0]
+}
+
+export function findLineNumber(source: string, marker?: string): number {
+  if (!marker) return 0
+  const idx = source.split('\n').findIndex(line => line.includes(marker))
+  return idx === -1 ? 0 : idx + 1
 }

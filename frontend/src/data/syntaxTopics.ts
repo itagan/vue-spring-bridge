@@ -126,6 +126,28 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: '任何跨网络 I/O 都必须设置超时上限，避免前端无限 loading 或后端线程池被慢请求拖垮。',
   },
+  44: {
+    id: 'syn-q-44',
+    prompt: '【输出预测】在 Vue 3 <script setup> 中执行 const count = ref(1); count.value += 2; 模板中 {{ count }} 会显示什么？',
+    options: [
+      '1（ref 不会自动更新 DOM）',
+      '3（模板自动解包 ref 并在变更后重新渲染）',
+      '[object Object]',
+    ],
+    correctIndex: 1,
+    explanation: '在 <script> 中通过 .value 修改会触发 Vue 响应式通知，在 <template> 中 Vue 自动解包 .value 并渲染出 3。',
+  },
+  48: {
+    id: 'syn-q-48',
+    prompt: '【输出预测】在 Vue 中执行 count.value = 5 后紧接着读取 domEl.textContent，为什么可能还是旧值？',
+    options: [
+      '因为 Vue 的 DOM 更新是异步批处理的，需 await nextTick() 后再读取最新 DOM',
+      '因为 JavaScript 是多线程的',
+      '因为 ref 的赋值语句不会生效',
+    ],
+    correctIndex: 0,
+    explanation: 'Vue 会把同一事件循环内的多次状态变更合并到微任务队列统一更新 DOM，await nextTick() 可等待本轮 DOM 渲染完成。',
+  },
 }
 
 interface RawPair {
@@ -625,10 +647,76 @@ const rawTopics: RawPair[] = [
     result: '前两次失败后自动重试，第 3 次仍失败则抛出异常',
     note: '生产级重试建议加指数退避（如 200ms → 400ms → 800ms）与抖动（Jitter），防止雪崩。',
   },
+  {
+    group: 'Vue 响应与组件',
+    title: 'ref 与 reactive 状态',
+    scenario: '声明会触发界面自动重渲染的组件状态',
+    js: 'import { ref } from "vue"\nconst count = ref(0)\ncount.value++ // script 里带 .value，template 里写 {{ count }}',
+    ts: 'import { ref } from "vue"\nconst tasks = ref<Task[]>([])\nconst loading = ref<boolean>(false)',
+    tsNote: 'ref<Task[]>([]) 明确数组元素类型；基本类型（boolean/number/string）优先用 ref。',
+    java: '// Java 后端请求无状态；类比实体对象的可变字段修改后由持久化层同步：\nvar entity = new TaskEntity("新任务", TaskPriority.MEDIUM);\nentity.setDone(true);',
+    result: '界面自动同步最新 count 与列表',
+    note: 'Java 修改字段只是内存变化，不会自动刷新客户端界面；Vue 3 通过 ES Proxy 自动追踪 .value 读写并局部重渲染 DOM。',
+  },
+  {
+    group: 'Vue 响应与组件',
+    title: 'computed 派生计算',
+    scenario: '根据原始任务列表实时计算待完成任务数量',
+    js: 'const openCount = computed(() => tasks.value.filter(t => !t.done).length)',
+    ts: 'const openCount = computed<number>(() =>\n  tasks.value.filter(t => !t.done).length\n)',
+    tsNote: 'computed 默认只读（ComputedRef<T>），依赖不变时会直接复用缓存结果。',
+    java: '// Java 没有响应式缓存，通常封装为只读方法按需计算：\npublic long countOpenTasks(List<TaskResponse> tasks) {\n    return tasks.stream().filter(t -> !t.done()).count();\n}',
+    result: 'tasks 变更时自动重新计算并缓存',
+    note: '避免在 Pinia/组件里同时存 tasks 和 openCount 两份状态，派生值一律用 computed。',
+  },
+  {
+    group: 'Vue 响应与组件',
+    title: 'watch 侦听副作用',
+    scenario: '主题切换时自动写入 localStorage 与 HTML 属性',
+    js: 'watch(theme, (next) => {\n  document.documentElement.setAttribute("data-theme", next)\n  localStorage.setItem("theme", next)\n})',
+    ts: 'watch(theme, (next: ThemeMode) => {\n  document.documentElement.setAttribute("data-theme", next)\n  localStorage.setItem("theme", next)\n}, { immediate: true })',
+    tsNote: '{ immediate: true } 可让侦听器在初始化时立即执行一次。',
+    java: '// 后端没有前端属性侦听，类似 JPA @PrePersist / Spring ApplicationListener 事件监听：\n@PrePersist\nvoid onCreate() { this.createdAt = Instant.now(); }',
+    result: '状态变化后自动执行副作用',
+    note: '计算派生值用 computed，执行发请求/写存储/改 DOM 等副作用才用 watch。',
+  },
+  {
+    group: 'Vue 响应与组件',
+    title: 'defineProps 与 defineEmits',
+    scenario: '父子组件间类型安全的单向数据流（传参 + 回调事件）',
+    js: 'const props = defineProps({ title: String })\nconst emit = defineEmits(["save"])\nemit("save", props.title)',
+    ts: 'const props = defineProps<{ title: string }>()\nconst emit = defineEmits<{ save: [value: string] }>()\nemit("save", props.title)',
+    tsNote: 'TS 泛型版 defineProps / defineEmits 无需运行时对象配置，编译期即可检查父组件传参。',
+    java: '// 后端类比方法调用与回调接口（Consumer<String>）：\nvoid renderCard(String title, Consumer<String> onSave) {\n    onSave.accept(title);\n}',
+    result: '父传子 props 只读，子通过 emit 通知父组件',
+    note: 'Vue 遵循单向数据流：子组件不能直接修改 props，而是通过 emit 事件让父组件改源数据。',
+  },
+  {
+    group: 'Vue 响应与组件',
+    title: 'onMounted 与 nextTick',
+    scenario: '组件挂载后拉取列表，并在 DOM 更新后滚动到高亮行',
+    js: 'onMounted(async () => {\n  await store.fetchTasks()\n  await nextTick()\n  el.value?.scrollIntoView()\n})',
+    ts: 'const el = ref<HTMLElement | null>(null)\nonMounted(async () => {\n  await store.fetchTasks()\n  await nextTick()\n  el.value?.scrollIntoView()\n})',
+    tsNote: '模板 ref 初始值为 null，用 ref<HTMLElement | null>(null) 配合可选链访问。',
+    java: '// Spring 中对应 Bean 初始化钩子 @PostConstruct 或 CommandLineRunner：\n@Component\npublic class DataInitializer implements CommandLineRunner {\n    public void run(String... args) { /* 启动初始化数据 */ }\n}',
+    result: '挂载请求与异步 DOM 就绪后再操作节点',
+    note: 'Vue 批量异步更新 DOM，修改状态后想立刻读取最新 DOM 高度或滚动位置必须 await nextTick()。',
+  },
+  {
+    group: 'Vue 响应与组件',
+    title: 'Slot 插槽与作用域样式',
+    scenario: '编写通用卡片容器，把具体内容交给调用方传入',
+    js: '// Card.vue: <div class="card"><slot /></div>\n// 父组件: <Card><p>自定义内容</p></Card>',
+    ts: '// 支持具名插槽：<slot name="vue" /> 与 <slot name="spring" />\n// <style scoped> 自动生成 data-v-xxx 隔离样式',
+    tsNote: 'TS 中可用 defineSlots<{ vue(): unknown; spring(): unknown }>() 约束插槽签名。',
+    java: '// 后端类比策略模式 / 模板方法模式（把可变逻辑以 Function/Supplier 传入容器）：\n<T> T runInTransaction(Supplier<T> body) { return body.get(); }',
+    result: '结构复用与局部样式互不污染',
+    note: '本项目的 DualCodeCompare.vue 正是用 #vue 和 #spring 具名插槽实现视角调换。',
+  },
 ]
 
-const l1Indices = new Set([0, 1, 2, 4, 5, 6, 8, 9, 10, 19, 20, 26, 27, 32, 36, 37, 41])
-const l3Indices = new Set([15, 16, 24, 25, 30, 31, 33, 38, 39, 43])
+const l1Indices = new Set([0, 1, 2, 4, 5, 6, 8, 9, 10, 19, 20, 26, 27, 32, 36, 37, 41, 44, 45])
+const l3Indices = new Set([15, 16, 24, 25, 30, 31, 33, 38, 39, 43, 48])
 
 function stageFor(idx: number): ContentStage {
   if (l1Indices.has(idx)) return 'L1'
@@ -656,4 +744,5 @@ export const syntaxGroups: GroupName[] = [
   '集合与数据处理',
   '函数、异步与异常',
   '实际开发常用技巧',
+  'Vue 响应与组件',
 ]

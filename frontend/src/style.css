@@ -99,6 +99,28 @@ button.primary {
   font-weight: 600;
 }
 
+button.btn-warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-ink);
+  font-weight: 500;
+}
+
+button.btn-warn:hover:not(:disabled) {
+  border-color: var(--warn-ink);
+}
+
+button.btn-ghost {
+  border-color: transparent;
+  color: var(--muted);
+}
+
+button.btn-ghost:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--line);
+  color: var(--ink);
+}
+
 :root[data-theme="dark"] button.primary {
   color: #0b1812;
 }

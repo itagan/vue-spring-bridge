@@ -21,7 +21,8 @@ public final class TaskDto {
         @Size(min = 1, max = 80, message = "标题必须为 1 到 80 个字符")
         String title,
         Boolean done,
-        TaskPriority priority
+        TaskPriority priority,
+        Long version
     ) {}
 
     public record TaskResponse(

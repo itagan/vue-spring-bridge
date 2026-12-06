@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { runDemoCreate, runDemoDelete, runDemoList, runDemoUpdate } from '@/api/demoApi'
+import { filePairs, findLineNumber, findProjectFile, pipelineStages } from '@/data/projectFiles'
+import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
 import { buildExecutionTrace } from '@/utils/executionTrace'
@@ -34,9 +36,13 @@ describe('demoApi contract', () => {
     const id = (created.responseBody as { data: { id: number; title: string } }).data.id
     expect((created.responseBody as { data: { title: string } }).data.title).toBe('Vitest 任务')
 
-    const updated = await runDemoUpdate(id, { done: true })
+    const updated = await runDemoUpdate(id, { done: true, version: 0 })
     expect(updated.status).toBe(200)
-    expect((updated.responseBody as { data: { done: boolean } }).data.done).toBe(true)
+    expect((updated.responseBody as { data: { done: boolean; version: number } }).data.done).toBe(true)
+    expect((updated.responseBody as { data: { version: number } }).data.version).toBe(1)
+
+    const conflict = await runDemoUpdate(id, { done: false, version: 0 })
+    expect(conflict.status).toBe(409)
 
     const del1 = await runDemoDelete(id)
     expect(del1.status).toBe(204)
@@ -163,5 +169,29 @@ describe('buildExecutionTrace & useTaskStore', () => {
     expect(taskStore.tasks.length).toBe(2)
     expect(taskStore.totalPages).toBeGreaterThanOrEqual(2)
     expect(buildExecutionTrace(taskStore.lastExchange!).sql).toContain('LIMIT ? OFFSET ?')
+  })
+})
+
+describe('projectFiles dynamic markers & syntaxTopics coverage', () => {
+  it('resolves non-zero line numbers for every filePair and pipelineStage marker', () => {
+    for (const pair of filePairs) {
+      const vueFile = findProjectFile(pair.vueFileId)
+      const springFile = findProjectFile(pair.springFileId)
+      if (pair.vueFocusMarker) {
+        expect(findLineNumber(vueFile.source, pair.vueFocusMarker)).toBeGreaterThan(0)
+      }
+      if (pair.springFocusMarker) {
+        expect(findLineNumber(springFile.source, pair.springFocusMarker)).toBeGreaterThan(0)
+      }
+    }
+    for (const stage of pipelineStages) {
+      const file = findProjectFile(stage.fileId)
+      expect(findLineNumber(file.source, stage.focusMarker)).toBeGreaterThan(0)
+    }
+  })
+
+  it('includes 50 syntax topics covering Vue 响应与组件', () => {
+    expect(syntaxTopics).toHaveLength(50)
+    expect(syntaxTopics.some(t => t.group === 'Vue 响应与组件')).toBe(true)
   })
 })

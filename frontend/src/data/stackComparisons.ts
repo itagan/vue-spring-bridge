@@ -4,6 +4,7 @@ const rawPillars: StackComparisonPillar[] = [
   {
     id: 'runtime',
     stage: 'L3',
+    relatedPairId: 'pair-state',
     title: '1. 运行时与并发模型',
     subtitle: 'JS 单线程 EventLoop vs JVM 多线程与虚拟线程',
     summary:
@@ -68,6 +69,7 @@ const rawPillars: StackComparisonPillar[] = [
   {
     id: 'types',
     stage: 'L1',
+    relatedPairId: 'pair-contract',
     title: '2. 类型系统与数据契约',
     subtitle: 'TypeScript 结构类型（编译期消失）vs Java 名义类型（运行时存在）',
     summary:
@@ -137,6 +139,7 @@ public ApiResponse<TaskResponse> create(@Valid @RequestBody CreateTaskRequest in
   {
     id: 'state',
     stage: 'L2',
+    relatedPairId: 'pair-state',
     title: '3. 状态管理与持久化',
     subtitle: 'Vue 响应式 / Pinia vs Spring Bean / JPA / @Transactional',
     summary:
@@ -208,6 +211,7 @@ public class TaskService {
   {
     id: 'architecture',
     stage: 'L1',
+    relatedPairId: 'pair-http',
     title: '4. 架构分层与请求通信',
     subtitle: 'Vue 组件/Router/Fetch 封装 vs Filter/Controller/Service/Advice',
     summary:
@@ -280,6 +284,7 @@ public class RequestTraceFilter extends OncePerRequestFilter {
   {
     id: 'engineering',
     stage: 'L2',
+    relatedPairId: 'pair-build',
     title: '5. 工程化、构建与部署',
     subtitle: 'Vite / npm / ESM 静态打包 vs Maven / JAR / Spring Boot 自动装配',
     summary:
@@ -348,6 +353,7 @@ public class RequestTraceFilter extends OncePerRequestFilter {
   {
     id: 'security',
     stage: 'L3',
+    relatedPairId: 'pair-http',
     title: '6. 认证、鉴权与安全边界',
     subtitle: 'Vue Router 守卫 / Token 携带 vs Spring Security / Session / JWT',
     summary:
@@ -421,6 +427,7 @@ SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
   {
     id: 'testing',
     stage: 'L2',
+    relatedPairId: 'pair-tests',
     title: '7. 测试策略与调试排障',
     subtitle: 'Vitest / @vue/test-utils / DevTools vs JUnit 5 / MockMvc / JVM 调试',
     summary:
@@ -486,6 +493,7 @@ void blankTitleReturns400ValidationEnvelope() throws Exception {
   {
     id: 'performance',
     stage: 'L3',
+    relatedPairId: 'pair-deploy',
     title: '8. 数据库性能、缓存与并发写',
     subtitle: '前端请求瀑布流 / SWR 缓存 vs 后端 N+1 查询 / 索引 / 乐观锁',
     summary:

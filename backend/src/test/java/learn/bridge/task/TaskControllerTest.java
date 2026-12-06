@@ -115,4 +115,35 @@ class TaskControllerTest {
             .andExpect(status().isNotFound())
             .andExpect(jsonPath("$.error.code").value("NOT_FOUND"));
     }
+
+    @Test
+    void staleVersionReturns409Conflict() throws Exception {
+        String createdJson = mockMvc.perform(post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"并发锁测试\",\"priority\":\"MEDIUM\"}"))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.data.version").value(0))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        long id = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+            .readTree(createdJson).path("data").path("id").asLong();
+
+        mockMvc.perform(patch("/api/tasks/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"done\":true,\"version\":0}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.version").value(1));
+
+        mockMvc.perform(patch("/api/tasks/" + id)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"done\":false,\"version\":0}"))
+            .andExpect(status().isConflict())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("CONFLICT"));
+
+        mockMvc.perform(delete("/api/tasks/" + id))
+            .andExpect(status().isNoContent());
+    }
 }
