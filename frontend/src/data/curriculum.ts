@@ -415,8 +415,8 @@ export const tracks: Record<LearningDirection, Track> = {
                 type: 'lab',
                 steps: [
                   '进入链路实验室，先点击「新增任务 (POST)」观察 201 响应与 INSERT SQL',
-                  '点击「触发 400 空白标题」与「触发 400 非法枚举」，观察请求在 Controller 层即被拦截（未触发 SQL）',
-                  '点击「模拟 409 并发冲突」，观察 version 乐观锁校验失败的完整双侧轨迹',
+                  '点击「400 校验失败」与「400 枚举错误」，观察请求在 Controller 层即被拦截（未触发 SQL）',
+                  '点击「409 并发冲突」，观察 version 乐观锁校验失败的完整双侧轨迹',
                 ],
               },
               { type: 'playbook' },
@@ -839,9 +839,9 @@ export const tracks: Record<LearningDirection, Track> = {
               {
                 type: 'lab',
                 steps: [
-                  '在链路实验室点击任意任务的「编辑」按钮修改标题并保存，观察 PATCH 局部更新报文与 version 递增',
-                  '开启「服务端分页 (Pageable)」切换页码，观察前端状态如何与后端 PageResponse 同步',
-                  '点击「模拟 409 并发冲突」，查看前端如何捕获冲突并展示排障建议',
+                  '在链路实验室点击任意任务的「编辑 (PATCH)」按钮修改标题并保存，观察 PATCH 局部更新报文与 version 递增',
+                  '点击「开启分页 (Pageable)」并切换页码，观察前端状态如何与后端 PageResponse 同步',
+                  '点击「409 并发冲突」，查看前端如何捕获冲突并展示排障建议',
                 ],
               },
               { type: 'playbook' },
@@ -871,7 +871,7 @@ export const tracks: Record<LearningDirection, Track> = {
               { type: 'pair', id: 'pair-deploy' },
             ],
             takeaways: [
-              '恭喜通关后端学前端主线！接下来可在「真实源码」自由浏览本应用自身的 12 个 Vue 3 源码文件。',
+              '恭喜通关后端学前端主线！接下来可在「真实源码」自由浏览本应用自身的前端工程文件。',
             ],
           },
         ],
