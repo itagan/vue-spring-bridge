@@ -3,12 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
+import { externalResources, vue3MinorMilestones } from '@/data/externalResources'
 import { playgroundExperiments } from '@/data/playgroundPresets'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
 import CheatsheetView from '@/views/CheatsheetView.vue'
 import EngineeringView from '@/views/EngineeringView.vue'
+import GuideView from '@/views/GuideView.vue'
 import LearnView from '@/views/LearnView.vue'
 import PlaygroundView from '@/views/PlaygroundView.vue'
 import QuizView from '@/views/QuizView.vue'
@@ -23,7 +25,7 @@ function makeTestRouter() {
       { path: '/engineering', name: 'engineering', component: EngineeringView },
       { path: '/syntax', name: 'syntax', component: SyntaxView },
       { path: '/compare', name: 'compare', component: { template: '<div>Compare</div>' } },
-      { path: '/guide', name: 'guide', component: { template: '<div>Guide</div>' } },
+      { path: '/guide', name: 'guide', component: GuideView },
       { path: '/lab', name: 'lab', component: { template: '<div>Lab</div>' } },
       { path: '/playground', name: 'playground', component: PlaygroundView },
       { path: '/quiz', name: 'quiz', component: QuizView },
@@ -167,5 +169,20 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(store.isBookmarked('syn-var-scope')).toBe(true)
     expect(store.isCompleted('fe-1-1')).toBe(true)
     expect(store.wrongQuizIds).toContain('runtime')
+  })
+
+  it('renders curated external resources (Ruanyifeng ES6, javascript.info, Vue 2/3 diff, Component Party)', async () => {
+    expect(externalResources.every(r => r.url.startsWith('https://'))).toBe(true)
+    expect(vue3MinorMilestones.length).toBeGreaterThanOrEqual(5)
+
+    const router = makeTestRouter()
+    await router.push({ path: '/guide', query: { tab: 'resources' } })
+    await router.isReady()
+
+    const wrapper = mount(GuideView, { global: { plugins: [router] } })
+    expect(wrapper.text()).toContain('阮一峰《ECMAScript 6 入门教程》')
+    expect(wrapper.text()).toContain('zh.javascript.info')
+    expect(wrapper.text()).toContain('Component Party')
+    expect(wrapper.text()).toContain('Vue 3.5')
   })
 })

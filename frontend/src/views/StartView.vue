@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { flattenLessons, getTrack, tracks } from '@/data/curriculum'
+import { externalResources } from '@/data/externalResources'
 import { projectFiles } from '@/data/projectFiles'
 import { beToFeQuestions, feToBeQuestions } from '@/data/startContent'
 import { useLearningStore } from '@/stores/useLearningStore'
@@ -103,6 +104,8 @@ async function onImportFile(e: Event) {
     backupFeedback.value = ''
   }, 2500)
 }
+const featuredExternalIds = ['res-ruanyifeng-es6', 'res-js-info', 'res-vue3-migration', 'res-component-party', 'res-java-almanac', 'res-spring-guides']
+const featuredExternals = externalResources.filter(r => featuredExternalIds.includes(r.id))
 </script>
 
 <template>
@@ -351,6 +354,40 @@ async function onImportFile(e: Event) {
         </article>
       </div>
     </section>
+
+    <!-- 5. 精选权威学习站与版本演进对比 -->
+    <section class="card" aria-label="权威延伸学习站点与跨版本对比">
+      <div class="section-header" style="margin-bottom: 0.85rem;">
+        <div>
+          <h3>🌐 精选权威学习站 & Vue 2/3 各版本差异对比</h3>
+          <p>本站聚焦主流实战体系；若需深挖 ES6/JS 底层或查阅 Vue 2 ↔ Vue 3 各大小版本演进，推荐直达以下经典站点。</p>
+        </div>
+        <RouterLink
+          class="nav-link"
+          :to="{ path: '/guide', query: { tab: 'resources' } }"
+        >
+          查看全部 {{ externalResources.length }} 个名站与 Vue 3.0~3.5 演进表 →
+        </RouterLink>
+      </div>
+
+      <div class="ext-links-grid">
+        <a
+          v-for="ext in featuredExternals"
+          :key="ext.id"
+          :href="ext.url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="ext-mini-card"
+        >
+          <div class="ext-mini-top">
+            <span class="stage-badge stage-L1">{{ ext.badge }}</span>
+            <span class="side-badge">↗</span>
+          </div>
+          <strong>{{ ext.title }}</strong>
+          <span>{{ ext.bestFor }}</span>
+        </a>
+      </div>
+    </section>
   </div>
 </template>
 
@@ -579,6 +616,44 @@ async function onImportFile(e: Event) {
   color: var(--muted);
 }
 
+.ext-links-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.ext-mini-card {
+  padding: 0.85rem 0.95rem;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  text-decoration: none;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  transition: border-color 0.15s ease;
+}
+
+.ext-mini-card:hover {
+  border-color: var(--green);
+}
+
+.ext-mini-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ext-mini-card strong {
+  font-size: 0.9rem;
+}
+
+.ext-mini-card span:last-child {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
 @media (max-width: 1024px) {
   .quick-modes-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -589,6 +664,7 @@ async function onImportFile(e: Event) {
   .magic-split,
   .quick-modes-grid,
   .roadmap-grid,
+  .ext-links-grid,
   .roadmap-mod-card:last-child:nth-child(odd) .roadmap-lessons {
     grid-template-columns: 1fr;
   }

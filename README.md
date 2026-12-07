@@ -16,7 +16,7 @@
 - **看 · 工程与架构 (`/engineering` & `/compare`)**：
   - **工程化全景对照 (`/engineering`)**：10 大主流工程专题——交互式双侧目录树联动、`package.json` vs Maven Starter BOM、`npm` vs `mvn` 生命周期、Vite `.env`/代理 vs Spring Profile、构建部署、**JPA vs MyBatis-Plus 选型对照**，以及 **Spring Boot 3 核心注解 ↔ Vue 3 `<script setup>` 组合式宏速查**。
   - **八大架构体系对比 (`/compare`)**：深入拆解运行时并发模型、类型擦除 vs 字节码反射、状态与持久化、分层通信、测试与安全边界。
-- **看 · 真实源码 (`/guide`)**：通过 Vite `?raw` 直接读取本仓库 26 个前后端真实源码文件，支持动态行号定位导读与跨端术语词典。
+- **看 · 真实源码与权威名站 (`/guide`)**：通过 Vite `?raw` 直接读取本仓库 26 个前后端真实源码文件（动态行号定位导读）、跨端术语词典，以及**精选权威延伸站点与版本演进专区**（集成阮一峰《ES6 入门教程》与《TypeScript 教程》、`zh.javascript.info` 现代 JS 教程、Vue 官方 2→3 迁移对比、`Component Party` 跨版本并排对比、Vue 3.0~3.5 演进里程碑表与 `Java Almanac` / `Dev.java`）。
 - **练 · 实验、沙盒与测验 (`/lab` & `/playground` & `/quiz`)**：
   - **链路实验室 (`/lab`)**：可视化 6 阶段全栈请求链路，支持真实后端（8080）与浏览器模拟模式无缝切换，亲手触发 CRUD、行内 `PATCH`、`GET /api/tasks/stats` Stream 分组统计、枚举优先级过滤、`400` 校验/枚举拦截、`404` 与 `409` `@Version` 乐观锁冲突，透视参数化 SQL 与 `X-Request-Id`。
   - **双端机制沙盒 (`/playground`)**：内置 6 大必做跨端陷阱互动实验（`||` vs `??`、`===` vs `Objects.equals`、`0.1+0.2` vs `BigDecimal`、`Boolean([])`、`arr.sort()` 原地篡改、EventLoop 微任务时序），实时改代码看结果并支持一键生成可运行 `Main.java`。

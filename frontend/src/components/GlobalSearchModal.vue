@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { cheatRows } from '@/data/cheatsheetData'
 import { flattenLessons } from '@/data/curriculum'
 import { engineeringTopics } from '@/data/engineeringTopics'
+import { externalResources } from '@/data/externalResources'
 import { glossaryItems } from '@/data/glossary'
 import { playgroundExperiments } from '@/data/playgroundPresets'
 import { projectFiles } from '@/data/projectFiles'
@@ -21,7 +22,7 @@ const emit = defineEmits<{
 
 interface SearchResult {
   id: string
-  kind: '课程' | '速查' | '沙盒' | '工程' | '专题' | '语法' | '术语' | '源码'
+  kind: '课程' | '速查' | '沙盒' | '工程' | '专题' | '语法' | '术语' | '源码' | '名站'
   badgeClass: 'stage-L1' | 'stage-L2' | 'stage-L3'
   title: string
   subtitle: string
@@ -104,6 +105,14 @@ const allItems = computed<SearchResult[]>(() => [
         [f.side === 'vue' ? 'fe' : 'be']: f.id,
       },
     },
+  })),
+  ...externalResources.map(r => ({
+    id: `ext-${r.id}`,
+    kind: '名站' as const,
+    badgeClass: 'stage-L1' as const,
+    title: `🌐 ${r.title}`,
+    subtitle: `${r.badge} · ${r.description}`,
+    to: { path: '/guide', query: { tab: 'resources' } },
   })),
 ])
 
@@ -244,8 +253,13 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
   padding: 0.45rem;
   max-height: 58vh;
   overflow-y: auto;
+  overflow-x: hidden;
   display: grid;
   gap: 0.2rem;
+}
+
+.search-results li {
+  min-width: 0;
 }
 
 .search-item {

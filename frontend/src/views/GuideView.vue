@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { externalResources } from '@/data/externalResources'
 import { glossaryItems } from '@/data/glossary'
 import { filePairs, findLineNumber, findProjectFile, projectFiles } from '@/data/projectFiles'
 import { useLearningStore } from '@/stores/useLearningStore'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
 import GuideGlossaryTab from '@/components/GuideGlossaryTab.vue'
+import GuideResourcesTab from '@/components/GuideResourcesTab.vue'
 import GuideStandardsTab from '@/components/GuideStandardsTab.vue'
 
-type GuideTab = 'pairs' | 'explorer' | 'standards' | 'glossary'
-const validTabs: GuideTab[] = ['pairs', 'explorer', 'standards', 'glossary']
+type GuideTab = 'pairs' | 'explorer' | 'standards' | 'glossary' | 'resources'
+const validTabs: GuideTab[] = ['pairs', 'explorer', 'standards', 'glossary', 'resources']
 
 const route = useRoute()
 const router = useRouter()
@@ -78,7 +80,10 @@ const pickedSpringFile = computed(() => findProjectFile(selectedSpringId.value))
           工程规范与命令
         </button>
         <button type="button" class="guide-tab" :aria-pressed="mode === 'glossary'" @click="setMode('glossary')">
-          术语互译词典（{{ glossaryItems.length }}）
+          术语词典（{{ glossaryItems.length }}）
+        </button>
+        <button type="button" class="guide-tab" :aria-pressed="mode === 'resources'" @click="setMode('resources')">
+          权威名站与版本对比（{{ externalResources.length }}）
         </button>
       </div>
     </div>
@@ -176,7 +181,8 @@ const pickedSpringFile = computed(() => findProjectFile(selectedSpringId.value))
     </template>
 
     <GuideStandardsTab v-else-if="mode === 'standards'" />
-    <GuideGlossaryTab v-else />
+    <GuideGlossaryTab v-else-if="mode === 'glossary'" />
+    <GuideResourcesTab v-else />
   </section>
 </template>
 
