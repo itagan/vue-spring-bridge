@@ -4,7 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { mount } from '@vue/test-utils'
 import { runDemoCreate, runDemoDelete, runDemoList, runDemoUpdate } from '@/api/demoApi'
 import { filePairs, findLineNumber, findProjectFile, pipelineStages } from '@/data/projectFiles'
-import { syntaxTopics } from '@/data/syntaxTopics'
+import { LEGACY_TOPIC_ID_MAP, syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
 import { buildExecutionTrace } from '@/utils/executionTrace'
@@ -197,10 +197,30 @@ describe('projectFiles dynamic markers & syntaxTopics coverage', () => {
     }
   })
 
-  it('includes 58 syntax topics covering Vue 响应与组件 and design rationales', () => {
-    expect(syntaxTopics).toHaveLength(58)
+  it('uses stable semantic IDs across 60 syntax topics and migrates legacy topic-N progress', () => {
+    expect(syntaxTopics).toHaveLength(60)
+    const ids = new Set(syntaxTopics.map(t => t.id))
+    expect(ids.size).toBe(60)
+    expect([...ids].every(id => id.startsWith('syn-'))).toBe(true)
+    expect(LEGACY_TOPIC_ID_MAP['topic-0']).toBe('syn-var-scope')
     expect(syntaxTopics.some(t => t.group === 'Vue 响应与组件')).toBe(true)
     expect(syntaxTopics[0].why).toBeTruthy()
+
+    window.localStorage.setItem(
+      'vue-spring-bridge:learning:v2',
+      JSON.stringify({
+        direction: 'vue-to-java',
+        stageFilter: 'all',
+        theme: 'light',
+        completedIds: ['topic-0', 'topic-3'],
+        quizPassedIds: ['topic-3'],
+      }),
+    )
+    setActivePinia(createPinia())
+    const migratedStore = useLearningStore()
+    expect(migratedStore.isCompleted('syn-var-scope')).toBe(true)
+    expect(migratedStore.isCompleted('topic-0')).toBe(true)
+    expect(migratedStore.quizPassedIds).toContain('syn-stream-filter-map')
   })
 
   it('validates every block reference across both tailored curriculum tracks and cheatsheet', () => {
@@ -267,9 +287,16 @@ describe('projectFiles dynamic markers & syntaxTopics coverage', () => {
     await opts[0].trigger('click')
     expect(opts[0].classes()).toContain('is-wrong')
     expect(store.isCompleted('test-q')).toBe(false)
+    expect(store.wrongQuizIds).toContain('test-q')
 
     await opts[1].trigger('click')
     expect(opts[1].classes()).toContain('is-correct')
     expect(store.isCompleted('test-q')).toBe(true)
+    // Answered right after a wrong click in the same session -> stays in wrongQuizIds for review
+    expect(store.wrongQuizIds).toContain('test-q')
+
+    // Clean first-try pass on next review removes it from wrongQuizIds
+    store.markQuizPassed('test-q', true)
+    expect(store.wrongQuizIds).not.toContain('test-q')
   })
 })

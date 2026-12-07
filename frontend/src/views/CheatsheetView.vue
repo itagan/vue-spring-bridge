@@ -1,13 +1,44 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { cheatCategories, cheatRows } from '@/data/cheatsheetData'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
+import type { CheatRow } from '@/types/learning'
 
+const route = useRoute()
+const router = useRouter()
 const learning = useLearningStore()
-const activeCat = ref<string>('全部')
-const query = ref('')
+
+const initialCat =
+  typeof route.query.cat === 'string' && (cheatCategories as readonly string[]).includes(route.query.cat)
+    ? route.query.cat
+    : '全部'
+const activeCat = ref<string>(initialCat)
+const query = ref(typeof route.query.q === 'string' ? route.query.q : '')
+const highlightRowId = computed(() => (typeof route.query.row === 'string' ? route.query.row : ''))
 const copiedKey = ref('')
+
+watch(
+  () => [route.query.q, route.query.cat] as const,
+  ([qVal, catVal]) => {
+    const nextQ = typeof qVal === 'string' ? qVal : ''
+    if (nextQ !== query.value) query.value = nextQ
+    const nextCat =
+      typeof catVal === 'string' && (cheatCategories as readonly string[]).includes(catVal)
+        ? catVal
+        : '全部'
+    if (nextCat !== activeCat.value) activeCat.value = nextCat
+  },
+)
+
+watch([query, activeCat], ([qVal, catVal]) => {
+  const nextQuery: Record<string, string> = {}
+  if (catVal && catVal !== '全部') nextQuery.cat = catVal
+  if (qVal.trim()) nextQuery.q = qVal.trim()
+  if (highlightRowId.value) nextQuery.row = highlightRowId.value
+  router.replace({ query: nextQuery })
+})
 
 const topicIdByTitle = computed(() => {
   const map = new Map<string, string>()
@@ -41,6 +72,16 @@ async function copySnippet(key: string, text: string) {
     copiedKey.value = ''
   }
 }
+
+function formatDualPair(row: CheatRow): string {
+  const first = learning.isVueFirst
+    ? `// [Vue / TS] ${row.concept}\n${row.ts}`
+    : `// [Java / Spring] ${row.concept}\n${row.java}`
+  const second = learning.isVueFirst
+    ? `// [Java / Spring 等价]\n${row.java}`
+    : `// [Vue / TS 等价]\n${row.ts}`
+  return `${first}\n${second}`
+}
 </script>
 
 <template>
@@ -49,23 +90,33 @@ async function copySnippet(key: string, text: string) {
       <div>
         <h2>一行式语法与写法速查表（{{ filteredRows.length }} / {{ cheatRows.length }} 条）</h2>
         <p>
-          不想翻长篇教程？直接搜你熟悉的写法（如 <code>filter</code>、<code>===</code>、<code>Optional</code>、<code>@Valid</code>），一秒定位对岸等价代码。
+          不想翻长篇教程？直接搜你熟悉的写法（如 <code>filter</code>、<code>===</code>、<code>Optional</code>、<code>JWT</code>），URL 自动同步过滤词方便分享。
         </p>
       </div>
       <div class="subview-switch" role="navigation" aria-label="语法查阅模式切换">
         <RouterLink to="/cheatsheet" class="subview-pill is-active">⚡ 一行速查表</RouterLink>
-        <RouterLink to="/syntax" class="subview-pill">🗂 58 张详解语法卡</RouterLink>
+        <RouterLink to="/syntax" class="subview-pill">🗂 {{ syntaxTopics.length }} 张详解语法卡</RouterLink>
       </div>
     </div>
 
     <div class="cheat-toolbar">
-      <input
-        v-model="query"
-        type="search"
-        class="cheat-search"
-        placeholder="输入关键词即时过滤：如 map / record / 判空 / BigDecimal / ref / @Transactional..."
-        aria-label="过滤速查表"
-      >
+      <div class="cheat-search-row">
+        <input
+          v-model="query"
+          type="search"
+          class="cheat-search"
+          placeholder="输入关键词即时过滤：如 map / record / 判空 / BigDecimal / ref / JWT..."
+          aria-label="过滤速查表"
+        >
+        <button
+          v-if="query || activeCat !== '全部'"
+          type="button"
+          class="btn-ghost"
+          @click="query = ''; activeCat = '全部'"
+        >
+          清空过滤
+        </button>
+      </div>
       <div class="pill-group" role="tablist" aria-label="速查分类筛选">
         <button
           v-for="cat in cheatCategories"
@@ -91,10 +142,23 @@ async function copySnippet(key: string, text: string) {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row in filteredRows" :key="row.id">
+          <tr
+            v-for="row in filteredRows"
+            :id="row.id"
+            :key="row.id"
+            :class="{ 'is-highlighted-row': highlightRowId === row.id }"
+          >
             <td class="cheat-concept-col">
               <span class="cat-mini-tag">{{ row.category }}</span>
               <strong>{{ row.concept }}</strong>
+              <button
+                type="button"
+                class="dual-copy-link"
+                title="同时复制两侧对照代码，方便粘贴到笔记"
+                @click="copySnippet(row.id + '-dual', formatDualPair(row))"
+              >
+                {{ copiedKey === row.id + '-dual' ? '✓ 已复制双侧' : '⇄ 复制双侧对照' }}
+              </button>
             </td>
 
             <td class="cheat-code-col">
@@ -103,7 +167,7 @@ async function copySnippet(key: string, text: string) {
                 <button
                   type="button"
                   class="mini-copy-btn"
-                  :title="'复制代码'"
+                  title="复制代码"
                   @click="copySnippet(row.id + '-left', learning.isVueFirst ? row.ts : row.java)"
                 >
                   {{ copiedKey === row.id + '-left' ? '✓' : '复制' }}
@@ -117,7 +181,7 @@ async function copySnippet(key: string, text: string) {
                 <button
                   type="button"
                   class="mini-copy-btn"
-                  :title="'复制代码'"
+                  title="复制代码"
                   @click="copySnippet(row.id + '-right', learning.isVueFirst ? row.java : row.ts)"
                 >
                   {{ copiedKey === row.id + '-right' ? '✓' : '复制' }}
@@ -153,8 +217,13 @@ async function copySnippet(key: string, text: string) {
   margin-bottom: 1rem;
 }
 
+.cheat-search-row {
+  display: flex;
+  gap: 0.5rem;
+}
+
 .cheat-search {
-  width: 100%;
+  flex: 1;
   padding: 0.6rem 0.85rem;
   font-size: 0.94rem;
 }
@@ -186,6 +255,10 @@ async function copySnippet(key: string, text: string) {
   vertical-align: middle;
 }
 
+.is-highlighted-row {
+  background: color-mix(in srgb, var(--green-soft) 55%, transparent);
+}
+
 .cheat-concept-col strong {
   display: block;
   font-size: 0.88rem;
@@ -194,6 +267,14 @@ async function copySnippet(key: string, text: string) {
 .cat-mini-tag {
   display: inline-block;
   font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.dual-copy-link {
+  margin-top: 0.28rem;
+  padding: 0.14rem 0.45rem;
+  font-size: 0.72rem;
+  border-radius: 5px;
   color: var(--muted);
 }
 

@@ -48,7 +48,7 @@ const allItems = computed<SearchResult[]>(() => [
     badgeClass: 'stage-L2' as const,
     title: `${c.concept}`,
     subtitle: `${c.ts}  ⇄  ${c.java}`,
-    to: { path: '/cheatsheet' },
+    to: { path: '/cheatsheet', query: { q: c.concept, row: c.id } },
   })),
   ...engineeringTopics.map(e => ({
     id: `eng-${e.id}`,

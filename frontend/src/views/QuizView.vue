@@ -14,9 +14,11 @@ interface AggregatedQuiz {
   quiz: QuizQuestion
 }
 
+type FilterMode = 'all' | 'unpassed' | 'wrong'
+
 const learning = useLearningStore()
 const quizStage = ref<LearningStageFilter>('all')
-const onlyUnpassed = ref(false)
+const filterMode = ref<FilterMode>('all')
 const quizIndex = ref(0)
 
 const allQuizzes = computed<AggregatedQuiz[]>(() => [
@@ -44,11 +46,19 @@ const stageQuizzes = computed(() =>
     : allQuizzes.value.filter(q => q.stage === quizStage.value),
 )
 
-const filteredQuizzes = computed(() =>
-  onlyUnpassed.value
-    ? stageQuizzes.value.filter(q => !learning.quizPassedIds.includes(q.topicId))
-    : stageQuizzes.value,
+const wrongTotalCount = computed(
+  () => allQuizzes.value.filter(q => learning.wrongQuizIds.includes(q.topicId)).length,
 )
+
+const filteredQuizzes = computed(() => {
+  if (filterMode.value === 'wrong') {
+    return stageQuizzes.value.filter(q => learning.wrongQuizIds.includes(q.topicId))
+  }
+  if (filterMode.value === 'unpassed') {
+    return stageQuizzes.value.filter(q => !learning.quizPassedIds.includes(q.topicId))
+  }
+  return stageQuizzes.value
+})
 
 const passedCount = computed(
   () => stageQuizzes.value.filter(q => learning.quizPassedIds.includes(q.topicId)).length,
@@ -62,6 +72,11 @@ function setQuizStage(next: LearningStageFilter) {
   quizStage.value = next
   quizIndex.value = 0
 }
+
+function setFilterMode(mode: FilterMode) {
+  filterMode.value = filterMode.value === mode ? 'all' : mode
+  quizIndex.value = 0
+}
 </script>
 
 <template>
@@ -69,7 +84,7 @@ function setQuizStage(next: LearningStageFilter) {
     <div class="section-header">
       <div>
         <h2>全栈闯关自测（已通过 {{ passedCount }} / {{ stageQuizzes.length }} 题）</h2>
-        <p>检验你对跨端类型差异、并发安全、空值陷阱与工程机制是否真正吃透。</p>
+        <p>答错题目会自动收入「错题本」待复习队列；下次复习一次答对即自动销账！</p>
       </div>
 
       <div class="pill-group" role="group" aria-label="阶段与状态筛选">
@@ -84,14 +99,22 @@ function setQuizStage(next: LearningStageFilter) {
           :aria-pressed="quizStage === st"
           @click="setQuizStage(st)"
         >
-          {{ st === 'all' ? '全部阶段' : st }}
+          {{ st === 'all' ? '全部' : st }}
         </button>
         <button
           type="button"
-          :aria-pressed="onlyUnpassed"
-          @click="onlyUnpassed = !onlyUnpassed; quizIndex = 0"
+          :aria-pressed="filterMode === 'unpassed'"
+          @click="setFilterMode('unpassed')"
         >
-          {{ onlyUnpassed ? '✓ 仅看未通过' : '只看未通过' }}
+          {{ filterMode === 'unpassed' ? '✓ 未通过' : '未通过' }}
+        </button>
+        <button
+          type="button"
+          :class="{ 'btn-warn': wrongTotalCount > 0 && filterMode !== 'wrong' }"
+          :aria-pressed="filterMode === 'wrong'"
+          @click="setFilterMode('wrong')"
+        >
+          📕 错题本 ({{ wrongTotalCount }})
         </button>
       </div>
     </div>
@@ -137,6 +160,7 @@ function setQuizStage(next: LearningStageFilter) {
           :class="{
             'is-current': idx === quizIndex % filteredQuizzes.length,
             'is-passed': learning.quizPassedIds.includes(item.topicId),
+            'is-wrong-dot': learning.wrongQuizIds.includes(item.topicId),
           }"
           :title="item.sourceTitle"
           @click="quizIndex = idx"
@@ -147,7 +171,12 @@ function setQuizStage(next: LearningStageFilter) {
     </template>
 
     <div v-else class="callout-note">
-      🎉 当前筛选条件下的自测题已全部通过！可以切换阶段或取消「仅看未通过」重温题目。
+      <template v-if="filterMode === 'wrong'">
+        🎉 太棒了！你的错题本目前已清零，没有待复习的错题。
+      </template>
+      <template v-else>
+        🎉 当前筛选条件下的自测题已全部通过！可以切换阶段或查看全部题目重温。
+      </template>
     </div>
   </section>
 </template>
@@ -191,6 +220,12 @@ function setQuizStage(next: LearningStageFilter) {
 .quiz-dot-btn.is-passed {
   border-color: var(--green-border);
   color: var(--green);
+}
+
+.quiz-dot-btn.is-wrong-dot {
+  border-color: var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
 }
 
 .quiz-dot-btn.is-current {

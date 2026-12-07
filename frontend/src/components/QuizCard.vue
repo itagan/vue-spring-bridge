@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import { resolveTopicId } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import type { QuizQuestion } from '@/types/learning'
 
@@ -11,12 +12,17 @@ const props = defineProps<{
 const learning = useLearningStore()
 const picked = ref<number | null>(null)
 const showAnswer = ref(false)
+const hadWrongInSession = ref(false)
+
+const normalizedId = computed(() => resolveTopicId(props.topicId))
+const inWrongQueue = computed(() => learning.wrongQuizIds.includes(normalizedId.value))
 
 watch(
   () => props.quiz.id,
   () => {
     picked.value = null
     showAnswer.value = false
+    hadWrongInSession.value = false
   },
 )
 
@@ -27,7 +33,10 @@ function choose(index: number) {
   picked.value = index
   if (index === props.quiz.correctIndex) {
     showAnswer.value = true
-    learning.markQuizPassed(props.topicId)
+    learning.markQuizPassed(normalizedId.value, !hadWrongInSession.value)
+  } else {
+    hadWrongInSession.value = true
+    learning.markQuizWrong(normalizedId.value)
   }
 }
 
@@ -51,7 +60,19 @@ function resetAttempt() {
         >
           重试本题
         </button>
-        <span v-if="learning.quizPassedIds.includes(topicId)" class="quiz-badge">✓ 已掌握</span>
+        <span v-if="inWrongQueue" class="wrong-queue-badge" title="答错过，已加入错题复习队列（下次一次答对自动移出）">
+          待复习
+        </span>
+        <button
+          v-if="inWrongQueue && isRight"
+          type="button"
+          class="btn-ghost"
+          style="padding: 0.14rem 0.5rem; font-size: 0.76rem;"
+          @click="learning.removeWrongQuiz(normalizedId)"
+        >
+          移出错题本
+        </button>
+        <span v-if="learning.quizPassedIds.includes(normalizedId)" class="quiz-badge">✓ 已掌握</span>
       </div>
     </div>
 
@@ -76,9 +97,9 @@ function resetAttempt() {
 
     <div v-if="picked !== null" class="callout-note quiz-feedback">
       <div>
-        <strong>{{ isRight ? '✓ 回答正确：' : '✗ 再想一想（可点击其他选项重试）：' }}</strong>
+        <strong>{{ isRight ? '✓ 回答正确：' : '✗ 已记入错题本（可换个选项重试）：' }}</strong>
         <span v-if="isRight || showAnswer">{{ quiz.explanation }}</span>
-        <span v-else>这个选项落入了跨端常见误区，试试换一个选项，或点击右侧直接看解析。</span>
+        <span v-else>这个选项落入了跨端常见误区，试试再思考一下，或点击右侧直接看解析。</span>
       </div>
       <button
         v-if="!isRight && !showAnswer"
@@ -116,6 +137,16 @@ function resetAttempt() {
   border-radius: 999px;
   background: var(--green-soft);
   color: var(--green);
+  font-weight: 600;
+}
+
+.wrong-queue-badge {
+  font-size: 0.75rem;
+  padding: 0.14rem 0.5rem;
+  border-radius: 999px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
   font-weight: 600;
 }
 

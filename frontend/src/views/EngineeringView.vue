@@ -199,11 +199,6 @@ function selectTopic(id: string) {
                   <td>{{ row.modern }}</td>
                   <td>{{ row.legacy }}</td>
                 </tr>
-                <tr>
-                  <td class="col-nowrap"><strong>Java 后端演进</strong></td>
-                  <td>Spring Boot 3 (JDK 17+ / jakarta.* / Record DTO)</td>
-                  <td>Spring Boot 2 / SSM XML 配置 (JDK 8 / javax.* / Lombok POJO)</td>
-                </tr>
               </tbody>
             </table>
           </div>

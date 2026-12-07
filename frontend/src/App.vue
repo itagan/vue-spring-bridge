@@ -128,5 +128,18 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalShortcut))
     <RouterView />
   </main>
 
+  <nav class="mobile-bottom-nav" aria-label="移动端快捷导航">
+    <RouterLink
+      v-for="item in navItems"
+      :key="'mob-' + item.to"
+      :to="item.to"
+      class="mobile-tab-link"
+      :class="{ 'is-route-active': isNavActive(item) }"
+    >
+      <span class="mobile-tab-tag" aria-hidden="true">{{ item.tag }}</span>
+      <span class="mobile-tab-label">{{ item.label }}</span>
+    </RouterLink>
+  </nav>
+
   <GlobalSearchModal :open="searchOpen" @close="searchOpen = false" />
 </template>

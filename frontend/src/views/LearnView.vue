@@ -2,8 +2,12 @@
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { findLessonById, getTrack, tracks } from '@/data/curriculum'
+import { stackComparisons } from '@/data/stackComparisons'
+import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
+import type { QuizQuestion } from '@/types/learning'
 import LessonBlockRenderer from '@/components/LessonBlockRenderer.vue'
+import QuizCard from '@/components/QuizCard.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -37,6 +41,36 @@ const resolved = computed(() => {
 })
 
 const currentLesson = computed(() => resolved.value.current)
+
+const moduleCheckpointQuizzes = computed(() => {
+  if (!resolved.value.isModuleLastLesson) return []
+  const mod = tracks[learning.direction].modules.find(m => m.id === resolved.value.moduleId)
+  if (!mod) return []
+  const seen = new Set<string>()
+  const list: Array<{ topicId: string; label: string; quiz: QuizQuestion }> = []
+  for (const les of mod.lessons) {
+    for (const blk of les.blocks) {
+      if (blk.type === 'syntax') {
+        const hit = syntaxTopics.find(t => t.title === blk.title)
+        if (hit?.quiz && !seen.has(hit.id)) {
+          seen.add(hit.id)
+          list.push({ topicId: hit.id, label: hit.title, quiz: hit.quiz })
+        }
+      } else if (blk.type === 'pillar') {
+        const hit = stackComparisons.find(p => p.id === blk.id)
+        if (hit?.quiz && !seen.has(hit.id)) {
+          seen.add(hit.id)
+          list.push({ topicId: hit.id, label: hit.title, quiz: hit.quiz })
+        }
+      }
+    }
+  }
+  return list
+})
+
+const moduleQuizPassedCount = computed(
+  () => moduleCheckpointQuizzes.value.filter(q => learning.quizPassedIds.includes(q.topicId)).length,
+)
 
 watch(
   () => [learning.direction, currentLesson.value.id] as const,
@@ -218,6 +252,28 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyNav))
           <li v-for="(pt, idx) in currentLesson.takeaways" :key="idx">{{ pt }}</li>
         </ul>
       </section>
+
+      <!-- 模块收官综合小测（每章最后一课自动出现） -->
+      <details
+        v-if="moduleCheckpointQuizzes.length > 0"
+        class="module-checkpoint"
+        :open="moduleQuizPassedCount < moduleCheckpointQuizzes.length"
+      >
+        <summary class="checkpoint-summary">
+          <span>
+            🏆 本章收官通关检验（已通过 {{ moduleQuizPassedCount }} / {{ moduleCheckpointQuizzes.length }} 题）
+          </span>
+          <span class="checkpoint-hint">检验本章核心陷阱</span>
+        </summary>
+        <div class="checkpoint-list">
+          <QuizCard
+            v-for="qItem in moduleCheckpointQuizzes"
+            :key="qItem.topicId"
+            :quiz="qItem.quiz"
+            :topic-id="qItem.topicId"
+          />
+        </div>
+      </details>
 
       <!-- 底部翻页操作栏 -->
       <footer class="lesson-footer">
@@ -474,6 +530,34 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyNav))
   border: 1px solid var(--green-border);
   background: var(--surface);
   font-size: 0.93rem;
+}
+
+.module-checkpoint {
+  padding: 1rem 1.1rem;
+  border-radius: 12px;
+  border: 1.5px dashed var(--green-border);
+  background: color-mix(in srgb, var(--green-soft) 28%, var(--paper));
+}
+
+.checkpoint-summary {
+  cursor: pointer;
+  font-weight: 700;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.checkpoint-hint {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.checkpoint-list {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
 }
 
 .lesson-footer {

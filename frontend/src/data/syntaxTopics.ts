@@ -4,8 +4,8 @@ type GroupName = SyntaxTopic['group']
 
 const taskType = 'type Task = { id: number; title: string; done: boolean }'
 
-const quizzes: Record<number, QuizQuestion> = {
-  0: {
+const quizzes: Record<string, QuizQuestion> = {
+  'syn-var-scope': {
     id: 'syn-q-0',
     prompt: '关于 JavaScript 的 var / let / const 与 Java 的 var / final，以下哪项说法正确？',
     options: [
@@ -16,7 +16,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 1,
     explanation: '现代 JS 首选 const（需要重赋值才用 let，避免 var）；Java 的 var 只是省略左侧重复类型名的语法糖，变量依然有严格静态类型。',
   },
-  3: {
+  'syn-stream-filter-map': {
     id: 'syn-q-3',
     prompt: 'Java Stream 的 filter / map 与 JS Array.filter / map 的关键区别是什么？',
     options: [
@@ -27,7 +27,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: 'JS 数组方法每一步都会立即产生新数组；Java Stream 只有遇到终端操作（collect/toList/count）时才会一次遍历流水线执行。',
   },
-  17: {
+  'syn-try-catch': {
     id: 'syn-q-17',
     prompt: 'TypeScript 的 catch (error: unknown) 与 Java 的 catch (IllegalStateException e) 有何差异？',
     options: [
@@ -38,7 +38,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 1,
     explanation: 'JS 引擎只支持单一 catch (e)，且任何值都能被 throw；Java 支持多个按异常类型匹配的 catch 分支。',
   },
-  19: {
+  'syn-equality': {
     id: 'syn-q-19',
     prompt: '在 Java 中判断两个字符串内容是否相等，为什么不能直接写 a == b？',
     options: [
@@ -49,7 +49,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: 'Java 只有基本类型（int/boolean 等）用 == 比值；引用类型（String/对象）用 == 比地址，内容相等必须用 Objects.equals（还能防 null 空指针）。',
   },
-  29: {
+  'syn-input-validation': {
     id: 'syn-q-29',
     prompt: '在 PATCH 接口中，为什么后端要用 JsonNode 或 Optional/包装类型来区分“未传字段”与“传了 null”？',
     options: [
@@ -60,7 +60,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: '部分更新（PATCH）时，{} 表示“什么都不改”，{"title": null} 可能是“尝试清空标题”，两者语义完全不同。',
   },
-  4: {
+  'syn-object-record': {
     id: 'syn-q-4',
     prompt: 'Java 17 的 record 与 TypeScript 的 type Task = { ... } 相比，最本质的差异是什么？',
     options: [
@@ -71,7 +71,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: 'Java record 既是编译期类型也是运行期类定义；TS type 仅用于编译期静态检查。',
   },
-  13: {
+  'syn-find-optional': {
     id: 'syn-q-13',
     prompt: '查找第一条满足条件的任务时，JS Array.find 与 Java Stream.findFirst 找不到时分别返回什么？',
     options: [
@@ -82,7 +82,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 1,
     explanation: 'JS 用 undefined 表达未命中；Java 用 Optional<T> 容器显式强制调用方处理空值情况（如 orElse / orElseThrow）。',
   },
-  16: {
+  'syn-async-future': {
     id: 'syn-q-16',
     prompt: '关于 JS 的 await 与 Java 的 CompletableFuture.join()，以下说法正确的是？',
     options: [
@@ -93,7 +93,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: 'JS 依赖单线程事件循环，await 不会卡死 UI；Java 的 join() 会阻塞调用线程，因此高并发场景需配合异步编排或虚拟线程。',
   },
-  28: {
+  'syn-union-enum': {
     id: 'syn-q-28',
     prompt: 'TypeScript 字符串联合类型 "open" | "done" 与 Java enum Status { OPEN, DONE } 的主要区别是？',
     options: [
@@ -104,7 +104,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: '跨 HTTP 传输时，Jackson 会将 JSON 字符串反序列化为 Java enum 常量（若传非法值则抛出反序列化异常）。',
   },
-  33: {
+  'syn-interface-structural': {
     id: 'syn-q-33',
     prompt: '为什么 TypeScript 中 { label: () => "读文档" } 不用写 implements Labeled 也能传给 printLabel(item: Labeled)？',
     options: [
@@ -115,7 +115,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: 'TS 按“结构形状”匹配类型；而 Java 是名义类型（Nominal Typing），必须显式声明 implements 或使用函数式接口 Lambda。',
   },
-  35: {
+  'syn-freq-merge': {
     id: 'syn-q-35',
     prompt: '在 Java 中统计列表元素出现次数时，map.merge(key, 1, Integer::sum) 等价于哪种逻辑？',
     options: [
@@ -126,7 +126,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: 'Map.merge 是 Java 8+ 极其常用的原子性累加/合并写法，等价于 JS 的 counts.set(k, (counts.get(k) ?? 0) + 1)。',
   },
-  39: {
+  'syn-timeout-abort': {
     id: 'syn-q-39',
     prompt: '前端用 AbortController 取消超时的 fetch 请求，在 Java 异步编程中对应的常见做法是？',
     options: [
@@ -137,7 +137,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: '任何跨网络 I/O 都必须设置超时上限，避免前端无限 loading 或后端线程池被慢请求拖垮。',
   },
-  44: {
+  'syn-vue-ref': {
     id: 'syn-q-44',
     prompt: '【输出预测】在 Vue 3 <script setup> 中执行 const count = ref(1); count.value += 2; 模板中 {{ count }} 会显示什么？',
     options: [
@@ -148,7 +148,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 1,
     explanation: '在 <script> 中通过 .value 修改会触发 Vue 响应式通知，在 <template> 中 Vue 自动解包 .value 并渲染出 3。',
   },
-  48: {
+  'syn-vue-lifecycle': {
     id: 'syn-q-48',
     prompt: '【输出预测】在 Vue 中执行 count.value = 5 后紧接着读取 domEl.textContent，为什么可能还是旧值？',
     options: [
@@ -159,7 +159,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: 'Vue 会把同一事件循环内的多次状态变更合并到微任务队列统一更新 DOM，await nextTick() 可等待本轮 DOM 渲染完成。',
   },
-  50: {
+  'syn-truthy-falsy': {
     id: 'syn-q-50',
     prompt: '【输出预测】在 JS 中执行 Boolean("") || Boolean("0") || Boolean([]) 的结果是什么？',
     options: [
@@ -170,7 +170,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 1,
     explanation: 'JS 只有 6 个经典假值：false、0、""、null、undefined、NaN；"0"、[]、{} 全都是真值（Truthy）！',
   },
-  52: {
+  'syn-dynamic-map': {
     id: 'syn-q-52',
     prompt: 'JS 可以随时写 obj[dynamicKey] = value，为什么在 Java 的 record 或普通 class 上不能这样写？',
     options: [
@@ -181,7 +181,7 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 0,
     explanation: 'JVM 通过固定字段偏移量实现高性能访问，不支持运行期给普通类动态挂新属性；需要动态键时应使用 Map 接口。',
   },
-  56: {
+  'syn-checked-exception': {
     id: 'syn-q-56',
     prompt: '前端同学写 Java 时遇到报错 "unreported exception IOException; must be caught or declared"，这说明什么？',
     options: [
@@ -192,9 +192,22 @@ const quizzes: Record<number, QuizQuestion> = {
     correctIndex: 1,
     explanation: 'Java 把异常分为受检异常（如 IOException，编译期强制处理）与非受检异常（RuntimeException，如空指针/参数非法）。',
   },
+  'syn-jwt-bearer': {
+    id: 'syn-q-jwt',
+    prompt: '在 Vue + Spring Boot 前后端分离架构中，为什么前端加了 router.beforeEach 登录守卫，后端依然必须配置 SecurityFilterChain 校验 Token？',
+    options: [
+      '因为 Vue Router 在生产环境打包后会自动失效',
+      '前端路由守卫只运行在用户浏览器（防误入、优体验），攻击者可用 curl 直接请求 /api 接口，后端无状态鉴权才是真正的安全防线',
+      'Spring Boot 必须依赖 Vue Router 才能解析 JSON',
+    ],
+    correctIndex: 1,
+    explanation: '前端任何 JS 逻辑对用户都是透明可篡改的；后端必须在每次请求进入业务层前校验 JWT 签名/过期时间与当前用户数据归属权（防越权 IDOR）。',
+  },
 }
 
 interface RawPair {
+  id: string
+  stage: ContentStage
   group: GroupName
   title: string
   scenario: string
@@ -205,10 +218,14 @@ interface RawPair {
   result: string
   note: string
   why?: string
+  feToBeTip?: string
+  beToFeTip?: string
 }
 
 const rawTopics: RawPair[] = [
   {
+    id: 'syn-var-scope',
+    stage: 'L1',
     group: '值与类型',
     title: '声明变量与作用域',
     scenario: '对比可变、不可重绑、旧式 var 与类型推断',
@@ -221,6 +238,8 @@ const rawTopics: RawPair[] = [
     why: 'Java 要求每个变量在编译期就确定唯一内存大小与类型（int 占 4 字节、引用占指针）；var 只是让编译器根据右侧表达式自动推断类型，而不是变成动态类型。',
   },
   {
+    id: 'syn-nullish-default',
+    stage: 'L1',
     group: '值与类型',
     title: '默认值与空值兜底',
     scenario: '区分 ??（仅空值兜底）与 ||（假值陷阱）',
@@ -232,6 +251,8 @@ const rawTopics: RawPair[] = [
     note: '在 JS 中做数字/布尔兜底务必用 ??，不要用 ||（否则 0、false、"" 都会被误替换）。Java 没有假值概念，只针对 null 处理。',
   },
   {
+    id: 'syn-list-mutability',
+    stage: 'L1',
     group: '集合与数据处理',
     title: '集合创建与增删改',
     scenario: '区分只读集合与可变增删集合',
@@ -244,6 +265,8 @@ const rawTopics: RawPair[] = [
     why: 'JS 只有一种 Array，同时承担固定列表与动态栈；Java 区分 List 接口与 ArrayList/ImmutableList 实现，不可变集合能省去并发防御性拷贝并节省内存。',
   },
   {
+    id: 'syn-stream-filter-map',
+    stage: 'L2',
     group: '集合与数据处理',
     title: '筛选与映射',
     scenario: '筛选已完成任务并提取标题',
@@ -256,6 +279,8 @@ const rawTopics: RawPair[] = [
     why: 'JS 数组每次 .filter/.map 都会立刻生成新数组；Java 把“链式变换”放到惰性的 Stream 上，只在最后 .toList() 时遍历一次，避免大集合产生多次中间数组拷贝。',
   },
   {
+    id: 'syn-object-record',
+    stage: 'L1',
     group: '值与类型',
     title: '对象与记录',
     scenario: '表示一条已完成任务',
@@ -268,6 +293,8 @@ const rawTopics: RawPair[] = [
     why: 'JS 的 {} 可以随手字面量创建、随时增删属性（底层是哈希字典）；Java 没有无名对象字面量，必须先定义 record/class，换取编译期拼写检查与紧凑的固定内存结构。',
   },
   {
+    id: 'syn-fn-overload',
+    stage: 'L1',
     group: '函数、异步与异常',
     title: '函数、箭头函数与方法重载',
     scenario: '支持默认参数与多形态函数写法',
@@ -280,6 +307,8 @@ const rawTopics: RawPair[] = [
     why: 'Java 字节码里每个方法签名（方法名 + 参数类型列表）是唯一标识，重载在编译期就静态绑定到具体版本，避免运行期动态解析默认参数的开销。',
   },
   {
+    id: 'syn-branch-switch',
+    stage: 'L1',
     group: '值与类型',
     title: '条件、逻辑分支与 switch',
     scenario: 'if/else、三元表达式与 switch 映射',
@@ -291,6 +320,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 17 的 switch -> 不会穿透也不需要写 break；而传统 switch(x) { case ...: break; } 忘写 break 是常见 Bug。',
   },
   {
+    id: 'syn-throw-error',
+    stage: 'L2',
     group: '函数、异步与异常',
     title: '抛出异常',
     scenario: '拒绝空白标题',
@@ -302,6 +333,8 @@ const rawTopics: RawPair[] = [
     note: '这里假设 title 是字符串。实际 API 使用 @NotBlank 校验，并返回 HTTP 400。',
   },
   {
+    id: 'syn-parse-convert',
+    stage: 'L1',
     group: '值与类型',
     title: '类型转换与字符串解析',
     scenario: '字符串、数字与布尔值互转',
@@ -313,6 +346,8 @@ const rawTopics: RawPair[] = [
     note: 'JS 的 Number("abc") 静默返回 NaN；Java 的 parseInt("abc") 会直接抛异常中断执行。',
   },
   {
+    id: 'syn-string-interp',
+    stage: 'L1',
     group: '值与类型',
     title: '字符串插值',
     scenario: '生成任务编号文本',
@@ -324,6 +359,8 @@ const rawTopics: RawPair[] = [
     note: 'JS 用模板字符串插入表达式，Java 17 可以使用 String.formatted 与格式占位符。',
   },
   {
+    id: 'syn-loop-index',
+    stage: 'L1',
     group: '集合与数据处理',
     title: '遍历列表与索引循环',
     scenario: '普通遍历、带下标遍历与提前中断',
@@ -335,6 +372,8 @@ const rawTopics: RawPair[] = [
     note: '小心 JS 的 for...in：它遍历对象的键名（字符串下标），遍历数组应使用 for...of 或 entries()。',
   },
   {
+    id: 'syn-map-kv',
+    stage: 'L2',
     group: '集合与数据处理',
     title: '键值映射',
     scenario: '按 ID 保存任务标题',
@@ -346,6 +385,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 的泛型声明了键和值的类型。缺失键时 JS Map.get 返回 undefined，Java HashMap.get 返回 null。',
   },
   {
+    id: 'syn-set-dedup',
+    stage: 'L2',
     group: '集合与数据处理',
     title: '去重集合',
     scenario: '统计不重复的标签',
@@ -357,6 +398,8 @@ const rawTopics: RawPair[] = [
     note: 'JS Set 保持插入顺序。Java HashSet 的迭代顺序没有保证。',
   },
   {
+    id: 'syn-find-optional',
+    stage: 'L2',
     group: '集合与数据处理',
     title: '查找单项',
     scenario: '找到第一条已完成任务',
@@ -368,6 +411,8 @@ const rawTopics: RawPair[] = [
     note: '找不到时 JS 返回 undefined，Java 返回 Optional.empty()。可以用 orElse / orElseThrow 表达后续处理。',
   },
   {
+    id: 'syn-reduce-sum',
+    stage: 'L2',
     group: '集合与数据处理',
     title: '求和归约',
     scenario: '合计任务预计分钟数',
@@ -379,6 +424,8 @@ const rawTopics: RawPair[] = [
     note: '这里 Java 使用 java.util.stream.IntStream。JS 的初始值 0 也定义了空数组的求和结果。',
   },
   {
+    id: 'syn-generics-box',
+    stage: 'L3',
     group: '函数、异步与异常',
     title: '通用容器类型',
     scenario: '保留第一项的元素类型',
@@ -390,6 +437,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 通过泛型约束类型。传空列表时 Java 会抛异常，JS 会得到 undefined。',
   },
   {
+    id: 'syn-async-future',
+    stage: 'L3',
     group: '函数、异步与异常',
     title: '异步结果',
     scenario: '等待计算得到标题',
@@ -401,6 +450,8 @@ const rawTopics: RawPair[] = [
     note: 'JS 的 await 暂停当前异步函数。Java 的 join 可能阻塞调用线程；可以用 thenApply 注册后续计算。',
   },
   {
+    id: 'syn-try-catch',
+    stage: 'L2',
     group: '函数、异步与异常',
     title: '捕获异常',
     scenario: '在读取失败时提供提示',
@@ -412,6 +463,8 @@ const rawTopics: RawPair[] = [
     note: 'Java catch 可按异常类型匹配。JS 的 catch 接收被抛出的值，业务代码通常抛 Error 对象。',
   },
   {
+    id: 'syn-optional-chain',
+    stage: 'L2',
     group: '值与类型',
     title: '空值访问',
     scenario: '安全地读取任务标题',
@@ -423,6 +476,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 也可以用 Optional.ofNullable(task).map(Task::title).orElse("未命名") 组合多步读取。',
   },
   {
+    id: 'syn-equality',
+    stage: 'L1',
     group: '值与类型',
     title: '相等比较（== / === / equals）',
     scenario: '基本类型比较 vs 对象/字符串内容比较',
@@ -434,6 +489,8 @@ const rawTopics: RawPair[] = [
     note: '后端初学者学 JS 时不要用 ==；前端初学者学 Java 时切记 String 不能用 == 比较，必须用 Objects.equals(a, b)！',
   },
   {
+    id: 'syn-module-import',
+    stage: 'L1',
     group: '函数、异步与异常',
     title: '模块导入',
     scenario: '使用另一个文件定义的工具',
@@ -445,6 +502,8 @@ const rawTopics: RawPair[] = [
     note: 'JS 导入模块导出的绑定。Java 的 import 让当前源文件可以用类的简单名称。',
   },
   {
+    id: 'syn-sort-immutable',
+    stage: 'L2',
     group: '集合与数据处理',
     title: '排序',
     scenario: '按预计耗时从小到大排序',
@@ -456,6 +515,8 @@ const rawTopics: RawPair[] = [
     note: 'JS sort 原地修改数组，所以先复制。Java 的 Stream.sorted 返回排序后的流。',
   },
   {
+    id: 'syn-group-by',
+    stage: 'L2',
     group: '集合与数据处理',
     title: '分组',
     scenario: '按任务完成状态分组',
@@ -467,6 +528,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 示例需要导入 java.util.stream.Collectors。',
   },
   {
+    id: 'syn-immutable-copy',
+    stage: 'L2',
     group: '实际开发常用技巧',
     title: '不可变更新',
     scenario: '保留原任务并创建完成版本',
@@ -479,6 +542,8 @@ const rawTopics: RawPair[] = [
     why: '前端习惯写 { ...task, done: true } 局部替换字段，但 Java 没有通用的对象展开语法——因为 class/record 可以有私有字段与构造校验逻辑，绕过构造器浅拷贝会破坏封装不变性。',
   },
   {
+    id: 'syn-date-timezone',
+    stage: 'L3',
     group: '实际开发常用技巧',
     title: '日期与时区',
     scenario: '读取同一时间点的 UTC 小时',
@@ -490,6 +555,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 示例需导入 java.time.Instant 和 java.time.ZoneOffset。展示给用户时应明确目标时区。',
   },
   {
+    id: 'syn-json-missing',
+    stage: 'L3',
     group: '实际开发常用技巧',
     title: 'JSON 字段缺失',
     scenario: '区分未提交的字段与显式 null',
@@ -501,6 +568,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 示例使用 Jackson JsonNode。PATCH 用字段是否存在来区分保留原值和校验输入。',
   },
   {
+    id: 'syn-loop-shortcircuit',
+    stage: 'L1',
     group: '集合与数据处理',
     title: '循环与提前返回',
     scenario: '判断是否存在未完成任务',
@@ -512,6 +581,8 @@ const rawTopics: RawPair[] = [
     note: '只需要判断是否存在时，可用 Array.some 或 Stream.anyMatch。空集合返回 false。',
   },
   {
+    id: 'syn-destructure',
+    stage: 'L1',
     group: '值与类型',
     title: '对象解构',
     scenario: '读取任务标题与完成状态',
@@ -524,6 +595,8 @@ const rawTopics: RawPair[] = [
     why: 'JS/TS 把对象当属性字典，可以 const { title } = task 按名字拆出局部绑定；Java 中字段归属于强类型对象，通常直接 task.title() 调用，或用 Java 21+ Record Pattern 解构。',
   },
   {
+    id: 'syn-union-enum',
+    stage: 'L2',
     group: '值与类型',
     title: '联合类型与枚举',
     scenario: '把任务状态转换为标签',
@@ -535,6 +608,8 @@ const rawTopics: RawPair[] = [
     note: '字符串联合类型在编译时列出允许的值。Java enum 定义真实的运行时常量。跨 HTTP 时需要约定序列化字符串。',
   },
   {
+    id: 'syn-input-validation',
+    stage: 'L2',
     group: '实际开发常用技巧',
     title: '外部数据校验',
     scenario: '检查 JSON 的 done 字段确实是布尔值',
@@ -546,6 +621,8 @@ const rawTopics: RawPair[] = [
     note: 'TypeScript 的类型断言也无法检查 JSON，外部数据须在运行时验证。',
   },
   {
+    id: 'syn-parallel-all',
+    stage: 'L3',
     group: '实际开发常用技巧',
     title: '并行等待',
     scenario: '并行读取两个已启动的请求的结果',
@@ -557,6 +634,8 @@ const rawTopics: RawPair[] = [
     note: '聚合等待不会自动取消另一个请求，Java join 可以阻塞当前线程。',
   },
   {
+    id: 'syn-decimal-precision',
+    stage: 'L3',
     group: '实际开发常用技巧',
     title: '数字与精度',
     scenario: '用整数分计算金额',
@@ -568,6 +647,8 @@ const rawTopics: RawPair[] = [
     note: '需要小数运算与明确舍入时，Java 可用 BigDecimal。',
   },
   {
+    id: 'syn-class-ctor',
+    stage: 'L1',
     group: '值与类型',
     title: '类与构造器',
     scenario: '构造一个任务对象并生成标签',
@@ -579,6 +660,8 @@ const rawTopics: RawPair[] = [
     note: 'JS class 的实例方法由原型共享。Java 字段与构造器签名是类定义的一部分。',
   },
   {
+    id: 'syn-interface-structural',
+    stage: 'L3',
     group: '值与类型',
     title: '接口与结构类型',
     scenario: '把任意能返回标签的对象传给函数',
@@ -590,6 +673,8 @@ const rawTopics: RawPair[] = [
     note: 'TypeScript 按结构检查方法签名。Java 接口是显式类型，这里的 lambda 能用是因为 Labeled 只有一个抽象方法。',
   },
   {
+    id: 'syn-debounce-throttle',
+    stage: 'L2',
     group: '实际开发常用技巧',
     title: '防抖与请求节流',
     scenario: '搜索框输入停止 300ms 后再发请求；后端限制重复提交',
@@ -601,6 +686,8 @@ const rawTopics: RawPair[] = [
     note: '前端防抖减少无效请求，后端防重/限流（如 Bucket4j / Redis）防止恶意并发连击。',
   },
   {
+    id: 'syn-freq-merge',
+    stage: 'L2',
     group: '集合与数据处理',
     title: '频次统计与累加',
     scenario: '统计不同优先级任务的数量',
@@ -612,6 +699,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 的 Map.merge(key, 1, Integer::sum) 非常简洁；也可用 Collectors.groupingBy(..., Collectors.counting())。',
   },
   {
+    id: 'syn-list-to-map',
+    stage: 'L1',
     group: '集合与数据处理',
     title: '列表转 ID 字典索引',
     scenario: '把任务列表转为按 ID 快速查找的索引表（O(1)）',
@@ -623,6 +712,8 @@ const rawTopics: RawPair[] = [
     note: 'Java Collectors.toMap 遇到重复键会抛异常，如有重复需传合并函数 (a, b) -> a。',
   },
   {
+    id: 'syn-string-join-split',
+    stage: 'L1',
     group: '实际开发常用技巧',
     title: '字符串拼接与过滤分割',
     scenario: '把非空标签用逗号连接，或把逗号字符串拆成列表',
@@ -634,6 +725,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 11+ 的 String.isBlank() 会识别全角/半角空白；Collectors.joining 是集合拼接利器。',
   },
   {
+    id: 'syn-batch-chunk',
+    stage: 'L3',
     group: '实际开发常用技巧',
     title: '批量分片处理',
     scenario: '把 100 条任务按每批 20 条分批提交或入库',
@@ -645,6 +738,8 @@ const rawTopics: RawPair[] = [
     note: 'Java List.subList 返回原列表视图，右边界必须用 Math.min 防止越界。',
   },
   {
+    id: 'syn-timeout-abort',
+    stage: 'L3',
     group: '函数、异步与异常',
     title: '请求超时与取消',
     scenario: '请求超过 3 秒自动中止，避免无限等待',
@@ -656,6 +751,8 @@ const rawTopics: RawPair[] = [
     note: '生产环境中所有跨网络调用（前端 fetch、后端 RestClient/WebClient）都应显式设置超时时间。',
   },
   {
+    id: 'syn-deep-clone',
+    stage: 'L2',
     group: '实际开发常用技巧',
     title: '深拷贝与对象重建',
     scenario: '隔离表单草稿，避免编辑时直接污染列表原对象',
@@ -667,6 +764,8 @@ const rawTopics: RawPair[] = [
     note: '前端用 structuredClone 拷贝响应式状态前，注意对 Vue reactive() 代理先用 toRaw() 解包。',
   },
   {
+    id: 'syn-env-config',
+    stage: 'L1',
     group: '实际开发常用技巧',
     title: '环境变量与默认值',
     scenario: '按运行环境读取接口地址或服务端口',
@@ -678,6 +777,8 @@ const rawTopics: RawPair[] = [
     note: 'Spring Boot 支持 ${KEY:default} 占位符，优先级：命令行参数 > 环境变量 > application.properties。',
   },
   {
+    id: 'syn-regex-clean',
+    stage: 'L2',
     group: '实际开发常用技巧',
     title: '正则清洗与格式校验',
     scenario: '把连续多个空白折叠为单空格，并校验编号格式',
@@ -689,6 +790,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 字符串中反斜杠需双写（\\\\s），高频正则应定义为 static final Pattern 避免重复编译。',
   },
   {
+    id: 'syn-retry-backoff',
+    stage: 'L3',
     group: '函数、异步与异常',
     title: '失败重试与退避',
     scenario: '遇到临时网络抖动时最多重试 3 次',
@@ -700,6 +803,8 @@ const rawTopics: RawPair[] = [
     note: '生产级重试建议加指数退避（如 200ms → 400ms → 800ms）与抖动（Jitter），防止雪崩。',
   },
   {
+    id: 'syn-vue-ref',
+    stage: 'L1',
     group: 'Vue 响应与组件',
     title: 'ref 与 reactive 状态',
     scenario: '声明会触发界面自动重渲染的组件状态',
@@ -711,6 +816,8 @@ const rawTopics: RawPair[] = [
     note: 'Java 修改字段只是内存变化，不会自动刷新客户端界面；Vue 3 通过 ES Proxy 自动追踪 .value 读写并局部重渲染 DOM。',
   },
   {
+    id: 'syn-vue-computed',
+    stage: 'L1',
     group: 'Vue 响应与组件',
     title: 'computed 派生计算',
     scenario: '根据原始任务列表实时计算待完成任务数量',
@@ -722,6 +829,8 @@ const rawTopics: RawPair[] = [
     note: '避免在 Pinia/组件里同时存 tasks 和 openCount 两份状态，派生值一律用 computed。',
   },
   {
+    id: 'syn-vue-watch',
+    stage: 'L2',
     group: 'Vue 响应与组件',
     title: 'watch 侦听副作用',
     scenario: '主题切换时自动写入 localStorage 与 HTML 属性',
@@ -733,6 +842,8 @@ const rawTopics: RawPair[] = [
     note: '计算派生值用 computed，执行发请求/写存储/改 DOM 等副作用才用 watch。',
   },
   {
+    id: 'syn-vue-props-emits',
+    stage: 'L2',
     group: 'Vue 响应与组件',
     title: 'defineProps 与 defineEmits',
     scenario: '父子组件间类型安全的单向数据流（传参 + 回调事件）',
@@ -744,6 +855,8 @@ const rawTopics: RawPair[] = [
     note: 'Vue 遵循单向数据流：子组件不能直接修改 props，而是通过 emit 事件让父组件改源数据。',
   },
   {
+    id: 'syn-vue-lifecycle',
+    stage: 'L3',
     group: 'Vue 响应与组件',
     title: 'onMounted 与 nextTick',
     scenario: '组件挂载后拉取列表，并在 DOM 更新后滚动到高亮行',
@@ -755,6 +868,8 @@ const rawTopics: RawPair[] = [
     note: 'Vue 批量异步更新 DOM，修改状态后想立刻读取最新 DOM 高度或滚动位置必须 await nextTick()。',
   },
   {
+    id: 'syn-vue-slots-scoped',
+    stage: 'L2',
     group: 'Vue 响应与组件',
     title: 'Slot 插槽与作用域样式',
     scenario: '编写通用卡片容器，把具体内容交给调用方传入',
@@ -766,6 +881,8 @@ const rawTopics: RawPair[] = [
     note: '本项目的 DualCodeCompare.vue 正是用 #vue 和 #spring 具名插槽实现视角调换。',
   },
   {
+    id: 'syn-truthy-falsy',
+    stage: 'L1',
     group: '值与类型',
     title: '真假值与逻辑短路（Truthy/Falsy）',
     scenario: '判断输入是否有值，避免 0 / 空数组误判',
@@ -777,6 +894,8 @@ const rawTopics: RawPair[] = [
     note: '后端转前端最常踩的坑：JS 中 if ([]) 和 if ("0") 都会进入 true 分支；判断数组非空必须写 items.length > 0。',
   },
   {
+    id: 'syn-guard-clause',
+    stage: 'L1',
     group: '函数、异步与异常',
     title: '守卫子句与早返回（Guard Clauses）',
     scenario: '扁平化多层校验，告别深层嵌套 if-else',
@@ -788,6 +907,8 @@ const rawTopics: RawPair[] = [
     note: '无论是 Vue 表单提交前校验，还是 Spring Service 层业务校验，早返回都是保持浅层嵌套的最佳实践。',
   },
   {
+    id: 'syn-dynamic-map',
+    stage: 'L1',
     group: '值与类型',
     title: '动态对象 obj[key] ↔ Java Map',
     scenario: '按动态键名读写、遍历所有键值对',
@@ -800,6 +921,8 @@ const rawTopics: RawPair[] = [
     why: 'JS 对象本身就是键值对字典；而 Java 普通类的字段在编译期固化为内存偏移量（不支持运行期增删键），只有 Map 容器才支持动态键名。',
   },
   {
+    id: 'syn-sealed-union',
+    stage: 'L2',
     group: '值与类型',
     title: '联合类型 A | B ↔ sealed interface',
     scenario: '表达“要么成功返回 Task，要么返回错误消息”',
@@ -812,6 +935,8 @@ const rawTopics: RawPair[] = [
     why: 'Java 是名义类型（Nominal Typing）语言，任何变量在运行时必须归属于同一个明确的父类型或接口，sealed interface 既能约束有限分支，又能保留运行期类型安全。',
   },
   {
+    id: 'syn-higher-order-fn',
+    stage: 'L1',
     group: '函数、异步与异常',
     title: '把函数当参数传递 ↔ 函数式接口',
     scenario: '传入成功回调 / 自定义转换器函数',
@@ -824,6 +949,8 @@ const rawTopics: RawPair[] = [
     why: '在 JVM 字节码中，函数不能脱离接口/类单独存在；Java 8 通过“只有一个抽象方法的接口（@FunctionalInterface）”把 Lambda 语法糖编译为接口实例，兼顾灵活性与强类型。',
   },
   {
+    id: 'syn-multiline-slice',
+    stage: 'L1',
     group: '值与类型',
     title: '多行字符串与文本切片',
     scenario: '写多行 JSON 模板与截取前 5 个字符',
@@ -836,6 +963,8 @@ const rawTopics: RawPair[] = [
     why: 'JS 设计偏向浏览器容错，越界 slice 静默截断；Java 偏向严格暴露下标错误，因此 substring 必须自己用 Math.min 保护边界。',
   },
   {
+    id: 'syn-checked-exception',
+    stage: 'L2',
     group: '函数、异步与异常',
     title: '受检异常 vs 非受检异常',
     scenario: '为什么 Java 有的异常编译器强制要求 try/catch',
@@ -848,6 +977,8 @@ const rawTopics: RawPair[] = [
     why: 'Java 设计初衷是强迫开发者处理“可恢复的环境故障”（如文件不存在、网络断开），所以设为受检异常；但业务层层声明 throws 太繁琐，现代 Spring 架构普遍改用非受检异常 + 全局异常处理器。',
   },
   {
+    id: 'syn-file-public',
+    stage: 'L1',
     group: '函数、异步与异常',
     title: '文件组织与 public 导出规则',
     scenario: '为什么 Java 文件名必须和类一模一样',
@@ -859,21 +990,108 @@ const rawTopics: RawPair[] = [
     note: '如果只在本包（同目录）内部使用，Java 类可以不写 public（包级私有），本仓库的早期 Controller 就用了包级私有。',
     why: 'Java 编译器（javac）和 JVM ClassLoader 直接根据“package 包名 + public 类名”去磁盘路径查找对应文件，强制同名能实现 O(1) 定位而无需额外的索引配置文件。',
   },
+  {
+    id: 'syn-jwt-bearer',
+    stage: 'L3',
+    group: '实际开发常用技巧',
+    title: 'JWT 令牌传递与无状态鉴权',
+    scenario: '前端携带 Authorization 头 ↔ 后端 SecurityFilterChain 解析当前用户',
+    js: 'const res = await fetch("/api/tasks", {\n  headers: token ? { Authorization: `Bearer ${token}` } : {},\n})\nif (res.status === 401) redirectToLogin()',
+    ts: 'async function authFetch(url: string, token: string | null) {\n  const headers = new Headers({ "Content-Type": "application/json" })\n  if (token) headers.set("Authorization", `Bearer ${token}`)\n  const res = await fetch(url, { headers })\n  if (res.status === 401) throw new Error("UNAUTHORIZED")\n  return res\n}',
+    tsNote: '推荐将短效 AccessToken 存于内存（或配合 HttpOnly RefreshCookie），避免直接裸存长期 Token 于 localStorage 遭受 XSS 窃取。',
+    java: '@Bean\nSecurityFilterChain security(HttpSecurity http, JwtFilter jwtFilter) throws Exception {\n    return http.csrf(AbstractHttpConfigurer::disable)\n        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n        .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/**").permitAll().anyRequest().authenticated())\n        .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class).build();\n}\n// Controller 直接注入已认证用户（切勿相信前端传来的 userId 参数！）：\n@GetMapping("/me") TaskList myTasks(@AuthenticationPrincipal UserPrincipal user) { ... }',
+    result: '未登录返 401，越权返 403，合法请求自动注入当前用户身份',
+    note: '核心安全铁律：查询或修改个人数据时，userId 必须从后端验证通过的 SecurityContext / Token 中提取，绝不能由前端请求体传入！',
+    why: 'REST API 采用无状态（STATELESS）设计以便水平扩容多台后端实例，无需在单机内存维护 HttpSession。',
+    feToBeTip: '前端同学注意区分：401 Unauthorized 表示“未登录或 Token 过期（需重新登录）”；403 Forbidden 表示“已登录但角色权限不够（重登也没用）”。',
+    beToFeTip: '后端同学写前端时：不要在每个组件里手拼 Authorization 头，统一收敛在 src/api/client.ts 请求封装层，并在收到 401 时统一清理登录态跳转登录页。',
+  },
+  {
+    id: 'syn-router-guard',
+    stage: 'L2',
+    group: 'Vue 响应与组件',
+    title: 'Vue Router 导航守卫 ↔ 后端拦截器',
+    scenario: '页面切换前检查登录态与权限 vs 后端接口前置拦截',
+    js: 'router.beforeEach((to) => {\n  if (to.meta.requiresAuth && !authStore.isLoggedIn) {\n    return { path: "/login", query: { redirect: to.fullPath } }\n  }\n})',
+    ts: 'declare module "vue-router" {\n  interface RouteMeta { requiresAuth?: boolean }\n}\nrouter.beforeEach((to) => {\n  if (to.meta.requiresAuth && !useAuthStore().token) {\n    return { name: "login", query: { redirect: to.fullPath } }\n  }\n})',
+    tsNote: '通过扩展 vue-router 的 RouteMeta 接口，可以让 route.meta.requiresAuth 获得完整的 TS 自动补全与类型检查。',
+    java: '@Component\npublic class AuthInterceptor implements HandlerInterceptor {\n    @Override\n    public boolean preHandle(HttpServletRequest req, HttpServletResponse res, Object handler) {\n        if (req.getHeader("Authorization") == null) {\n            res.setStatus(401);\n            return false; // 中断后续 Controller 执行\n        }\n        return true;\n    }\n}',
+    result: '未登录访问受保护路由时自动重定向至登录页并记录回跳地址',
+    note: '前端 beforeEach 提升交互体验（免去先渲染白屏页面再闪退），后端 Filter / SecurityFilterChain 守住真实数据安全底线。',
+    feToBeTip: '在 Spring 中：Servlet Filter 最外层（适合 TraceId、CORS、Security），HandlerInterceptor 位于 Spring MVC 内部（能拿到目标 Controller 方法注解）。',
+    beToFeTip: '现代 Vue Router 4 的 beforeEach 直接 return 目标路由对象或 false 即可，不再推荐旧版三参数 next() 回调写法。',
+  },
 ]
 
-const l1Indices = new Set([0, 1, 2, 4, 5, 6, 8, 9, 10, 19, 20, 26, 27, 32, 36, 37, 41, 44, 45, 50, 51, 52, 54, 55, 57])
-const l3Indices = new Set([15, 16, 24, 25, 30, 31, 33, 38, 39, 43, 48])
-
-function stageFor(idx: number): ContentStage {
-  if (l1Indices.has(idx)) return 'L1'
-  if (l3Indices.has(idx)) return 'L3'
-  return 'L2'
+export const LEGACY_TOPIC_ID_MAP: Record<string, string> = {
+  'topic-0': 'syn-var-scope',
+  'topic-1': 'syn-nullish-default',
+  'topic-2': 'syn-list-mutability',
+  'topic-3': 'syn-stream-filter-map',
+  'topic-4': 'syn-object-record',
+  'topic-5': 'syn-fn-overload',
+  'topic-6': 'syn-branch-switch',
+  'topic-7': 'syn-throw-error',
+  'topic-8': 'syn-parse-convert',
+  'topic-9': 'syn-string-interp',
+  'topic-10': 'syn-loop-index',
+  'topic-11': 'syn-map-kv',
+  'topic-12': 'syn-set-dedup',
+  'topic-13': 'syn-find-optional',
+  'topic-14': 'syn-reduce-sum',
+  'topic-15': 'syn-generics-box',
+  'topic-16': 'syn-async-future',
+  'topic-17': 'syn-try-catch',
+  'topic-18': 'syn-optional-chain',
+  'topic-19': 'syn-equality',
+  'topic-20': 'syn-module-import',
+  'topic-21': 'syn-sort-immutable',
+  'topic-22': 'syn-group-by',
+  'topic-23': 'syn-immutable-copy',
+  'topic-24': 'syn-date-timezone',
+  'topic-25': 'syn-json-missing',
+  'topic-26': 'syn-loop-shortcircuit',
+  'topic-27': 'syn-destructure',
+  'topic-28': 'syn-union-enum',
+  'topic-29': 'syn-input-validation',
+  'topic-30': 'syn-parallel-all',
+  'topic-31': 'syn-decimal-precision',
+  'topic-32': 'syn-class-ctor',
+  'topic-33': 'syn-interface-structural',
+  'topic-34': 'syn-debounce-throttle',
+  'topic-35': 'syn-freq-merge',
+  'topic-36': 'syn-list-to-map',
+  'topic-37': 'syn-string-join-split',
+  'topic-38': 'syn-batch-chunk',
+  'topic-39': 'syn-timeout-abort',
+  'topic-40': 'syn-deep-clone',
+  'topic-41': 'syn-env-config',
+  'topic-42': 'syn-regex-clean',
+  'topic-43': 'syn-retry-backoff',
+  'topic-44': 'syn-vue-ref',
+  'topic-45': 'syn-vue-computed',
+  'topic-46': 'syn-vue-watch',
+  'topic-47': 'syn-vue-props-emits',
+  'topic-48': 'syn-vue-lifecycle',
+  'topic-49': 'syn-vue-slots-scoped',
+  'topic-50': 'syn-truthy-falsy',
+  'topic-51': 'syn-guard-clause',
+  'topic-52': 'syn-dynamic-map',
+  'topic-53': 'syn-sealed-union',
+  'topic-54': 'syn-higher-order-fn',
+  'topic-55': 'syn-multiline-slice',
+  'topic-56': 'syn-checked-exception',
+  'topic-57': 'syn-file-public',
 }
 
-export const syntaxTopics: SyntaxTopic[] = rawTopics.map((item, idx) => ({
-  id: `topic-${idx}`,
+export function resolveTopicId(id: string): string {
+  return LEGACY_TOPIC_ID_MAP[id] ?? id
+}
+
+export const syntaxTopics: SyntaxTopic[] = rawTopics.map(item => ({
+  id: item.id,
   title: item.title,
-  stage: stageFor(idx),
+  stage: item.stage,
   group: item.group,
   scenario: item.scenario,
   jsCode: item.js,
@@ -883,7 +1101,9 @@ export const syntaxTopics: SyntaxTopic[] = rawTopics.map((item, idx) => ({
   result: item.result,
   note: item.note,
   why: item.why,
-  quiz: quizzes[idx],
+  feToBeTip: item.feToBeTip,
+  beToFeTip: item.beToFeTip,
+  quiz: quizzes[item.id],
 }))
 
 export const syntaxGroups: GroupName[] = [

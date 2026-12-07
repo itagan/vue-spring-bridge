@@ -1,15 +1,33 @@
 export const legacyComparisons = [
   {
     item: 'Vue 组件写法',
-    modern: 'Vue 3 <script setup lang="ts"> + Composition API（ref / computed / Pinia）',
-    legacy: 'Vue 2 Options API（data / methods / computed + Vuex）',
-    advice: 'Composition API 按逻辑聚合代码，不再受限于 this 上下文，TS 类型推断更自然。',
+    modern: 'Vue 3 <script setup lang="ts"> + Composition API（ref / computed）',
+    legacy: 'Vue 2 Options API（data() / methods / this 上下文绑定）',
+    advice: '读 Vue 2 老代码时：this.xxx 就是把 data、methods、computed 全混在同一个组件实例上；迁到 Vue 3 按业务关注点拆函数更清晰。',
   },
   {
-    item: '构建工具',
+    item: '前端状态管理',
+    modern: 'Pinia 3（扁平 Store，直接调用 action，完美 TS 推导，无 mutations）',
+    legacy: 'Vuex 3/4（state + mutations 同步修改 + actions 异步提交 commit("SET_X")）',
+    advice: '看到老项目满屏 commit("UPPER_CASE") 不必慌，它只是早期强制同步改状态的冗余层，Pinia 已彻底合并进普通函数。',
+  },
+  {
+    item: '前端构建工具',
     modern: 'Vite（开发期原生 ESM 按需编译，生产期 Rollup 打包）',
-    legacy: 'Webpack（devServer 全量构建 bundle，loader / plugin 链）',
-    advice: '两者都通过 proxy 转发 /api 解决开发期跨域；Vite 启动与热更新速度通常快一个量级。',
+    legacy: 'Webpack / Vue CLI（vue.config.js，启动需全量打包 bundle，loader 链）',
+    advice: '两者都靠 devServer.proxy / server.proxy 解决本地跨域；Vite 启动速度通常快一个数量级。',
+  },
+  {
+    item: 'Spring 命名空间与版本',
+    modern: 'Spring Boot 3.x + JDK 17/21 LTS + jakarta.persistence.* / jakarta.validation.*',
+    legacy: 'Spring Boot 2.x + JDK 8 + javax.persistence.* / javax.validation.*',
+    advice: '升级或抄老博客代码报错找不到 javax.* 包时，直接替换为 jakarta.* 即可（Java EE 移交 Eclipse 基金会后的包名变更）。',
+  },
+  {
+    item: '后端依赖注入与 DTO',
+    modern: '构造器注入（private final 不可变字段）+ Java 17 record 不可变 DTO',
+    legacy: '@Autowired 字段反射注入 + Lombok @Data 可变 POJO / 手写 getter & setter',
+    advice: '读老项目看到字段上标 @Autowired 等价于本仓库在构造器参数注入；新代码优先用构造器注入便于脱离容器做纯单测。',
   },
 ]
 

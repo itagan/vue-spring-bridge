@@ -50,6 +50,14 @@ function iconFor(kind: EngTreeNode['kind']) {
   if (kind === 'external') return '📦'
   return '📄'
 }
+
+/**
+ * Splits file paths after '/' or '&' so <wbr> lets long paths wrap cleanly at directory boundaries
+ * instead of stranding single trailing characters.
+ */
+function pathSegments(name: string): string[] {
+  return name.split(/(?<=[/& ])/g).filter(Boolean)
+}
 </script>
 
 <template>
@@ -103,7 +111,7 @@ function iconFor(kind: EngTreeNode['kind']) {
               >
                 <span class="tree-node-name">
                   <span aria-hidden="true">{{ iconFor(node.kind) }}</span>
-                  <code>{{ node.name }}</code>
+                  <code><template v-for="(seg, sIdx) in pathSegments(node.name)" :key="sIdx">{{ seg }}<wbr></template></code>
                 </span>
                 <span class="tree-node-note">{{ node.note }}</span>
               </button>
@@ -130,7 +138,7 @@ function iconFor(kind: EngTreeNode['kind']) {
               >
                 <span class="tree-node-name">
                   <span aria-hidden="true">{{ iconFor(node.kind) }}</span>
-                  <code>{{ node.name }}</code>
+                  <code><template v-for="(seg, sIdx) in pathSegments(node.name)" :key="sIdx">{{ seg }}<wbr></template></code>
                 </span>
                 <span class="tree-node-note">{{ node.note }}</span>
               </button>
@@ -245,12 +253,13 @@ function iconFor(kind: EngTreeNode['kind']) {
 
 .tree-node-name {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.35rem;
   font-size: 0.85rem;
   font-weight: 600;
   max-width: 100%;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .tree-node-note {

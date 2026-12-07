@@ -31,7 +31,11 @@ export const tracks: Record<LearningDirection, Track> = {
                 '在 TS 里类型只是开发期的尺子；在 Java 里每个变量在编译期就确定了精确内存布局，var 只是让编译器帮你省写左侧重复类名。',
             },
             blocks: [
-              { type: 'syntax', title: '声明变量与作用域' },
+              {
+                type: 'syntax',
+                title: '声明变量与作用域',
+                focusNote: '从前端切到 Java：先把 var 从“旧式雷区”平反——Java 10+ 的 var 是安全的编译期静态类型推断（只允许在方法内部局部变量使用，类字段和方法参数仍需写显式类型）。',
+              },
               { type: 'magic', id: 'magic-boolean' },
             ],
             takeaways: [
@@ -55,7 +59,11 @@ export const tracks: Record<LearningDirection, Track> = {
                 'JS 对字符串用 === 直接比内容；Java 的 == 对引用类型比的是“是不是同一个内存地址”，比内容必须调用 equals！',
             },
             blocks: [
-              { type: 'syntax', title: '相等比较（== / === / equals）' },
+              {
+                type: 'syntax',
+                title: '相等比较（== / === / equals）',
+                focusNote: '前端写惯了 role === "ADMIN"，初写 Java 极易顺手写出 role == "ADMIN"——编译不报错但运行期偶发失效（取决于字符串常量池），请养成肌肉记忆写 "ADMIN".equals(role) 或 Objects.equals(role, "ADMIN")！',
+              },
               { type: 'syntax', title: '默认值与空值兜底' },
               { type: 'syntax', title: '真假值与逻辑短路（Truthy/Falsy）' },
             ],
@@ -112,7 +120,11 @@ export const tracks: Record<LearningDirection, Track> = {
                 'TS 编译后接口全部消失；Java record 是运行期真实存在的不可变类，Jackson 靠它的字节码元数据把 JSON 自动反序列化为强类型对象。',
             },
             blocks: [
-              { type: 'pillar', id: 'types' },
+              {
+                type: 'pillar',
+                id: 'types',
+                focusNote: '前端视角看后端：为什么 Spring 只需在参数前标一个 @Valid 就能自动校验字段？因为 Java record/class 的类型与注解在运行期字节码里真实存在，框架可通过反射读取！',
+              },
               { type: 'syntax', title: '对象与记录' },
               { type: 'syntax', title: '联合类型与枚举' },
             ],
@@ -162,7 +174,11 @@ export const tracks: Record<LearningDirection, Track> = {
                 'JS 数组每一步都会分配一个中间新数组；Java Stream 是惰性流水线，直到遇到终端操作 .toList() / .findFirst() 才一次合并遍历。',
             },
             blocks: [
-              { type: 'syntax', title: '筛选与映射' },
+              {
+                type: 'syntax',
+                title: '筛选与映射',
+                focusNote: '写完 .filter(...).map(...) 千万别忘了末尾加上 .toList()！Java Stream 是惰性流水线，不加终端操作的话，前面的代码一行都不会执行。',
+              },
               { type: 'syntax', title: '查找单项' },
               { type: 'syntax', title: '分组' },
             ],
@@ -427,12 +443,40 @@ export const tracks: Record<LearningDirection, Track> = {
           },
           {
             id: 'fe-7-2',
-            title: '后端集成测试（MockMvc）、安全边界与容器部署',
+            title: '认证鉴权闭环：JWT Bearer 令牌 ↔ Spring Security 过滤链',
+            stage: 'L3',
+            minutes: 9,
+            goals: [
+              '理清前端 router.beforeEach（体验层守卫）与后端 SecurityFilterChain（安全底线）的职责分工',
+              '掌握无状态 JWT 鉴权铁律：后端必须从已验签的 @AuthenticationPrincipal 取 userId，严禁信任前端入参',
+            ],
+            bridge: {
+              known: '前端登录态 Pinia + fetch 携带 Authorization 头',
+              target: 'Spring Security 无状态 FilterChain + SecurityContext 身份注入',
+              explain:
+                '隐藏前端按钮或拦截路由只能防误操作；任何人都可用 curl 伪造请求，因此后端每次请求都必须在过滤器链验签 Token 并校验数据归属权（防越权 IDOR）。',
+            },
+            blocks: [
+              {
+                type: 'pillar',
+                id: 'security',
+                focusNote: '前端转后端最易犯的安全漏洞：写 updateTask(Long userId, Long taskId) 直接把 userId 放进请求 JSON 让前端传——攻击者改成别人的 ID 就能篡改他人数据！',
+              },
+              { type: 'syntax', title: 'JWT 令牌传递与无状态鉴权' },
+              { type: 'syntax', title: 'Vue Router 导航守卫 ↔ 后端拦截器' },
+            ],
+            takeaways: [
+              '记住状态码语义：401 Unauthorized = 未登录或 Token 失效（去重登）；403 Forbidden = 已登录但无权访问该资源。',
+            ],
+          },
+          {
+            id: 'fe-7-3',
+            title: '后端集成测试（MockMvc）与多阶段容器部署',
             stage: 'L3',
             minutes: 9,
             goals: [
               '对比 Vitest 与 @SpringBootTest + MockMvc 全链路数据库回滚测试',
-              '掌握认证鉴权边界（前端路由守卫只管体验，后端鉴权才防越权）与 Dockerfile 多阶段构建',
+              '掌握 Dockerfile Maven+JRE 多阶段构建与 Nginx 同源反向代理上线',
             ],
             bridge: {
               known: 'Vitest 测试 + Vite build 静态包',
@@ -441,12 +485,11 @@ export const tracks: Record<LearningDirection, Track> = {
                 '生产部署标准形态：Nginx 托管前端 dist/ 静态文件，并把同域 /api/ 请求反向代理给后端 Spring Boot 容器，天然消灭跨域。',
             },
             blocks: [
-              { type: 'pillar', id: 'security' },
               { type: 'pair', id: 'pair-tests' },
               { type: 'pair', id: 'pair-deploy' },
             ],
             takeaways: [
-              '恭喜完成前端学后端主线！随时可使用顶部「速查表」或 Cmd+K 检索具体写法。',
+              '恭喜完成前端学后端主线！随时可使用顶部「速查」或 Cmd+K 检索具体写法。',
             ],
           },
         ],
@@ -484,8 +527,16 @@ export const tracks: Record<LearningDirection, Track> = {
                 '你在后端担心的多线程竞态（ConcurrentModificationException）在前端同步代码里不存在；但前端一旦写死循环会直接冻死整个页面渲染！',
             },
             blocks: [
-              { type: 'pillar', id: 'runtime' },
-              { type: 'syntax', title: '声明变量与作用域' },
+              {
+                type: 'pillar',
+                id: 'runtime',
+                focusNote: '后端视角看前端：浏览器 UI 渲染与你的 JS 跑在同一个主线程！不需要 synchronized 锁，但绝对不能写阻塞等待（如 Thread.sleep），一切耗时操作都交给异步 Promise。',
+              },
+              {
+                type: 'syntax',
+                title: '声明变量与作用域',
+                focusNote: '千万别被名字骗了：你在 Java 17 里喜欢的 var 在 JS 里是上古天坑（没有块级作用域）！写 Vue/TS 时脑子里把 const 当成 final var 首选即可。',
+              },
             ],
             takeaways: [
               'Java 的 var 是强类型推断，而 JS 的旧 var 有奇葩的函数级变量提升，现代 TS/Vue 代码永远只用 const 和 let。',
@@ -507,7 +558,11 @@ export const tracks: Record<LearningDirection, Track> = {
                 'JS 的 == 会做诡异的隐式类型转换（如 0 == "" 为 true！）；而 ?. 和 ?? 比 Java 的多层 Optional 链简练得多。',
             },
             blocks: [
-              { type: 'syntax', title: '相等比较（== / === / equals）' },
+              {
+                type: 'syntax',
+                title: '相等比较（== / === / equals）',
+                focusNote: '好消息：在 JS/TS 里比较两个字符串相等不需要调 .equals()，直接写 a === b 就是按字符内容严格比较！坏消息：少写一个等号变成 == 会触发灾难性的隐式类型转换。',
+              },
               { type: 'syntax', title: '默认值与空值兜底' },
               { type: 'syntax', title: '空值访问' },
             ],
@@ -539,7 +594,11 @@ export const tracks: Record<LearningDirection, Track> = {
             },
             blocks: [
               { type: 'magic', id: 'magic-erasure' },
-              { type: 'pillar', id: 'types' },
+              {
+                type: 'pillar',
+                id: 'types',
+                focusNote: '后端视角看 TS：不要试图写 if (res instanceof TaskInterface)——因为打包成 JS 后 interface 被擦得一干二净！运行时判型需检查具体属性或使用 Zod Schema。',
+              },
               { type: 'syntax', title: '接口与结构类型' },
             ],
             takeaways: [
@@ -592,7 +651,11 @@ export const tracks: Record<LearningDirection, Track> = {
                 '前端组件经常需要避免原地篡改入参（Props 只读），使用 [...list, newItem] 或 [...list].sort(...) 创建新引用是核心习惯。',
             },
             blocks: [
-              { type: 'syntax', title: '筛选与映射' },
+              {
+                type: 'syntax',
+                title: '筛选与映射',
+                focusNote: '在 TS 数组上直接调 tasks.filter(...).map(...) 即可（不需要先 .stream()，末尾也不需要 .toList()），每一步直接返回新数组，天然契合 Vue 响应式替换。',
+              },
               { type: 'syntax', title: '对象解构' },
               { type: 'syntax', title: '不可变更新' },
             ],
@@ -852,12 +915,40 @@ export const tracks: Record<LearningDirection, Track> = {
           },
           {
             id: 'be-7-2',
-            title: 'Vitest 组件测试、XSS 安全防护与 Nginx 静态托管',
+            title: '前端登录态架构：路由守卫、Token 注入与 401 统一退登',
+            stage: 'L3',
+            minutes: 8,
+            goals: [
+              '掌握 Pinia 登录态 + router.beforeEach 拦截未登录页面并记录 redirect 回跳参数',
+              '在 src/api/client.ts 统一注入 Authorization: Bearer 头并处理 401 自动退登与 XSS 防护',
+            ],
+            bridge: {
+              known: 'Spring Security FilterChain + HandlerInterceptor',
+              target: 'Vue Router beforeEach 导航守卫 + HTTP 客户端统一请求头',
+              explain:
+                '你在后端发出的 JWT 令牌，前端是如何存、如何自动挂到每个请求上、过期返回 401 时又是如何丝滑跳回登录页的？本课串起完整前端半场。',
+            },
+            blocks: [
+              { type: 'syntax', title: 'Vue Router 导航守卫 ↔ 后端拦截器' },
+              { type: 'syntax', title: 'JWT 令牌传递与无状态鉴权' },
+              {
+                type: 'pillar',
+                id: 'security',
+                focusNote: '后端写 Vue 模板切记：{{ userContent }} 会自动做 HTML 转义防 XSS；除非内容已经严格消毒，否则绝不要用 v-html 渲染用户输入的富文本！',
+              },
+            ],
+            takeaways: [
+              '跳转登录页时带上 query: { redirect: to.fullPath }，用户登录成功后直接跳回刚才想看的业务页，体验拉满。',
+            ],
+          },
+          {
+            id: 'be-7-3',
+            title: 'Vitest 组件测试与 Nginx 静态包生产托管',
             stage: 'L3',
             minutes: 8,
             goals: [
               '看懂 src/__tests__/app.spec.ts 如何用 @vue/test-utils 挂载组件断言 DOM 交互',
-              '理解 Vue {{ }} 默认转义防 XSS（慎用 v-html）以及 Nginx try_files + proxy_pass 部署配置',
+              '掌握 npm run build 静态产物缓存机制以及 Nginx try_files + proxy_pass 部署配置',
             ],
             bridge: {
               known: 'MockMvc 集成测试 + Dockerfile 打 Fat JAR',
@@ -866,7 +957,6 @@ export const tracks: Record<LearningDirection, Track> = {
                 '前端打包完只是纯静态文件，生产服务器无需跑 Node.js；Nginx 既高速返回静态资源，又把 /api/ 反代给后端，前后端各展所长！',
             },
             blocks: [
-              { type: 'pillar', id: 'security' },
               { type: 'pair', id: 'pair-tests' },
               { type: 'pair', id: 'pair-deploy' },
             ],
@@ -911,7 +1001,9 @@ export function findLessonById(
   lessonId?: string,
 ): {
   current: Lesson
+  moduleId: string
   moduleTitle: string
+  isModuleLastLesson: boolean
   index: number
   total: number
   prev: Lesson | null
@@ -921,12 +1013,15 @@ export function findLessonById(
   const hitIdx = lessonId ? flat.findIndex(item => item.lesson.id === lessonId) : 0
   const safeIdx = hitIdx >= 0 ? hitIdx : 0
   const entry = flat[safeIdx]
+  const nextEntry = safeIdx < flat.length - 1 ? flat[safeIdx + 1] : null
   return {
     current: entry.lesson,
+    moduleId: entry.moduleId,
     moduleTitle: entry.moduleTitle,
+    isModuleLastLesson: !nextEntry || nextEntry.moduleId !== entry.moduleId,
     index: safeIdx,
     total: flat.length,
     prev: safeIdx > 0 ? flat[safeIdx - 1].lesson : null,
-    next: safeIdx < flat.length - 1 ? flat[safeIdx + 1].lesson : null,
+    next: nextEntry ? nextEntry.lesson : null,
   }
 }

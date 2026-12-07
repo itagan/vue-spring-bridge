@@ -33,6 +33,8 @@ export interface SyntaxTopic {
   result: string
   note: string
   why?: string
+  feToBeTip?: string
+  beToFeTip?: string
   quiz?: QuizQuestion
 }
 
@@ -123,10 +125,10 @@ export interface CheatRow {
 
 /** 课程内容块 */
 export type LessonBlock =
-  | { type: 'syntax'; title: string }
-  | { type: 'pillar'; id: string }
-  | { type: 'pair'; id: string }
-  | { type: 'eng'; id: string }
+  | { type: 'syntax'; title: string; focusNote?: string }
+  | { type: 'pillar'; id: string; focusNote?: string }
+  | { type: 'pair'; id: string; focusNote?: string }
+  | { type: 'eng'; id: string; focusNote?: string }
   | { type: 'magic'; id: string }
   | { type: 'tree' }
   | { type: 'cheat'; category: string }

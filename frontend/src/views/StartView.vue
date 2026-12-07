@@ -234,25 +234,25 @@ function handleReset() {
     <!-- 3. 按需查阅与动手实操快捷矩阵（查 / 看 / 练） -->
     <section class="quick-modes-grid" aria-label="快速查阅与实验室入口">
       <RouterLink to="/cheatsheet" class="mode-card">
-        <span class="mode-tag">秒查 · Cheatsheet</span>
+        <span class="mode-tag">查 · 一行速查</span>
         <strong>一行式语法与写法对照表</strong>
         <p>把 TS/Vue 与 Java/Spring 高频写法浓缩成一张可搜表格，写业务卡壳时 3 秒复制。</p>
       </RouterLink>
 
       <RouterLink to="/engineering" class="mode-card">
-        <span class="mode-tag">全局 · Engineering</span>
+        <span class="mode-tag">看 · 工程与架构</span>
         <strong>Vue 工程化 ↔ Spring 工程化</strong>
         <p>交互式双目录树联动、package.json vs pom.xml、Vite vs Maven 生命周期与部署。</p>
       </RouterLink>
 
       <RouterLink to="/guide" class="mode-card">
-        <span class="mode-tag">实战 · Live Source</span>
+        <span class="mode-tag">看 · 真实源码</span>
         <strong>24 个真实仓库源码并排走读</strong>
         <p>直接读取当前项目前后端真实代码，动态行号高亮 DTO、拦截器、事务与测试。</p>
       </RouterLink>
 
       <RouterLink to="/lab" class="mode-card">
-        <span class="mode-tag">动手 · Full-Stack Lab</span>
+        <span class="mode-tag">练 · 链路实验室</span>
         <strong>6 阶段请求链路与 SQL 实验室</strong>
         <p>内置模拟与真实 8080 双模式，亲手触发 CRUD、400 校验与 409 乐观锁冲突。</p>
       </RouterLink>

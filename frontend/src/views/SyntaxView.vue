@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { syntaxGroups, syntaxTopics } from '@/data/syntaxTopics'
+import { resolveTopicId, syntaxGroups, syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
@@ -40,7 +40,8 @@ const groupedTopics = computed(() => {
 
 const currentTopic = computed(() => {
   const flat = groupedTopics.value.flatMap(g => g.items)
-  const qId = typeof route.query.topic === 'string' ? route.query.topic : syntaxTopics[0].id
+  const rawQuery = typeof route.query.topic === 'string' ? route.query.topic : syntaxTopics[0].id
+  const qId = resolveTopicId(rawQuery)
   return flat.find(t => t.id === qId) ?? flat[0] ?? null
 })
 </script>
@@ -158,6 +159,10 @@ const currentTopic = computed(() => {
       </div>
       <div v-if="currentTopic.why" class="callout-warn">
         <strong>为什么这样设计（底层原因）：</strong>{{ currentTopic.why }}
+      </div>
+      <div v-if="learning.isVueFirst ? currentTopic.feToBeTip : currentTopic.beToFeTip" class="callout-note">
+        <strong>{{ learning.isVueFirst ? '前端 → 后端实战点拨：' : '后端 → 前端实战点拨：' }}</strong>
+        {{ learning.isVueFirst ? currentTopic.feToBeTip : currentTopic.beToFeTip }}
       </div>
       <div v-if="useTypeScript" class="callout-note">
         <strong>TypeScript 补充：</strong>{{ currentTopic.tsNote }}

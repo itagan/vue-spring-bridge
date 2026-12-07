@@ -1,6 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { flattenLessons } from '@/data/curriculum'
+import { resolveTopicId } from '@/data/syntaxTopics'
 import type { LearningDirection, LearningStageFilter, ThemeMode } from '@/types/learning'
 
 const STORAGE_KEY = 'vue-spring-bridge:learning:v2'
@@ -11,7 +12,19 @@ interface PersistedState {
   theme: ThemeMode
   completedIds: string[]
   quizPassedIds: string[]
+  wrongQuizIds?: string[]
   lastLessonByDir?: Partial<Record<LearningDirection, string>>
+}
+
+function migrateIdList(input: unknown): string[] {
+  if (!Array.isArray(input)) return []
+  const unique = new Set<string>()
+  for (const item of input) {
+    if (typeof item === 'string' && item) {
+      unique.add(resolveTopicId(item))
+    }
+  }
+  return [...unique]
 }
 
 function loadState(): PersistedState {
@@ -21,6 +34,7 @@ function loadState(): PersistedState {
     theme: 'light',
     completedIds: [],
     quizPassedIds: [],
+    wrongQuizIds: [],
     lastLessonByDir: {},
   }
   try {
@@ -34,8 +48,9 @@ function loadState(): PersistedState {
         ? (parsed.stageFilter as LearningStageFilter)
         : 'all',
       theme: parsed.theme === 'dark' ? 'dark' : 'light',
-      completedIds: Array.isArray(parsed.completedIds) ? parsed.completedIds : [],
-      quizPassedIds: Array.isArray(parsed.quizPassedIds) ? parsed.quizPassedIds : [],
+      completedIds: migrateIdList(parsed.completedIds),
+      quizPassedIds: migrateIdList(parsed.quizPassedIds),
+      wrongQuizIds: migrateIdList(parsed.wrongQuizIds),
       lastLessonByDir:
         parsed.lastLessonByDir && typeof parsed.lastLessonByDir === 'object'
           ? parsed.lastLessonByDir
@@ -53,6 +68,7 @@ export const useLearningStore = defineStore('learning', () => {
   const theme = ref<ThemeMode>(initial.theme)
   const completedIds = ref<string[]>(initial.completedIds)
   const quizPassedIds = ref<string[]>(initial.quizPassedIds)
+  const wrongQuizIds = ref<string[]>(initial.wrongQuizIds ?? [])
   const lastLessonByDir = ref<Partial<Record<LearningDirection, string>>>(
     initial.lastLessonByDir ?? {},
   )
@@ -99,7 +115,8 @@ export const useLearningStore = defineStore('learning', () => {
     stageFilter.value = next
   }
 
-  function toggleCompleted(id: string) {
+  function toggleCompleted(rawId: string) {
+    const id = resolveTopicId(rawId)
     if (completedIds.value.includes(id)) {
       completedIds.value = completedIds.value.filter(item => item !== id)
     } else {
@@ -107,7 +124,8 @@ export const useLearningStore = defineStore('learning', () => {
     }
   }
 
-  function markCompleted(id: string) {
+  function markCompleted(rawId: string) {
+    const id = resolveTopicId(rawId)
     if (!completedIds.value.includes(id)) {
       completedIds.value = [...completedIds.value, id]
     }
@@ -120,28 +138,47 @@ export const useLearningStore = defineStore('learning', () => {
     }
   }
 
-  function markQuizPassed(id: string) {
+  function markQuizWrong(rawId: string) {
+    const id = resolveTopicId(rawId)
+    if (!wrongQuizIds.value.includes(id)) {
+      wrongQuizIds.value = [...wrongQuizIds.value, id]
+    }
+  }
+
+  function removeWrongQuiz(rawId: string) {
+    const id = resolveTopicId(rawId)
+    if (wrongQuizIds.value.includes(id)) {
+      wrongQuizIds.value = wrongQuizIds.value.filter(item => item !== id)
+    }
+  }
+
+  function markQuizPassed(rawId: string, cleanFirstTry = false) {
+    const id = resolveTopicId(rawId)
     if (!quizPassedIds.value.includes(id)) {
       quizPassedIds.value = [...quizPassedIds.value, id]
     }
     if (!completedIds.value.includes(id)) {
       completedIds.value = [...completedIds.value, id]
     }
+    if (cleanFirstTry && wrongQuizIds.value.includes(id)) {
+      wrongQuizIds.value = wrongQuizIds.value.filter(item => item !== id)
+    }
   }
 
-  function isCompleted(id: string): boolean {
-    return completedIds.value.includes(id)
+  function isCompleted(rawId: string): boolean {
+    return completedIds.value.includes(resolveTopicId(rawId))
   }
 
   function resetProgress() {
     completedIds.value = []
     quizPassedIds.value = []
+    wrongQuizIds.value = []
     lastLessonByDir.value = {}
   }
 
   applyTheme(theme.value)
 
-  watch([direction, stageFilter, theme, completedIds, quizPassedIds, lastLessonByDir], () => {
+  watch([direction, stageFilter, theme, completedIds, quizPassedIds, wrongQuizIds, lastLessonByDir], () => {
     applyTheme(theme.value)
     try {
       const payload: PersistedState = {
@@ -150,6 +187,7 @@ export const useLearningStore = defineStore('learning', () => {
         theme: theme.value,
         completedIds: completedIds.value,
         quizPassedIds: quizPassedIds.value,
+        wrongQuizIds: wrongQuizIds.value,
         lastLessonByDir: lastLessonByDir.value,
       }
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
@@ -164,6 +202,7 @@ export const useLearningStore = defineStore('learning', () => {
     theme,
     completedIds,
     quizPassedIds,
+    wrongQuizIds,
     lastLessonByDir,
     isVueFirst,
     totalCompletedCount,
@@ -174,6 +213,8 @@ export const useLearningStore = defineStore('learning', () => {
     toggleCompleted,
     markCompleted,
     setLastLesson,
+    markQuizWrong,
+    removeWrongQuiz,
     markQuizPassed,
     isCompleted,
     resetProgress,

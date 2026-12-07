@@ -55,6 +55,14 @@ const magicItem = computed(() => {
   if (blk.type !== 'magic') return null
   return [...feToBeQuestions, ...beToFeQuestions].find(q => q.id === blk.id) ?? null
 })
+const blockFocusNote = computed(() => {
+  const blk = props.block
+  if ('focusNote' in blk && blk.focusNote) return blk.focusNote
+  if (syntaxItem.value) {
+    return learning.isVueFirst ? syntaxItem.value.feToBeTip : syntaxItem.value.beToFeTip
+  }
+  return undefined
+})
 </script>
 
 <template>
@@ -72,6 +80,10 @@ const magicItem = computed(() => {
       >
         卡片详情 →
       </RouterLink>
+    </div>
+
+    <div v-if="blockFocusNote" class="focus-callout">
+      <strong>🎯 {{ learning.isVueFirst ? '前端 → 后端专属视角：' : '后端 → 前端专属视角：' }}</strong>{{ blockFocusNote }}
     </div>
 
     <DualCodeCompare>
@@ -123,6 +135,9 @@ const magicItem = computed(() => {
     </div>
 
     <p class="block-summary">{{ pillarItem.summary }}</p>
+    <div v-if="blockFocusNote" class="focus-callout">
+      <strong>🎯 {{ learning.isVueFirst ? '前端 → 后端专属视角：' : '后端 → 前端专属视角：' }}</strong>{{ blockFocusNote }}
+    </div>
 
     <div class="table-scroll">
       <table class="compare-table">
@@ -225,6 +240,9 @@ const magicItem = computed(() => {
     </div>
 
     <p class="block-summary">{{ engItem.summary }}</p>
+    <div v-if="blockFocusNote" class="focus-callout">
+      <strong>🎯 {{ learning.isVueFirst ? '前端 → 后端专属视角：' : '后端 → 前端专属视角：' }}</strong>{{ blockFocusNote }}
+    </div>
 
     <div class="table-scroll">
       <table class="compare-table">
@@ -387,6 +405,14 @@ const magicItem = computed(() => {
 .block-summary {
   margin: 0;
   font-size: 0.94rem;
+}
+
+.focus-callout {
+  padding: 0.65rem 0.9rem;
+  border-radius: 9px;
+  border-left: 3px solid var(--green);
+  background: color-mix(in srgb, var(--green-soft) 45%, var(--paper));
+  font-size: 0.89rem;
 }
 
 .btn-link-sm {
