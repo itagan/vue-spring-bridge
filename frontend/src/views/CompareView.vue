@@ -86,26 +86,28 @@ function selectPillar(id: string) {
 
       <p>{{ activePillar.summary }}</p>
 
-      <table class="compare-table">
-        <thead>
-          <tr>
-            <th>对比维度</th>
-            <th v-if="learning.isVueFirst">Vue / TypeScript（前端）</th>
-            <th v-else>Java / Spring Boot（后端）</th>
-            <th v-if="learning.isVueFirst">Java / Spring Boot（后端）</th>
-            <th v-else>Vue / TypeScript（前端）</th>
-            <th>全栈心智迁移要点</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in activePillar.rows" :key="row.dimension">
-            <td class="col-nowrap"><strong>{{ row.dimension }}</strong></td>
-            <td>{{ learning.isVueFirst ? row.vueSide : row.springSide }}</td>
-            <td>{{ learning.isVueFirst ? row.springSide : row.vueSide }}</td>
-            <td>{{ row.takeaway }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="compare-table">
+          <thead>
+            <tr>
+              <th>对比维度</th>
+              <th v-if="learning.isVueFirst">Vue / TypeScript（前端）</th>
+              <th v-else>Java / Spring Boot（后端）</th>
+              <th v-if="learning.isVueFirst">Java / Spring Boot（后端）</th>
+              <th v-else>Vue / TypeScript（前端）</th>
+              <th>全栈心智迁移要点</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in activePillar.rows" :key="row.dimension">
+              <td class="col-nowrap"><strong>{{ row.dimension }}</strong></td>
+              <td>{{ learning.isVueFirst ? row.vueSide : row.springSide }}</td>
+              <td>{{ learning.isVueFirst ? row.springSide : row.vueSide }}</td>
+              <td>{{ row.takeaway }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <DualCodeCompare>
         <template #vue>

@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { flattenLessons, getTrack, tracks } from '@/data/curriculum'
+import { projectFiles } from '@/data/projectFiles'
 import { beToFeQuestions, feToBeQuestions } from '@/data/startContent'
 import { useLearningStore } from '@/stores/useLearningStore'
 import type { LearningDirection } from '@/types/learning'
@@ -247,7 +248,7 @@ function handleReset() {
 
       <RouterLink to="/guide" class="mode-card">
         <span class="mode-tag">看 · 真实源码</span>
-        <strong>24 个真实仓库源码并排走读</strong>
+        <strong>{{ projectFiles.length }} 个真实仓库源码并排走读</strong>
         <p>直接读取当前项目前后端真实代码，动态行号高亮 DTO、拦截器、事务与测试。</p>
       </RouterLink>
 

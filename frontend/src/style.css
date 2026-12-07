@@ -548,6 +548,10 @@ select {
   font-weight: 600;
 }
 
+.compare-table td:not(.col-nowrap) {
+  overflow-wrap: anywhere;
+}
+
 .col-nowrap {
   white-space: nowrap;
 }

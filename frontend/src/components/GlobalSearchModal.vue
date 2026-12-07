@@ -166,7 +166,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
             ref="inputRef"
             v-model="query"
             type="search"
-            placeholder="搜课程、一行速查、工程化、58张语法卡或真实源码（如 pom.xml / Stream / ref / 乐观锁）"
+            :placeholder="`搜课程、一行速查、工程化、${syntaxTopics.length}张语法卡或真实源码（如 pom.xml / Stream / ref / 乐观锁）`"
           >
           <button type="button" class="btn-ghost" @click="emit('close')">Esc</button>
         </div>

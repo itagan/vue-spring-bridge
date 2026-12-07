@@ -134,6 +134,7 @@ async function saveEdit(id: number) {
           type="search"
           placeholder="关键词搜索 (?keyword=)"
           aria-label="按标题关键词搜索任务"
+          style="min-width: 13.5rem;"
           :disabled="store.pending"
         >
         <button type="submit" :disabled="store.pending">搜索 (GET)</button>

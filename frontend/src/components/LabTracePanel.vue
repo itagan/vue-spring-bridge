@@ -101,22 +101,24 @@ function formatJson(value: unknown): string {
       <summary style="cursor: pointer; font-weight: 600;">
         联调常见报错排障指南（CORS / 400 / 404 / 409 / 500）
       </summary>
-      <table class="compare-table" style="margin-top: 0.65rem;">
-        <thead>
-          <tr>
-            <th>现象 / 状态码</th>
-            <th>常见原因</th>
-            <th>排查定位与修复建议</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="row in debugPlaybook" :key="row.code">
-            <td class="col-nowrap"><strong>{{ row.code }}</strong></td>
-            <td>{{ row.cause }}</td>
-            <td>{{ row.fix }}</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="compare-table" style="margin-top: 0.65rem;">
+          <thead>
+            <tr>
+              <th>现象 / 状态码</th>
+              <th>常见原因</th>
+              <th>排查定位与修复建议</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in debugPlaybook" :key="row.code">
+              <td class="col-nowrap"><strong>{{ row.code }}</strong></td>
+              <td>{{ row.cause }}</td>
+              <td>{{ row.fix }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </details>
   </div>
 </template>
