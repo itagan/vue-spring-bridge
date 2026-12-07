@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { engineeringTopics } from '@/data/engineeringTopics'
-import { cliCommands, legacyComparisons, moduleChecklist } from '@/data/guideMeta'
+import { cliCommands, coreAnnotationMap, moduleChecklist } from '@/data/guideMeta'
 import { useLearningStore } from '@/stores/useLearningStore'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
@@ -30,7 +30,7 @@ function selectTopic(id: string) {
           <RouterLink to="/engineering" class="subview-pill is-active">🛠 工程化</RouterLink>
           <RouterLink to="/compare" class="subview-pill">🏛 架构体系</RouterLink>
         </div>
-        <div class="sidebar-group-title" style="margin-top: 0;">工程化八大核心对位</div>
+        <div class="sidebar-group-title" style="margin-top: 0;">工程化核心对位（{{ engineeringTopics.length }}）</div>
         <button
           v-for="item in engineeringTopics"
           :key="item.id"
@@ -183,21 +183,21 @@ function selectTopic(id: string) {
         </div>
 
         <div class="sub-panel">
-          <h4 style="margin: 0 0 0.5rem;">看到存量老项目别懵（新旧方案对位）</h4>
+          <h4 style="margin: 0 0 0.5rem;">主流高频注解 ↔ 组合式宏速查</h4>
           <div class="table-scroll">
             <table class="compare-table" style="margin-top: 0;">
               <thead>
                 <tr>
-                  <th>维度</th>
-                  <th>现代主流（本库）</th>
-                  <th>存量老项目常见</th>
+                  <th>职责层</th>
+                  <th>{{ learning.isVueFirst ? 'Vue 3 宏 / API' : 'Spring Boot 3 注解' }}</th>
+                  <th>{{ learning.isVueFirst ? 'Spring Boot 3 注解' : 'Vue 3 宏 / API' }}</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="row in legacyComparisons" :key="row.item">
-                  <td class="col-nowrap"><strong>{{ row.item }}</strong></td>
-                  <td>{{ row.modern }}</td>
-                  <td>{{ row.legacy }}</td>
+                <tr v-for="row in coreAnnotationMap" :key="row.layer">
+                  <td class="col-nowrap"><strong>{{ row.layer }}</strong></td>
+                  <td><code>{{ learning.isVueFirst ? row.vueMacro : row.springAnno }}</code></td>
+                  <td><code>{{ learning.isVueFirst ? row.springAnno : row.vueMacro }}</code></td>
                 </tr>
               </tbody>
             </table>

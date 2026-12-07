@@ -11,6 +11,8 @@ import CodeBlock from '@/components/CodeBlock.vue'
 const router = useRouter()
 const learning = useLearningStore()
 const confirmReset = ref(false)
+const backupFeedback = ref('')
+const importInputRef = ref<HTMLInputElement | null>(null)
 const magicTab = ref<'fe-to-be' | 'be-to-fe'>(learning.isVueFirst ? 'fe-to-be' : 'be-to-fe')
 const activeMagicIdx = ref(0)
 
@@ -75,6 +77,32 @@ function handleReset() {
   learning.resetProgress()
   confirmReset.value = false
 }
+
+function downloadBackup() {
+  const blob = new Blob([learning.exportProgressJson()], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'vue-spring-bridge-progress.json'
+  a.click()
+  URL.revokeObjectURL(url)
+  backupFeedback.value = '已导出备份'
+  setTimeout(() => {
+    backupFeedback.value = ''
+  }, 2200)
+}
+
+async function onImportFile(e: Event) {
+  const file = (e.target as HTMLInputElement).files?.[0]
+  if (!file) return
+  const text = await file.text()
+  const ok = learning.importProgressJson(text)
+  backupFeedback.value = ok ? '✓ 已恢复进度' : '✗ 文件格式无效'
+  ;(e.target as HTMLInputElement).value = ''
+  setTimeout(() => {
+    backupFeedback.value = ''
+  }, 2500)
+}
 </script>
 
 <template>
@@ -88,14 +116,32 @@ function handleReset() {
             全站围绕同一个可运行的「任务清单」全栈工程，把<strong>你熟悉的语言永远排在左侧</strong>，逐层映射到未知技术栈。
           </p>
         </div>
-        <div v-if="learning.totalCompletedCount > 0" class="pill-group">
-          <span class="progress-pill">累计掌握 <strong>{{ learning.totalCompletedCount }}</strong> 项</span>
+        <div class="pill-group">
+          <span v-if="learning.totalCompletedCount > 0" class="progress-pill">
+            累计掌握 <strong>{{ learning.totalCompletedCount }}</strong> 项
+          </span>
+          <button type="button" class="btn-ghost" style="font-size: 0.8rem;" @click="downloadBackup">
+            导出备份
+          </button>
+          <button type="button" class="btn-ghost" style="font-size: 0.8rem;" @click="importInputRef?.click()">
+            导入恢复
+          </button>
+          <input
+            ref="importInputRef"
+            type="file"
+            accept="application/json"
+            style="display: none;"
+            @change="onImportFile"
+          >
+          <span v-if="backupFeedback" class="side-badge">{{ backupFeedback }}</span>
           <button
+            v-if="learning.totalCompletedCount > 0"
             type="button"
             :class="confirmReset ? 'btn-warn' : 'btn-ghost'"
+            style="font-size: 0.8rem;"
             @click="handleReset"
           >
-            {{ confirmReset ? '再次点击确认清空进度' : '重置进度' }}
+            {{ confirmReset ? '再次点击确认清空' : '重置进度' }}
           </button>
         </div>
       </div>
@@ -252,10 +298,10 @@ function handleReset() {
         <p>直接读取当前项目前后端真实代码，动态行号高亮 DTO、拦截器、事务与测试。</p>
       </RouterLink>
 
-      <RouterLink to="/lab" class="mode-card">
-        <span class="mode-tag">练 · 链路实验室</span>
-        <strong>6 阶段请求链路与 SQL 实验室</strong>
-        <p>内置模拟与真实 8080 双模式，亲手触发 CRUD、400 校验与 409 乐观锁冲突。</p>
+      <RouterLink to="/playground" class="mode-card">
+        <span class="mode-tag">练 · 在线沙盒 & 链路</span>
+        <strong>可改可跑双端沙盒 & 6 阶段请求实验室</strong>
+        <p>在浏览器直接修改运行 JS/TS 对照 Java 输出，或触发 400/409 透视全链路 SQL。</p>
       </RouterLink>
     </section>
 

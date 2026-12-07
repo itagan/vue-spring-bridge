@@ -1,6 +1,7 @@
 import type {
   CreateTaskRequest,
   HttpExchange,
+  TaskPriority,
   UpdateTaskRequest,
 } from '@/types/task'
 import {
@@ -8,6 +9,7 @@ import {
   runDemoDelete,
   runDemoList,
   runDemoPage,
+  runDemoStats,
   runDemoUpdate,
 } from './demoApi'
 
@@ -47,14 +49,20 @@ async function sendLiveRequest(
 }
 
 export const taskApi = {
-  list(useDemo: boolean, done?: boolean, keyword?: string): Promise<HttpExchange> {
-    if (useDemo) return runDemoList(done, keyword)
+  list(useDemo: boolean, done?: boolean, keyword?: string, priority?: TaskPriority): Promise<HttpExchange> {
+    if (useDemo) return runDemoList(done, keyword, priority)
     const params = new URLSearchParams()
     if (done !== undefined) params.set('done', String(done))
+    if (priority !== undefined) params.set('priority', priority)
     if (keyword?.trim()) params.set('keyword', keyword.trim())
     const qs = params.toString()
     const url = qs ? `/api/tasks?${qs}` : '/api/tasks'
     return sendLiveRequest('GET', url)
+  },
+
+  stats(useDemo: boolean): Promise<HttpExchange> {
+    if (useDemo) return runDemoStats()
+    return sendLiveRequest('GET', '/api/tasks/stats')
   },
 
   listPage(useDemo: boolean, done?: boolean, keyword?: string, page = 0, size = 3): Promise<HttpExchange> {

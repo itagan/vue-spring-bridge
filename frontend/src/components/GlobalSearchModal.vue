@@ -5,6 +5,7 @@ import { cheatRows } from '@/data/cheatsheetData'
 import { flattenLessons } from '@/data/curriculum'
 import { engineeringTopics } from '@/data/engineeringTopics'
 import { glossaryItems } from '@/data/glossary'
+import { playgroundExperiments } from '@/data/playgroundPresets'
 import { projectFiles } from '@/data/projectFiles'
 import { stackComparisons } from '@/data/stackComparisons'
 import { syntaxTopics } from '@/data/syntaxTopics'
@@ -20,7 +21,7 @@ const emit = defineEmits<{
 
 interface SearchResult {
   id: string
-  kind: '课程' | '速查' | '工程' | '专题' | '语法' | '术语' | '源码'
+  kind: '课程' | '速查' | '沙盒' | '工程' | '专题' | '语法' | '术语' | '源码'
   badgeClass: 'stage-L1' | 'stage-L2' | 'stage-L3'
   title: string
   subtitle: string
@@ -49,6 +50,14 @@ const allItems = computed<SearchResult[]>(() => [
     title: `${c.concept}`,
     subtitle: `${c.ts}  ⇄  ${c.java}`,
     to: { path: '/cheatsheet', query: { q: c.concept, row: c.id } },
+  })),
+  ...playgroundExperiments.map(exp => ({
+    id: `exp-${exp.id}`,
+    kind: '沙盒' as const,
+    badgeClass: 'stage-L2' as const,
+    title: `▶ ${exp.title}`,
+    subtitle: exp.question,
+    to: { path: '/playground' },
   })),
   ...engineeringTopics.map(e => ({
     id: `eng-${e.id}`,

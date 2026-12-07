@@ -67,6 +67,18 @@ export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
   }
 
   if (ex.method === 'GET') {
+    if (ex.url.includes('/stats')) {
+      return {
+        feSteps,
+        beSteps: [
+          '1. RequestTraceFilter 注入 X-Request-Id',
+          '2. TaskController.stats → TaskService.stats (@Transactional(readOnly = true))',
+          '3. Java 17 Stream + Collectors.groupingBy(TaskEntity::getPriority, counting()) 聚合',
+          '4. 封装不可变 record TaskStatsResponse 并返回 HTTP 200 ApiResponse',
+        ],
+        sql: 'SELECT id, title, done, priority, created_at, version FROM tasks;\n-- Service 层通过 EnumMap + Stream groupingBy 完成内存聚合统计',
+      }
+    }
     const isPaged = ex.url.includes('/page')
     return {
       feSteps,

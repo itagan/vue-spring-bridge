@@ -40,6 +40,7 @@ onMounted(() => {
         <div class="pill-group" role="group" aria-label="运行模式与实战切换">
           <div class="subview-switch" role="navigation" aria-label="实验与测验切换">
             <RouterLink to="/lab" class="subview-pill is-active">🔬 链路实验</RouterLink>
+            <RouterLink to="/playground" class="subview-pill">⚡ 双端沙盒</RouterLink>
             <RouterLink to="/quiz" class="subview-pill">🎯 闯关测验</RouterLink>
           </div>
           <button

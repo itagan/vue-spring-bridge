@@ -70,6 +70,9 @@ async function saveEdit(id: number) {
         <button type="button" :disabled="store.pending" @click="emit('clearInspected'); store.fetchTasks()">
           刷新列表 (GET)
         </button>
+        <button type="button" :disabled="store.pending" @click="emit('clearInspected'); store.fetchStats()">
+          统计聚合 (GET /stats)
+        </button>
         <button type="button" class="btn-warn" :disabled="store.pending" @click="handleTrigger400">
           400 校验失败
         </button>
@@ -127,6 +130,17 @@ async function saveEdit(id: number) {
         >
           已完成
         </button>
+        <select
+          v-model="store.priorityFilter"
+          aria-label="按枚举优先级筛选"
+          :disabled="store.pending"
+          @change="store.page = 0; emit('clearInspected'); store.fetchTasks()"
+        >
+          <option value="ALL">全部优先级</option>
+          <option value="HIGH">仅 HIGH</option>
+          <option value="MEDIUM">仅 MEDIUM</option>
+          <option value="LOW">仅 LOW</option>
+        </select>
       </div>
       <form class="pill-group" @submit.prevent="emit('clearInspected'); store.page = 0; store.fetchTasks()">
         <input
@@ -147,6 +161,16 @@ async function saveEdit(id: number) {
           {{ store.pagedMode ? '✓ 分页模式 (每页 3 条)' : '开启分页 (Pageable)' }}
         </button>
       </form>
+    </div>
+
+    <div v-if="store.stats" class="callout-note" style="margin-top: 0; margin-bottom: 0.8rem; display: flex; gap: 1rem; flex-wrap: wrap; align-items: center;">
+      <strong>📊 后端聚合统计 (TaskStatsResponse)：</strong>
+      <span>总计 <strong>{{ store.stats.total }}</strong></span>
+      <span>已完成 <strong>{{ store.stats.doneCount }}</strong></span>
+      <span>待完成 <strong>{{ store.stats.openCount }}</strong></span>
+      <span>HIGH <strong>{{ store.stats.byPriority.HIGH ?? 0 }}</strong></span>
+      <span>MEDIUM <strong>{{ store.stats.byPriority.MEDIUM ?? 0 }}</strong></span>
+      <span>LOW <strong>{{ store.stats.byPriority.LOW ?? 0 }}</strong></span>
     </div>
 
     <p v-if="store.error" role="alert" class="callout-error">{{ store.error }}</p>

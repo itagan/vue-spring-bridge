@@ -176,6 +176,17 @@ describe('buildExecutionTrace & useTaskStore', () => {
     expect(taskStore.tasks.length).toBe(2)
     expect(taskStore.totalPages).toBeGreaterThanOrEqual(2)
     expect(buildExecutionTrace(taskStore.lastExchange!).sql).toContain('LIMIT ? OFFSET ?')
+
+    taskStore.pagedMode = false
+    taskStore.priorityFilter = 'HIGH'
+    await taskStore.fetchTasks()
+    expect(taskStore.lastExchange?.url).toContain('priority=HIGH')
+    expect(taskStore.tasks.every(t => t.priority === 'HIGH')).toBe(true)
+
+    await taskStore.fetchStats()
+    expect(taskStore.lastExchange?.url).toBe('/api/tasks/stats')
+    expect(taskStore.stats?.total).toBeGreaterThanOrEqual(4)
+    expect(buildExecutionTrace(taskStore.lastExchange!).sql).toContain('groupingBy')
   })
 })
 

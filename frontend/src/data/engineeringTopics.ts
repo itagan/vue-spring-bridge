@@ -191,7 +191,7 @@ export const springTreeNodes: EngTreeNode[] = [
     match: ['deps-cache'],
   },
   {
-    name: 'target/task-api-0.3.0.jar',
+    name: 'target/task-api-0.4.0.jar',
     depth: 1,
     kind: 'external',
     note: 'mvn package 生成的可独立运行 Fat JAR（内含业务字节码 + Tomcat + 依赖）',
@@ -468,9 +468,9 @@ public class BridgeApplication {
     rows: [
       {
         dimension: '构建产物形态',
-        vueSide: 'dist/ 目录：index.html + 带内容哈希的 assets/index-B90lqGZJ.js（天然支持浏览器强缓存，发版改哈希即更新）。',
-        springSide: 'target/task-api-0.3.0.jar（约几十 MB 的单一可执行归档，或利用 GraalVM 编译为原生二进制镜像）。',
-        takeaway: '前端生产环境不需要安装 Node.js 或 Vite（除非做 SSR）；后端生产环境只需 JRE 无需完整 JDK 与 Maven。',
+        vueSide: 'dist/ 目录：index.html + 带内容哈希的 assets/index-xxx.js（天然支持浏览器强缓存，发版改哈希即更新）。',
+        springSide: 'target/task-api-0.4.0.jar（约几十 MB 的单一可执行 Fat JAR，内嵌 Tomcat 与全部运行依赖）。',
+        takeaway: '前端生产环境不需要安装 Node.js 或 Vite（纯静态托管）；后端生产环境只需 JRE 17 无需完整 JDK 与 Maven。',
       },
       {
         dimension: '前端 History 路由刷新 404',
@@ -529,9 +529,9 @@ public class BridgeApplication {
     rows: [
       {
         dimension: '核心框架与运行时',
-        vueSide: 'Vue 3.5（组件视图框架）运行在浏览器 V8 / WebKit（开发构建运行在 Node.js 22+）',
-        springSide: 'Spring Boot 3.5（应用底座框架）运行在 JVM（JDK 17 / 21 LTS）',
-        takeaway: '两者都处于各自生态长期演进后的成熟现代版本（Composition API / Jakarta EE + Record）。',
+        vueSide: 'Vue 3.5（组件视图框架）运行在浏览器引擎（开发构建运行在 Node.js LTS）',
+        springSide: 'Spring Boot 3.x（应用底座框架）运行在 JVM（Java 17 LTS 主流基线）',
+        takeaway: '聚焦当前企业级最稳定的主流黄金组合：Vue 3 Composition API + Spring Boot 3 (Jakarta EE + Java 17)。',
       },
       {
         dimension: '包管理与构建打包',
@@ -564,5 +564,122 @@ public class BridgeApplication {
         takeaway: '全栈追踪技巧：前端请求与后端响应共用同一个 X-Request-Id，报错时前后端日志一搜即合！',
       },
     ],
+  },
+  {
+    id: 'eng-orm',
+    icon: '🗄️',
+    title: '9. 数据访问层选型：JPA vs MyBatis-Plus ↔ 前端数据层',
+    subtitle: '前端学后端必解疑惑：为什么国外教程都在写 JpaRepository，国内公司却大量用 MyBatis？',
+    summary:
+      '如果你同时接触 Node.js 全栈与国内 Java 团队，一定会遇到两大 ORM 流派：Spring Data JPA（面向对象实体状态托管，类比 Prisma / TypeORM）与 MyBatis / MyBatis-Plus（面向 SQL 显式控制，类比 Drizzle / Knex）。理解两者的取舍能让你看懂市面上 99% 的 Java 项目。',
+    rows: [
+      {
+        dimension: '核心设计心智',
+        vueSide: 'Node 侧 Prisma 侧重 Schema 自动生成查询与关联；Drizzle / Kysely 侧重贴近原生 SQL 的类型安全构造器。',
+        springSide: 'JPA（Hibernate）让你操作对象就像操作内存集合（事务提交时自动比对脏数据生成 SQL）；MyBatis 让你完全掌控每一条 SQL 与多表 JOIN。',
+        takeaway: '领域模型清晰、标准 CRUD 多的国际化项目爱用 JPA；复杂报表多、DBA 强审 SQL 的国内团队偏爱 MyBatis-Plus。',
+      },
+      {
+        dimension: '单表增删改查体验',
+        vueSide: '前端 Pinia + REST API 封装统一处理列表状态、分页参数与乐观更新。',
+        springSide: 'JPA 靠接口方法名派生（findByDoneOrderByIdAsc）；MyBatis-Plus 靠 BaseMapper + LambdaQueryWrapper 链式拼条件。',
+        takeaway: 'MyBatis-Plus 的TaskEntity::getDone 方法引用杜绝了硬编码字段名字符串拼写错误！',
+      },
+      {
+        dimension: '更新语义差异（高频坑！）',
+        vueSide: '前端发 PATCH { done: true } 期望只更新单个字段。',
+        springSide: 'JPA 在 @Transactional 内改 entity.setDone(true) 自动脏检查持久化；MyBatis 必须显式调用 baseMapper.updateById(entity) 才会落库！',
+        takeaway: '从 JPA 切到 MyBatis 切记“改完对象字段必须调 update 方法”；从 MyBatis 切到 JPA 切记“事务内改受管 Entity 会自动写库”。',
+      },
+    ],
+    vueCode: {
+      title: 'TypeScript / Prisma / Drizzle 查询心智对照',
+      lang: 'typescript',
+      code: `// 类比 JPA：声明式对象筛选（Prisma 风格）
+const list = await prisma.task.findMany({
+  where: { done: false, title: { contains: kw } },
+  orderBy: { id: 'asc' },
+})
+
+// 类比 MyBatis-Plus：链式类型安全条件构造（Drizzle 风格）
+const rows = await db.select().from(tasks)
+  .where(and(eq(tasks.done, false), ilike(tasks.title, \`%\${kw}%\`)))`,
+    },
+    springCode: {
+      title: 'Java：JPA 派生查询 vs MyBatis-Plus Wrapper 对照',
+      lang: 'java',
+      code: `// 流派 A：Spring Data JPA（本仓库采用，零 SQL 声明式接口）
+public interface TaskRepository extends JpaRepository<TaskEntity, Long> {
+    List<TaskEntity> findByDoneAndTitleContainingIgnoreCase(boolean done, String kw);
+}
+
+// 流派 B：MyBatis-Plus（国内企业高频，Lambda 链式条件 + XML 复杂 SQL）
+List<TaskEntity> list = taskMapper.selectList(
+    Wrappers.<TaskEntity>lambdaQuery()
+        .eq(TaskEntity::isDone, false)
+        .like(StringUtils.hasText(kw), TaskEntity::getTitle, kw)
+);`,
+    },
+    pitfalls: [
+      'MyBatis XML 中务必使用 #{param}（预编译参数占位符 ?，防 SQL 注入），严禁对用户输入用 ${param} 直接拼接字符串！',
+      'JPA 中严禁在未开启事务的 Controller 层遍历懒加载一对多集合（会触发 LazyInitializationException 或 N+1 查询风暴）。',
+    ],
+  },
+  {
+    id: 'eng-annotations',
+    icon: '🏷️',
+    title: '10. 核心注解与组合式宏速查：Spring Boot 3 ↔ Vue 3',
+    subtitle: '把后端的 @Annotation 声明式元编程映射到前端的 <script setup> 编译期宏与指令',
+    summary:
+      '初学者跨端读代码时最容易被满屏的符号吓住：后端靠 Java 注解（运行期反射/代理生效）声明路由、校验、事务与依赖注入；前端靠 Vue 3 编译器宏（构建期编译为高效渲染函数）声明组件入参、事件与响应式绑定。',
+    rows: [
+      {
+        dimension: '生效时机与机制',
+        vueSide: 'defineProps / defineEmits / v-model 在 Vite 编译阶段直接转换为标准 JS 代码，零运行时反射开销。',
+        springSide: '@RestController / @Transactional / @Valid 保留在字节码中，由 Spring 启动扫描与动态代理在运行期拦截生效。',
+        takeaway: 'Vue 宏无需 import 即可在 <script setup> 顶层直接调用；Spring 注解必须从 org.springframework.* 或 jakarta.* 显式 import。',
+      },
+      {
+        dimension: '组件入参 vs 接口入参',
+        vueSide: 'withDefaults(defineProps<{ title?: string }>(), { title: "默认" }) 声明父传子属性与默认值。',
+        springSide: '@RequestParam(defaultValue = "0") int page / @PathVariable long id / @Valid @RequestBody DTO 声明 HTTP 入参。',
+        takeaway: '两者都是“在入口处声明契约与默认值”，把脏数据挡在核心逻辑之外。',
+      },
+      {
+        dimension: '依赖获取方式',
+        vueSide: 'const store = useTaskStore() / const router = useRouter()（组合式函数 Composable 按需调用）。',
+        springSide: 'private final TaskService service; + 构造器参数声明，由 IoC 容器启动时自动注入单例。',
+        takeaway: 'Vue Composable 必须在 setup 顶层同步调用；Spring Bean 优先用 final 构造器注入，拒绝杂乱反射注入。',
+      },
+    ],
+    vueCode: {
+      title: 'Vue 3 <script setup lang="ts"> 主流标准组件写法',
+      lang: 'typescript',
+      code: `// 1. 编译期宏声明入参与事件（无需 import）
+const props = defineProps<{ task: Task }>()
+const emit = defineEmits<{ toggle: [id: number] }>()
+
+// 2. 组合式函数获取全局 Store 与响应式派生状态
+const store = useTaskStore()
+const badge = computed(() => (props.task.done ? '已完成' : '待办'))`,
+    },
+    springCode: {
+      title: 'Spring Boot 3 + Java 17 主流标准控制器与服务写法',
+      lang: 'java',
+      code: `@RestController
+@RequestMapping("/api/tasks")
+public class TaskController {
+    private final TaskService service;
+    public TaskController(TaskService service) { this.service = service; }
+
+    @PatchMapping("/{id}")
+    public ApiResponse<TaskResponse> toggle(
+        @PathVariable long id,
+        @Valid @RequestBody UpdateTaskRequest input
+    ) {
+        return ApiResponse.ok(service.update(id, input));
+    }
+}`,
+    },
   },
 ]

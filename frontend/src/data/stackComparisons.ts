@@ -6,7 +6,7 @@ const rawPillars: StackComparisonPillar[] = [
     stage: 'L3',
     relatedPairId: 'pair-state',
     title: '1. 运行时与并发模型',
-    subtitle: 'JS 单线程 EventLoop vs JVM 多线程与虚拟线程',
+    subtitle: 'JS 单线程 EventLoop vs JVM 线程池多线程并发',
     summary:
       '前端开发者习惯了“单线程 + 异步回调/Promise”的零锁心智；而 Java 后端默认运行在多线程共享内存的 JVM 上，并发安全与线程阻塞是核心课题。',
     rows: [
@@ -19,7 +19,7 @@ const rawPillars: StackComparisonPillar[] = [
       {
         dimension: '异步编排',
         vueSide: 'async/await 语法糖让异步像同步一样书写，Promise.all 并行等待多个 I/O，不阻塞 UI 渲染。',
-        springSide: '传统阻塞 I/O 会占用 OS 线程；可用 CompletableFuture 做异步编排，或用 Java 21 Virtual Threads 实现高并发轻量阻塞。',
+        springSide: '传统阻塞 I/O 占用当前请求线程；需要并行调用多个下游服务时，使用 CompletableFuture 结合专用线程池做异步编排。',
         takeaway: 'JS 的 await 挂起当前函数让出事件循环；Java 的 future.join() 会阻塞当前线程直到结果返回。',
       },
       {

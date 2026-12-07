@@ -13,6 +13,7 @@ interface PersistedState {
   completedIds: string[]
   quizPassedIds: string[]
   wrongQuizIds?: string[]
+  bookmarkedIds?: string[]
   lastLessonByDir?: Partial<Record<LearningDirection, string>>
 }
 
@@ -35,6 +36,7 @@ function loadState(): PersistedState {
     completedIds: [],
     quizPassedIds: [],
     wrongQuizIds: [],
+    bookmarkedIds: [],
     lastLessonByDir: {},
   }
   try {
@@ -51,6 +53,7 @@ function loadState(): PersistedState {
       completedIds: migrateIdList(parsed.completedIds),
       quizPassedIds: migrateIdList(parsed.quizPassedIds),
       wrongQuizIds: migrateIdList(parsed.wrongQuizIds),
+      bookmarkedIds: migrateIdList(parsed.bookmarkedIds),
       lastLessonByDir:
         parsed.lastLessonByDir && typeof parsed.lastLessonByDir === 'object'
           ? parsed.lastLessonByDir
@@ -69,6 +72,7 @@ export const useLearningStore = defineStore('learning', () => {
   const completedIds = ref<string[]>(initial.completedIds)
   const quizPassedIds = ref<string[]>(initial.quizPassedIds)
   const wrongQuizIds = ref<string[]>(initial.wrongQuizIds ?? [])
+  const bookmarkedIds = ref<string[]>(initial.bookmarkedIds ?? [])
   const lastLessonByDir = ref<Partial<Record<LearningDirection, string>>>(
     initial.lastLessonByDir ?? {},
   )
@@ -169,32 +173,85 @@ export const useLearningStore = defineStore('learning', () => {
     return completedIds.value.includes(resolveTopicId(rawId))
   }
 
+  function toggleBookmark(rawId: string) {
+    const id = resolveTopicId(rawId)
+    if (bookmarkedIds.value.includes(id)) {
+      bookmarkedIds.value = bookmarkedIds.value.filter(item => item !== id)
+    } else {
+      bookmarkedIds.value = [...bookmarkedIds.value, id]
+    }
+  }
+
+  function isBookmarked(rawId: string): boolean {
+    return bookmarkedIds.value.includes(resolveTopicId(rawId))
+  }
+
+  function exportProgressJson(): string {
+    const payload: PersistedState = {
+      direction: direction.value,
+      stageFilter: stageFilter.value,
+      theme: theme.value,
+      completedIds: completedIds.value,
+      quizPassedIds: quizPassedIds.value,
+      wrongQuizIds: wrongQuizIds.value,
+      bookmarkedIds: bookmarkedIds.value,
+      lastLessonByDir: lastLessonByDir.value,
+    }
+    return JSON.stringify(payload, null, 2)
+  }
+
+  function importProgressJson(raw: string): boolean {
+    try {
+      const parsed = JSON.parse(raw) as Partial<PersistedState>
+      if (!parsed || typeof parsed !== 'object') return false
+      if (parsed.direction === 'vue-to-java' || parsed.direction === 'java-to-vue') {
+        direction.value = parsed.direction
+      }
+      if (parsed.completedIds) completedIds.value = migrateIdList(parsed.completedIds)
+      if (parsed.quizPassedIds) quizPassedIds.value = migrateIdList(parsed.quizPassedIds)
+      if (parsed.wrongQuizIds) wrongQuizIds.value = migrateIdList(parsed.wrongQuizIds)
+      if (parsed.bookmarkedIds) bookmarkedIds.value = migrateIdList(parsed.bookmarkedIds)
+      if (parsed.lastLessonByDir && typeof parsed.lastLessonByDir === 'object') {
+        lastLessonByDir.value = parsed.lastLessonByDir
+      }
+      return true
+    } catch {
+      return false
+    }
+  }
+
   function resetProgress() {
     completedIds.value = []
     quizPassedIds.value = []
     wrongQuizIds.value = []
+    bookmarkedIds.value = []
     lastLessonByDir.value = {}
   }
 
   applyTheme(theme.value)
 
-  watch([direction, stageFilter, theme, completedIds, quizPassedIds, wrongQuizIds, lastLessonByDir], () => {
-    applyTheme(theme.value)
-    try {
-      const payload: PersistedState = {
-        direction: direction.value,
-        stageFilter: stageFilter.value,
-        theme: theme.value,
-        completedIds: completedIds.value,
-        quizPassedIds: quizPassedIds.value,
-        wrongQuizIds: wrongQuizIds.value,
-        lastLessonByDir: lastLessonByDir.value,
+  watch(
+    [direction, stageFilter, theme, completedIds, quizPassedIds, wrongQuizIds, bookmarkedIds, lastLessonByDir],
+    () => {
+      applyTheme(theme.value)
+      try {
+        const payload: PersistedState = {
+          direction: direction.value,
+          stageFilter: stageFilter.value,
+          theme: theme.value,
+          completedIds: completedIds.value,
+          quizPassedIds: quizPassedIds.value,
+          wrongQuizIds: wrongQuizIds.value,
+          bookmarkedIds: bookmarkedIds.value,
+          lastLessonByDir: lastLessonByDir.value,
+        }
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+      } catch {
+        // Ignore storage quota errors
       }
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, { deep: true })
+    },
+    { deep: true },
+  )
 
   return {
     direction,
@@ -203,6 +260,7 @@ export const useLearningStore = defineStore('learning', () => {
     completedIds,
     quizPassedIds,
     wrongQuizIds,
+    bookmarkedIds,
     lastLessonByDir,
     isVueFirst,
     totalCompletedCount,
@@ -217,6 +275,10 @@ export const useLearningStore = defineStore('learning', () => {
     removeWrongQuiz,
     markQuizPassed,
     isCompleted,
+    toggleBookmark,
+    isBookmarked,
+    exportProgressJson,
+    importProgressJson,
     resetProgress,
   }
 })

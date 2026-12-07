@@ -7,6 +7,8 @@ import type {
   HttpExchange,
   PageResponse,
   Task,
+  TaskPriority,
+  TaskStats,
   UpdateTaskRequest,
 } from '@/types/task'
 
@@ -14,7 +16,9 @@ export const useTaskStore = defineStore('tasks', () => {
   const isPagesBuild = import.meta.env.MODE === 'pages'
   const useDemo = ref<boolean>(isPagesBuild)
   const tasks = ref<Task[]>([])
+  const stats = ref<TaskStats | null>(null)
   const filter = ref<'all' | 'open' | 'done'>('all')
+  const priorityFilter = ref<'ALL' | TaskPriority>('ALL')
   const keyword = ref('')
   const pagedMode = ref(false)
   const page = ref(0)
@@ -27,9 +31,12 @@ export const useTaskStore = defineStore('tasks', () => {
   const history = ref<HttpExchange[]>([])
 
   const filteredTasks = computed(() => {
-    if (filter.value === 'open') return tasks.value.filter(t => !t.done)
-    if (filter.value === 'done') return tasks.value.filter(t => t.done)
-    return tasks.value
+    return tasks.value.filter(t => {
+      if (filter.value === 'open' && t.done) return false
+      if (filter.value === 'done' && !t.done) return false
+      if (priorityFilter.value !== 'ALL' && t.priority !== priorityFilter.value) return false
+      return true
+    })
   })
 
   function recordExchange(exchange: HttpExchange) {
@@ -66,6 +73,7 @@ export const useTaskStore = defineStore('tasks', () => {
 
   async function fetchTasks() {
     const doneParam = filter.value === 'all' ? undefined : filter.value === 'done'
+    const prioParam = priorityFilter.value === 'ALL' ? undefined : priorityFilter.value
     if (pagedMode.value) {
       await runAction<PageResponse<Task>>(
         () => taskApi.listPage(useDemo.value, doneParam, keyword.value, page.value, size.value),
@@ -80,13 +88,22 @@ export const useTaskStore = defineStore('tasks', () => {
       return
     }
     await runAction<Task[]>(
-      () => taskApi.list(useDemo.value, doneParam, keyword.value),
+      () => taskApi.list(useDemo.value, doneParam, keyword.value, prioParam),
       (data) => {
         if (Array.isArray(data)) {
           tasks.value = data
           totalElements.value = data.length
           totalPages.value = 1
         }
+      },
+    )
+  }
+
+  async function fetchStats() {
+    await runAction<TaskStats>(
+      () => taskApi.stats(useDemo.value),
+      (data) => {
+        if (data) stats.value = data
       },
     )
   }
@@ -132,7 +149,9 @@ export const useTaskStore = defineStore('tasks', () => {
     isPagesBuild,
     useDemo,
     tasks,
+    stats,
     filter,
+    priorityFilter,
     keyword,
     pagedMode,
     page,
@@ -145,6 +164,7 @@ export const useTaskStore = defineStore('tasks', () => {
     lastExchange,
     history,
     fetchTasks,
+    fetchStats,
     createTask,
     updateTask,
     deleteTask,

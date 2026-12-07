@@ -88,9 +88,7 @@ flowchart LR
 - 重置进度需二次确认；代码块支持「自动换行」切换，长代码默认限高可展开。
 - 清理内联样式为语义化工具类，统一间距、圆角与焦点样式；保留 `prefers-reduced-motion`。
 
-### 后续建议（未实现）
+### 架构与版本边界约定
 
-- 课程内嵌「可运行代码」（如 StackBlitz / JShell WebAssembly）实现边学边改。
-- 间隔重复（SRS）：根据测验错题自动生成复习队列。
-- 学习数据云同步与多设备进度。
-- 每节课附带 3 分钟短视频或动图演示关键交互（如 Vue 响应式、Spring Bean 生命周期）。
+- **技术栈聚焦主流生产基线**：后端固定聚焦 **Java 17 LTS + Spring Boot 3.x（Jakarta EE）**，前端固定聚焦 **Vue 3（`<script setup>` Composition API）+ TypeScript 5 + Pinia + Vite**；不铺陈过时的历史版本（如 Vue 2 / JDK 8 / Boot 2），也不堆砌尚未普及的边缘特性，降低跨端初学者的认知复杂度。
+- **纯本地零账号持久化**：所有学习进度、错题本与重点收藏均存储在浏览器本地 `localStorage` 并支持本地 JSON 文件一键导出备份/导入恢复，不引入云端存储服务。

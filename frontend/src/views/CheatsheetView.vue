@@ -48,16 +48,22 @@ const topicIdByTitle = computed(() => {
   return map
 })
 
+const onlyStarred = ref(false)
+const starredCheatCount = computed(
+  () => cheatRows.filter(r => learning.isBookmarked(r.id)).length,
+)
+
 const filteredRows = computed(() => {
   const term = query.value.trim().toLowerCase()
   return cheatRows.filter(row => {
+    const matchStar = !onlyStarred.value || learning.isBookmarked(row.id)
     const matchCat = activeCat.value === '全部' || row.category === activeCat.value
     const matchTerm =
       !term ||
       `${row.category} ${row.concept} ${row.ts} ${row.java} ${row.note ?? ''}`
         .toLowerCase()
         .includes(term)
-    return matchCat && matchTerm
+    return matchStar && matchCat && matchTerm
   })
 })
 
@@ -123,10 +129,18 @@ function formatDualPair(row: CheatRow): string {
           :key="cat"
           type="button"
           class="cat-chip"
-          :aria-pressed="activeCat === cat"
-          @click="activeCat = cat"
+          :aria-pressed="activeCat === cat && !onlyStarred"
+          @click="activeCat = cat; onlyStarred = false"
         >
           {{ cat }}
+        </button>
+        <button
+          type="button"
+          class="cat-chip"
+          :aria-pressed="onlyStarred"
+          @click="onlyStarred = !onlyStarred"
+        >
+          ★ 收藏 ({{ starredCheatCount }})
         </button>
       </div>
     </div>
@@ -149,7 +163,18 @@ function formatDualPair(row: CheatRow): string {
             :class="{ 'is-highlighted-row': highlightRowId === row.id }"
           >
             <td class="cheat-concept-col">
-              <span class="cat-mini-tag">{{ row.category }}</span>
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="cat-mini-tag">{{ row.category }}</span>
+                <button
+                  type="button"
+                  class="star-icon-btn"
+                  :aria-pressed="learning.isBookmarked(row.id)"
+                  :title="learning.isBookmarked(row.id) ? '取消收藏' : '加入收藏'"
+                  @click="learning.toggleBookmark(row.id)"
+                >
+                  {{ learning.isBookmarked(row.id) ? '★' : '☆' }}
+                </button>
+              </div>
               <strong>{{ row.concept }}</strong>
               <button
                 type="button"
@@ -276,6 +301,18 @@ function formatDualPair(row: CheatRow): string {
   font-size: 0.72rem;
   border-radius: 5px;
   color: var(--muted);
+}
+
+.star-icon-btn {
+  border: none;
+  padding: 0.05rem 0.3rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.star-icon-btn[aria-pressed="true"] {
+  background: transparent;
+  color: var(--green);
 }
 
 .target-code-col {

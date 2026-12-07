@@ -201,13 +201,22 @@ onUnmounted(() => window.removeEventListener('keydown', onKeyNav))
           <span>·</span>
           <span>⏱ 约 {{ currentLesson.minutes }} 分钟</span>
         </div>
-        <button
-          type="button"
-          :aria-pressed="learning.isCompleted(currentLesson.id)"
-          @click="learning.toggleCompleted(currentLesson.id)"
-        >
-          {{ learning.isCompleted(currentLesson.id) ? '✓ 本课已学完' : '标记已学完' }}
-        </button>
+        <div class="pill-group">
+          <button
+            type="button"
+            :aria-pressed="learning.isBookmarked(currentLesson.id)"
+            @click="learning.toggleBookmark(currentLesson.id)"
+          >
+            {{ learning.isBookmarked(currentLesson.id) ? '★ 已收藏' : '☆ 收藏' }}
+          </button>
+          <button
+            type="button"
+            :aria-pressed="learning.isCompleted(currentLesson.id)"
+            @click="learning.toggleCompleted(currentLesson.id)"
+          >
+            {{ learning.isCompleted(currentLesson.id) ? '✓ 本课已学完' : '标记已学完' }}
+          </button>
+        </div>
       </div>
 
       <h2 class="lesson-title">{{ currentLesson.title }}</h2>

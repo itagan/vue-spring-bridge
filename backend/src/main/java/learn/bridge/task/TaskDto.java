@@ -3,6 +3,7 @@ package learn.bridge.task;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.Map;
 
 /**
  * Immutable DTOs separating HTTP contracts from JPA persistence entities.
@@ -44,4 +45,11 @@ public final class TaskDto {
             );
         }
     }
+
+    public record TaskStatsResponse(
+        long total,
+        long doneCount,
+        long openCount,
+        Map<TaskPriority, Long> byPriority
+    ) {}
 }

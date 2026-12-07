@@ -48,6 +48,11 @@ export const router = createRouter({
       component: () => import('@/views/LabView.vue'),
     },
     {
+      path: '/playground',
+      name: 'playground',
+      component: () => import('@/views/PlaygroundView.vue'),
+    },
+    {
       path: '/quiz',
       name: 'quiz',
       component: () => import('@/views/QuizView.vue'),

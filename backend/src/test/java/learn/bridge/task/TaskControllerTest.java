@@ -146,4 +146,23 @@ class TaskControllerTest {
         mockMvc.perform(delete("/api/tasks/" + id))
             .andExpect(status().isNoContent());
     }
+
+    @Test
+    void statsAggregationAndPriorityEnumFilter() throws Exception {
+        mockMvc.perform(get("/api/tasks/stats"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.total").value(3))
+            .andExpect(jsonPath("$.data.byPriority.HIGH").value(1));
+
+        mockMvc.perform(get("/api/tasks?priority=HIGH"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data", hasSize(1)))
+            .andExpect(jsonPath("$.data[0].priority").value("HIGH"));
+
+        mockMvc.perform(get("/api/tasks?priority=INVALID"))
+            .andExpect(status().isBadRequest())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
+    }
 }

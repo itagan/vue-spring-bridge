@@ -6,6 +6,7 @@ import learn.bridge.common.ApiResponse;
 import learn.bridge.common.PageResponse;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
 import learn.bridge.task.TaskDto.TaskResponse;
+import learn.bridge.task.TaskDto.TaskStatsResponse;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -32,9 +33,15 @@ public class TaskController {
     @GetMapping
     public ApiResponse<List<TaskResponse>> list(
         @RequestParam(required = false) Boolean done,
+        @RequestParam(required = false) TaskPriority priority,
         @RequestParam(required = false) String keyword
     ) {
-        return ApiResponse.ok(service.list(done, keyword));
+        return ApiResponse.ok(service.list(done, priority, keyword));
+    }
+
+    @GetMapping("/stats")
+    public ApiResponse<TaskStatsResponse> stats() {
+        return ApiResponse.ok(service.stats());
     }
 
     @GetMapping("/page")

@@ -94,7 +94,7 @@ export const glossaryItems: GlossaryItem[] = [
     id: 'g-async',
     stage: 'L3',
     frontendTerm: 'EventLoop + Promise.all',
-    backendTerm: 'Servlet 线程池 + CompletableFuture / 虚拟线程',
+    backendTerm: 'Servlet 线程池 + CompletableFuture',
     category: '架构与分层',
     explanation: 'JS 单线程靠事件循环非阻塞并发；Java 靠多线程并行处理请求，需注意共享单例的无状态化与线程池阻塞问题。',
   },

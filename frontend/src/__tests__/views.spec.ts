@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
+import { playgroundExperiments } from '@/data/playgroundPresets'
+import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
+import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
 import CheatsheetView from '@/views/CheatsheetView.vue'
 import EngineeringView from '@/views/EngineeringView.vue'
 import LearnView from '@/views/LearnView.vue'
+import PlaygroundView from '@/views/PlaygroundView.vue'
 import QuizView from '@/views/QuizView.vue'
 import SyntaxView from '@/views/SyntaxView.vue'
 
@@ -21,6 +25,7 @@ function makeTestRouter() {
       { path: '/compare', name: 'compare', component: { template: '<div>Compare</div>' } },
       { path: '/guide', name: 'guide', component: { template: '<div>Guide</div>' } },
       { path: '/lab', name: 'lab', component: { template: '<div>Lab</div>' } },
+      { path: '/playground', name: 'playground', component: PlaygroundView },
       { path: '/quiz', name: 'quiz', component: QuizView },
     ],
   })
@@ -64,7 +69,7 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(wrapper.text()).toContain('复制双侧对照')
   })
 
-  it('renders EngineeringView with slash-segmented tree paths and legacy migration guide', async () => {
+  it('renders EngineeringView with slash-segmented tree paths and mainstream annotation map', async () => {
     const router = makeTestRouter()
     await router.push('/engineering')
     await router.isReady()
@@ -73,8 +78,8 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       global: { plugins: [router] },
     })
     expect(wrapper.text()).toContain('目录约定与职责映射')
-    expect(wrapper.text()).toContain('jakarta.persistence')
-    expect(wrapper.text()).toContain('Vuex')
+    expect(wrapper.text()).toContain('@RestController')
+    expect(wrapper.text()).toContain('defineProps')
     expect(wrapper.findAll('wbr').length).toBeGreaterThan(5)
   })
 
@@ -106,5 +111,61 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     await wrongBtn.trigger('click')
     expect(wrapper.text()).toContain('第 1 / 1 题')
     expect(wrapper.text()).toContain('运行时与并发模型')
+  })
+
+  it('executes playground experiments, strips TS annotations, and wraps Java Main class', async () => {
+    for (const exp of playgroundExperiments) {
+      const res = await runJsSnippet(exp.jsCode, false)
+      expect(res.ok).toBe(true)
+      expect(res.logs.length).toBeGreaterThan(0)
+    }
+
+    const tsSource = 'type Item = { score: number }\nconst items: readonly Item[] = [{ score: 10 }, { score: 25 }]\nconst total: number = items.reduce((s, x) => s + x.score, 0)'
+    const stripped = stripBasicTypeScript(tsSource)
+    expect(stripped).not.toContain('readonly Item[]')
+    const tsRes = await runJsSnippet(tsSource, true)
+    expect(tsRes.ok).toBe(true)
+    expect(tsRes.returnValue).toBe('35')
+
+    const runnable = syntaxTopics.filter(t => canRunInSandbox(t.jsCode, t.group))
+    expect(runnable.length).toBeGreaterThanOrEqual(45)
+    const failures: string[] = []
+    for (const topic of runnable) {
+      if (topic.id === 'syn-throw-error') continue
+      const cardRes = await runJsSnippet(topic.jsCode, false)
+      if (!cardRes.ok) failures.push(`${topic.id}: ${cardRes.error}`)
+    }
+    expect(failures).toEqual([])
+
+    const wrappedJava = wrapJavaForPlayground('System.out.println(tasks.size());')
+    expect(wrappedJava).toContain('public class Main')
+    expect(wrappedJava).toContain('public static void main')
+
+    const router = makeTestRouter()
+    await router.push('/playground')
+    await router.isReady()
+    const wrapper = mount(PlaygroundView, { global: { plugins: [router] } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('假值陷阱')
+    expect(wrapper.text()).toContain('Java 17 侧对照输出')
+  })
+
+  it('supports bookmarking items and exporting / importing full learning state JSON', () => {
+    const store = useLearningStore()
+    store.toggleBookmark('topic-0')
+    expect(store.isBookmarked('syn-var-scope')).toBe(true)
+    store.markCompleted('fe-1-1')
+    store.markQuizWrong('runtime')
+
+    const exported = store.exportProgressJson()
+    store.resetProgress()
+    expect(store.isBookmarked('syn-var-scope')).toBe(false)
+    expect(store.isCompleted('fe-1-1')).toBe(false)
+
+    expect(store.importProgressJson('invalid json')).toBe(false)
+    expect(store.importProgressJson(exported)).toBe(true)
+    expect(store.isBookmarked('syn-var-scope')).toBe(true)
+    expect(store.isCompleted('fe-1-1')).toBe(true)
+    expect(store.wrongQuizIds).toContain('runtime')
   })
 })

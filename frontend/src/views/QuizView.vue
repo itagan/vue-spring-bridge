@@ -90,6 +90,7 @@ function setFilterMode(mode: FilterMode) {
       <div class="pill-group" role="group" aria-label="阶段与状态筛选">
         <div class="subview-switch" role="navigation" aria-label="实验与测验切换">
           <RouterLink to="/lab" class="subview-pill">🔬 链路实验</RouterLink>
+          <RouterLink to="/playground" class="subview-pill">⚡ 双端沙盒</RouterLink>
           <RouterLink to="/quiz" class="subview-pill is-active">🎯 闯关测验</RouterLink>
         </div>
         <button

@@ -3,8 +3,10 @@ import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { resolveTopicId, syntaxGroups, syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
+import { canRunInSandbox } from '@/utils/codeRunner'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
+import InlineCodeRunner from '@/components/InlineCodeRunner.vue'
 import QuizCard from '@/components/QuizCard.vue'
 
 const route = useRoute()
@@ -13,6 +15,11 @@ const learning = useLearningStore()
 const query = ref('')
 const useTypeScript = ref(true)
 const onlyUnmastered = ref(false)
+const onlyBookmarked = ref(false)
+
+const bookmarkedTopicCount = computed(
+  () => syntaxTopics.filter(t => learning.isBookmarked(t.id)).length,
+)
 
 function selectTopic(id: string) {
   router.replace({ query: { ...route.query, topic: id } })
@@ -28,6 +35,7 @@ const groupedTopics = computed(() => {
           t.group === group &&
           (learning.stageFilter === 'all' || t.stage === learning.stageFilter) &&
           (!onlyUnmastered.value || !learning.isCompleted(t.id)) &&
+          (!onlyBookmarked.value || learning.isBookmarked(t.id)) &&
           (!term ||
             [t.title, t.scenario, t.jsCode, t.tsCode, t.javaCode, t.note]
               .join(' ')
@@ -76,14 +84,24 @@ const currentTopic = computed(() => {
         </button>
       </div>
 
-      <button
-        type="button"
-        style="width: 100%; font-size: 0.84rem; margin-bottom: 0.35rem;"
-        :aria-pressed="onlyUnmastered"
-        @click="onlyUnmastered = !onlyUnmastered"
-      >
-        {{ onlyUnmastered ? '✓ 仅显示未掌握卡片' : '只看未掌握卡片' }}
-      </button>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.3rem; margin-bottom: 0.35rem;">
+        <button
+          type="button"
+          style="font-size: 0.78rem; padding: 0.32rem 0.4rem;"
+          :aria-pressed="onlyUnmastered"
+          @click="onlyUnmastered = !onlyUnmastered"
+        >
+          {{ onlyUnmastered ? '✓ 未掌握' : '只看未掌握' }}
+        </button>
+        <button
+          type="button"
+          style="font-size: 0.78rem; padding: 0.32rem 0.4rem;"
+          :aria-pressed="onlyBookmarked"
+          @click="onlyBookmarked = !onlyBookmarked"
+        >
+          ★ 收藏 ({{ bookmarkedTopicCount }})
+        </button>
+      </div>
 
       <div v-for="section in groupedTopics" :key="section.group">
         <div class="sidebar-group-title">{{ section.group }}</div>
@@ -130,6 +148,13 @@ const currentTopic = computed(() => {
           </button>
           <button
             type="button"
+            :aria-pressed="learning.isBookmarked(currentTopic.id)"
+            @click="learning.toggleBookmark(currentTopic.id)"
+          >
+            {{ learning.isBookmarked(currentTopic.id) ? '★ 已收藏' : '☆ 收藏' }}
+          </button>
+          <button
+            type="button"
             :aria-pressed="learning.isCompleted(currentTopic.id)"
             @click="learning.toggleCompleted(currentTopic.id)"
           >
@@ -150,6 +175,13 @@ const currentTopic = computed(() => {
           <CodeBlock :source="currentTopic.javaCode" language="java" title="Java 17 (后端)" />
         </template>
       </DualCodeCompare>
+
+      <InlineCodeRunner
+        v-if="canRunInSandbox(currentTopic.jsCode, currentTopic.group)"
+        :initial-code="currentTopic.jsCode"
+        :java-code="currentTopic.javaCode"
+        :expected-java-output="currentTopic.result"
+      />
 
       <div class="callout-note">
         <strong>执行结果：</strong><code>{{ currentTopic.result }}</code>

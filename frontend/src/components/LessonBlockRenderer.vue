@@ -7,10 +7,12 @@ import { stackComparisons } from '@/data/stackComparisons'
 import { beToFeQuestions, feToBeQuestions } from '@/data/startContent'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
+import { canRunInSandbox } from '@/utils/codeRunner'
 import type { LessonBlock } from '@/types/learning'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
 import EngineeringTreeCompare from '@/components/EngineeringTreeCompare.vue'
+import InlineCodeRunner from '@/components/InlineCodeRunner.vue'
 import QuizCard from '@/components/QuizCard.vue'
 
 const props = defineProps<{
@@ -102,6 +104,13 @@ const blockFocusNote = computed(() => {
         />
       </template>
     </DualCodeCompare>
+
+    <InlineCodeRunner
+      v-if="canRunInSandbox(syntaxItem.jsCode, syntaxItem.group)"
+      :initial-code="syntaxItem.jsCode"
+      :java-code="syntaxItem.javaCode"
+      :expected-java-output="syntaxItem.result"
+    />
 
     <div class="callout-note">
       <strong>核心差异：</strong>{{ syntaxItem.note }}

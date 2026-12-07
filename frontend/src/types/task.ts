@@ -42,6 +42,13 @@ export interface PageResponse<T> {
   totalPages: number
 }
 
+export interface TaskStats {
+  total: number
+  doneCount: number
+  openCount: number
+  byPriority: Record<TaskPriority, number>
+}
+
 export interface HttpExchange {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   url: string

@@ -1,11 +1,15 @@
 package learn.bridge.task;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Collectors;
 import learn.bridge.common.PageResponse;
 import learn.bridge.common.ResourceNotFoundException;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
 import learn.bridge.task.TaskDto.TaskResponse;
+import learn.bridge.task.TaskDto.TaskStatsResponse;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
 import learn.bridge.util.Titles;
 import org.springframework.data.domain.Page;
@@ -26,7 +30,7 @@ public class TaskService {
     }
 
     @Transactional(readOnly = true)
-    public List<TaskResponse> list(Boolean done, String keyword) {
+    public List<TaskResponse> list(Boolean done, TaskPriority priority, String keyword) {
         String kw = keyword == null ? "" : keyword.strip();
         List<TaskEntity> entities;
         if (done == null && kw.isEmpty()) {
@@ -38,7 +42,24 @@ public class TaskService {
         } else {
             entities = repository.findByDoneAndTitleContainingIgnoreCaseOrderByIdAsc(done, kw);
         }
-        return entities.stream().map(TaskResponse::from).toList();
+        return entities.stream()
+            .filter(e -> priority == null || e.getPriority() == priority)
+            .map(TaskResponse::from)
+            .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public TaskStatsResponse stats() {
+        List<TaskEntity> all = repository.findAll();
+        long doneCount = all.stream().filter(TaskEntity::isDone).count();
+        Map<TaskPriority, Long> byPriority = new EnumMap<>(TaskPriority.class);
+        for (TaskPriority p : TaskPriority.values()) {
+            byPriority.put(p, 0L);
+        }
+        all.stream()
+            .collect(Collectors.groupingBy(TaskEntity::getPriority, Collectors.counting()))
+            .forEach(byPriority::put);
+        return new TaskStatsResponse(all.size(), doneCount, all.size() - doneCount, Map.copyOf(byPriority));
     }
 
     @Transactional(readOnly = true)

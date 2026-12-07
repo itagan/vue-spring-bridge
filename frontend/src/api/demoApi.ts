@@ -5,6 +5,7 @@ import type {
   PageResponse,
   Task,
   TaskPriority,
+  TaskStats,
   UpdateTaskRequest,
 } from '@/types/task'
 
@@ -83,19 +84,55 @@ function buildExchange(
   }
 }
 
-export async function runDemoList(done?: boolean, keyword?: string): Promise<HttpExchange> {
+export async function runDemoList(
+  done?: boolean,
+  keyword?: string,
+  priority?: TaskPriority,
+): Promise<HttpExchange> {
   const start = performance.now()
   await new Promise(resolve => setTimeout(resolve, 40))
+  const validPriorities: TaskPriority[] = ['LOW', 'MEDIUM', 'HIGH']
+  if (priority !== undefined && !validPriorities.includes(priority)) {
+    return buildExchange(
+      'GET',
+      `/api/tasks?priority=${encodeURIComponent(String(priority))}`,
+      400,
+      null,
+      errorEnvelope('BAD_REQUEST', "参数 'priority' 类型或枚举值不合法"),
+      start,
+    )
+  }
   const kw = (keyword ?? '').trim().toLowerCase()
   const list = demoTasks.filter(
-    t => (done === undefined || t.done === done) && (!kw || t.title.toLowerCase().includes(kw)),
+    t =>
+      (done === undefined || t.done === done) &&
+      (priority === undefined || t.priority === priority) &&
+      (!kw || t.title.toLowerCase().includes(kw)),
   )
   const params = new URLSearchParams()
   if (done !== undefined) params.set('done', String(done))
+  if (priority !== undefined) params.set('priority', priority)
   if (kw) params.set('keyword', kw)
   const qs = params.toString()
   const url = qs ? `/api/tasks?${qs}` : '/api/tasks'
   return buildExchange('GET', url, 200, null, okEnvelope(list), start)
+}
+
+export async function runDemoStats(): Promise<HttpExchange> {
+  const start = performance.now()
+  await new Promise(resolve => setTimeout(resolve, 35))
+  const doneCount = demoTasks.filter(t => t.done).length
+  const byPriority: Record<TaskPriority, number> = { LOW: 0, MEDIUM: 0, HIGH: 0 }
+  for (const t of demoTasks) {
+    byPriority[t.priority] = (byPriority[t.priority] ?? 0) + 1
+  }
+  const stats: TaskStats = {
+    total: demoTasks.length,
+    doneCount,
+    openCount: demoTasks.length - doneCount,
+    byPriority,
+  }
+  return buildExchange('GET', '/api/tasks/stats', 200, null, okEnvelope(stats), start)
 }
 
 export async function runDemoPage(

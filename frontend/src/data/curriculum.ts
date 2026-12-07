@@ -21,7 +21,7 @@ export const tracks: Record<LearningDirection, Track> = {
             stage: 'L1',
             minutes: 6,
             goals: [
-              '区分 Java 10+ 的编译期强类型推断 var 与 JS 旧式弱类型 var',
+              '区分 Java 17 的编译期强类型推断 var 与 JS 旧式弱类型 var',
               '掌握基本类型（int/long/boolean）与包装类（Integer/Long/Boolean）的内存语义',
             ],
             bridge: {
@@ -34,7 +34,7 @@ export const tracks: Record<LearningDirection, Track> = {
               {
                 type: 'syntax',
                 title: '声明变量与作用域',
-                focusNote: '从前端切到 Java：先把 var 从“旧式雷区”平反——Java 10+ 的 var 是安全的编译期静态类型推断（只允许在方法内部局部变量使用，类字段和方法参数仍需写显式类型）。',
+                focusNote: '从前端切到 Java 17：先把 var 从“旧式雷区”平反——Java 的 var 是安全的编译期静态类型推断（仅限方法内局部变量使用，类字段和方法参数仍写显式类型）。',
               },
               { type: 'magic', id: 'magic-boolean' },
             ],
@@ -322,6 +322,11 @@ export const tracks: Record<LearningDirection, Track> = {
               { type: 'magic', id: 'magic-ioc' },
               { type: 'magic', id: 'magic-autoconfig' },
               { type: 'eng', id: 'eng-bootstrap' },
+              {
+                type: 'eng',
+                id: 'eng-annotations',
+                focusNote: '把后端满屏的 @RestController / @Service / @Valid / @Transactional 与你熟悉的 Vue 3 编译宏放到一张表里对位，再看源码会豁然开朗！',
+              },
             ],
             takeaways: [
               '所有业务类必须放在 BridgeApplication 所在包（learn.bridge）或其子包下，否则不会被扫描进容器。',
@@ -376,6 +381,11 @@ export const tracks: Record<LearningDirection, Track> = {
             blocks: [
               { type: 'magic', id: 'magic-jpa' },
               { type: 'pillar', id: 'state' },
+              {
+                type: 'eng',
+                id: 'eng-orm',
+                focusNote: '国内 Java 面试与实战高频追问：什么时候选 JPA（如本仓库），什么时候选 MyBatis-Plus？下方表格与双流派代码一次性讲透！',
+              },
             ],
             takeaways: [
               '枚举字段务必加 @Enumerated(EnumType.STRING) 存字符串，切勿用默认序号（否则调整枚举顺序全表错乱）！',
@@ -769,6 +779,11 @@ export const tracks: Record<LearningDirection, Track> = {
               { type: 'magic', id: 'magic-ref' },
               { type: 'magic', id: 'magic-template' },
               { type: 'syntax', title: 'ref 与 reactive 状态' },
+              {
+                type: 'eng',
+                id: 'eng-annotations',
+                focusNote: '把前端的 <script setup>、defineProps、defineEmits、useTaskStore() 直接对位到你熟悉的 Spring Boot 3 控制器与依赖注入注解，瞬间建立全貌！',
+              },
             ],
             takeaways: [
               '初学者推荐统一首选 ref() 定义状态（对象和基本类型通吃，且重新赋值整个数组 tasks.value = res 不会丢失响应性）。',

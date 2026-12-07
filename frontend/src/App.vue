@@ -3,10 +3,12 @@ import { onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useLearningStore } from '@/stores/useLearningStore'
 import GlobalSearchModal from '@/components/GlobalSearchModal.vue'
+import ShortcutHelpModal from '@/components/ShortcutHelpModal.vue'
 
 const route = useRoute()
 const learning = useLearningStore()
 const searchOpen = ref(false)
+const shortcutOpen = ref(false)
 
 interface NavEntry {
   to: string
@@ -21,7 +23,7 @@ const navItems: NavEntry[] = [
   { to: '/cheatsheet', label: '速查', tag: '查', matches: ['/cheatsheet', '/syntax'] },
   { to: '/engineering', label: '工程', tag: '看', matches: ['/engineering', '/compare'] },
   { to: '/guide', label: '源码', tag: '看', matches: ['/guide'] },
-  { to: '/lab', label: '实验', tag: '练', matches: ['/lab', '/quiz'] },
+  { to: '/lab', label: '实验', tag: '练', matches: ['/lab', '/playground', '/quiz'] },
 ]
 
 function isNavActive(item: NavEntry): boolean {
@@ -32,6 +34,15 @@ function onGlobalShortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
     searchOpen.value = !searchOpen.value
+    return
+  }
+  const tag = (e.target as HTMLElement | null)?.tagName
+  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) {
+    return
+  }
+  if (e.key === '?') {
+    e.preventDefault()
+    shortcutOpen.value = !shortcutOpen.value
   }
 }
 
@@ -142,4 +153,5 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalShortcut))
   </nav>
 
   <GlobalSearchModal :open="searchOpen" @close="searchOpen = false" />
+  <ShortcutHelpModal :open="shortcutOpen" @close="shortcutOpen = false" />
 </template>
