@@ -7,7 +7,7 @@ import { filePairs, findLineNumber, findProjectFile, pipelineStages } from '@/da
 import { LEGACY_TOPIC_ID_MAP, syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
-import { buildExecutionTrace } from '@/utils/executionTrace'
+import { buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
 import { cheatRows } from '@/data/cheatsheetData'
 import { findLessonById, flattenLessons } from '@/data/curriculum'
 import { engineeringTopics } from '@/data/engineeringTopics'
@@ -145,6 +145,36 @@ describe('buildExecutionTrace & useTaskStore', () => {
       responseBody: null,
     })
     expect(trace409.sql).toContain('version = version + 1')
+
+    const flow400 = resolvePipelineFlow({
+      method: 'POST',
+      url: '/api/tasks',
+      status: 400,
+      ok: false,
+      mode: 'demo',
+      requestId: 'r1',
+      durationMs: 1,
+      requestBody: {},
+      responseBody: null,
+    })
+    expect(flow400.interceptedStageId).toBe('stage-controller')
+    expect(flow400.states['stage-controller']).toBe('intercepted')
+    expect(flow400.states['stage-jpa']).toBe('skipped')
+
+    const flow409 = resolvePipelineFlow({
+      method: 'PATCH',
+      url: '/api/tasks/1',
+      status: 409,
+      ok: false,
+      mode: 'demo',
+      requestId: 'r2',
+      durationMs: 2,
+      requestBody: {},
+      responseBody: null,
+    })
+    expect(flow409.interceptedStageId).toBe('stage-service')
+    expect(flow409.states['stage-service']).toBe('intercepted')
+    expect(flow409.states['stage-jpa']).toBe('rollback')
   })
 
   it('manages demo tasks, filters, and request history in useTaskStore', async () => {

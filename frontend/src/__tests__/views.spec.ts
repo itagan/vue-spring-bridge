@@ -8,7 +8,9 @@ import { playgroundExperiments } from '@/data/playgroundPresets'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
+import { generateContractFromJson } from '@/utils/contractGenerator'
 import CheatsheetView from '@/views/CheatsheetView.vue'
+import ContractGenView from '@/views/ContractGenView.vue'
 import EngineeringView from '@/views/EngineeringView.vue'
 import GuideView from '@/views/GuideView.vue'
 import LearnView from '@/views/LearnView.vue'
@@ -22,6 +24,7 @@ function makeTestRouter() {
     routes: [
       { path: '/learn/:lessonId?', name: 'learn', component: LearnView },
       { path: '/cheatsheet', name: 'cheatsheet', component: CheatsheetView },
+      { path: '/contract', name: 'contract', component: ContractGenView },
       { path: '/engineering', name: 'engineering', component: EngineeringView },
       { path: '/syntax', name: 'syntax', component: SyntaxView },
       { path: '/compare', name: 'compare', component: { template: '<div>Compare</div>' } },
@@ -184,5 +187,44 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(wrapper.text()).toContain('zh.javascript.info')
     expect(wrapper.text()).toContain('Component Party')
     expect(wrapper.text()).toContain('Vue 3.5')
+  })
+
+  it('infers TS Interface, Java 17 Record (@Valid / BigDecimal / Instant) and JPA @Entity from JSON', async () => {
+    const orderJson = JSON.stringify({
+      orderId: 1001,
+      totalPrice: 88.5,
+      paidAt: '2026-12-08T10:00:00Z',
+      remark: null,
+      items: [{ sku: 'A1', qty: 2 }],
+    })
+    const dtoRes = generateContractFromJson(orderJson, 'OrderDetail', 'record')
+    expect(dtoRes.ok).toBe(true)
+    expect(dtoRes.tsCode).toContain('export interface OrderDetail')
+    expect(dtoRes.tsCode).toContain('items: Item[]')
+    expect(dtoRes.tsCode.match(/export interface Item\b/g)?.length).toBe(1)
+    expect(dtoRes.javaCode).toContain('public record OrderDetail')
+    expect(dtoRes.javaCode.match(/public record Item\b/g)?.length).toBe(1)
+    expect(dtoRes.javaCode).toContain('BigDecimal totalPrice')
+    expect(dtoRes.javaCode).toContain('Instant paidAt')
+
+    const patchRes = generateContractFromJson('{"done": false, "version": 1}', 'UpdateTaskRequest', 'record')
+    expect(patchRes.tsCode).toContain('done?: boolean')
+    expect(patchRes.javaCode).toContain('Boolean done')
+    expect(patchRes.javaCode).toContain('Long version')
+
+    const entityRes = generateContractFromJson('{"id": 1, "title": "任务", "version": 0}', 'TaskDto', 'entity')
+    expect(entityRes.javaCode).toContain('@Entity')
+    expect(entityRes.javaCode).toContain('@Version')
+    expect(entityRes.javaCode).toContain('protected TaskEntity()')
+
+    const badRes = generateContractFromJson('{broken', 'Broken')
+    expect(badRes.ok).toBe(false)
+
+    const router = makeTestRouter()
+    await router.push('/contract')
+    await router.isReady()
+    const wrapper = mount(ContractGenView, { global: { plugins: [router] } })
+    expect(wrapper.text()).toContain('JSON → TS Interface')
+    expect(wrapper.text()).toContain('智能跨端类型诊断')
   })
 })

@@ -37,6 +37,7 @@ const props = withDefaults(
 const preRef = ref<HTMLPreElement | null>(null)
 const copied = ref(false)
 const wrapLines = ref(false)
+const expandedFull = ref(false)
 
 /**
  * Highlights the full source with highlight.js and splits into per-line HTML
@@ -93,8 +94,22 @@ async function copyCode() {
 <template>
   <div class="code-box">
     <div class="code-box-header">
-      <span>{{ title || language.toUpperCase() }}</span>
+      <span>
+        {{ title || language.toUpperCase() }}
+        <span v-if="highlightedLines.length > 22" style="opacity: 0.7; margin-left: 0.35rem;">
+          ({{ highlightedLines.length }} 行)
+        </span>
+      </span>
       <div v-if="source.trim() && source.trim() !== '无正文'" class="code-header-actions">
+        <button
+          v-if="highlightedLines.length > 22"
+          type="button"
+          class="code-copy-btn"
+          :aria-pressed="expandedFull"
+          @click="expandedFull = !expandedFull"
+        >
+          {{ expandedFull ? '收起高度' : '展开全高' }}
+        </button>
         <button
           type="button"
           class="code-copy-btn"
@@ -112,7 +127,12 @@ async function copyCode() {
         </button>
       </div>
     </div>
-    <pre ref="preRef" class="code-pre" :class="{ 'is-wrapped': wrapLines }" tabindex="0"><code><span
+    <pre
+      ref="preRef"
+      class="code-pre"
+      :class="{ 'is-wrapped': wrapLines, 'is-expanded': expandedFull }"
+      tabindex="0"
+    ><code><span
       v-for="(lineHtml, idx) in highlightedLines"
       :key="idx"
       class="code-line"

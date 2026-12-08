@@ -284,9 +284,9 @@ const featuredExternals = externalResources.filter(r => featuredExternalIds.incl
     <!-- 3. 按需查阅与动手实操快捷矩阵（查 / 看 / 练） -->
     <section class="quick-modes-grid" aria-label="快速查阅与实验室入口">
       <RouterLink to="/cheatsheet" class="mode-card">
-        <span class="mode-tag">查 · 一行速查</span>
-        <strong>一行式语法与写法对照表</strong>
-        <p>把 TS/Vue 与 Java/Spring 高频写法浓缩成一张可搜表格，写业务卡壳时 3 秒复制。</p>
+        <span class="mode-tag">查 · 一行速查 & 契约推导</span>
+        <strong>一行式速查表 & JSON 契约代码生成器</strong>
+        <p>3 秒查对岸等价语法，或粘贴 JSON 即时并排生成 TS Interface 与 Java 17 Record / Entity。</p>
       </RouterLink>
 
       <RouterLink to="/engineering" class="mode-card">

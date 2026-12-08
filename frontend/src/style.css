@@ -442,6 +442,21 @@ select {
   word-break: break-word;
 }
 
+.code-pre.is-expanded {
+  max-height: none;
+}
+
+.card-nav-footer {
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
 .code-line {
   display: block;
   padding: 0 0.9rem 0 0.5rem;

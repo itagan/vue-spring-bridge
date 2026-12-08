@@ -46,20 +46,44 @@ const groupedTopics = computed(() => {
     .filter(g => g.items.length > 0)
 })
 
+const flatTopics = computed(() => groupedTopics.value.flatMap(g => g.items))
+
 const currentTopic = computed(() => {
-  const flat = groupedTopics.value.flatMap(g => g.items)
+  const flat = flatTopics.value
   const rawQuery = typeof route.query.topic === 'string' ? route.query.topic : syntaxTopics[0].id
   const qId = resolveTopicId(rawQuery)
   return flat.find(t => t.id === qId) ?? flat[0] ?? null
 })
+
+const currentFlatIndex = computed(() =>
+  currentTopic.value ? flatTopics.value.findIndex(t => t.id === currentTopic.value?.id) : -1,
+)
+const prevTopic = computed(() =>
+  currentFlatIndex.value > 0 ? flatTopics.value[currentFlatIndex.value - 1] : null,
+)
+const nextTopic = computed(() =>
+  currentFlatIndex.value >= 0 && currentFlatIndex.value < flatTopics.value.length - 1
+    ? flatTopics.value[currentFlatIndex.value + 1]
+    : null,
+)
+
+function masterAndNext() {
+  if (!currentTopic.value) return
+  learning.markCompleted(currentTopic.value.id)
+  if (nextTopic.value) {
+    selectTopic(nextTopic.value.id)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+}
 </script>
 
 <template>
   <section class="split-workspace" aria-label="语法与类型速查">
     <aside class="sidebar-panel">
-      <div class="subview-switch full-subview-switch" role="navigation" aria-label="语法查阅模式切换">
-        <RouterLink to="/cheatsheet" class="subview-pill">⚡ 一行速查</RouterLink>
-        <RouterLink to="/syntax" class="subview-pill is-active">🗂 详解卡片</RouterLink>
+      <div class="subview-switch" style="display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 0.75rem;" role="navigation" aria-label="语法查阅模式切换">
+        <RouterLink to="/cheatsheet" class="subview-pill" style="padding: 0.28rem 0.2rem; font-size: 0.76rem;">⚡ 速查</RouterLink>
+        <RouterLink to="/syntax" class="subview-pill is-active" style="padding: 0.28rem 0.2rem; font-size: 0.76rem;">🗂 卡片</RouterLink>
+        <RouterLink to="/contract" class="subview-pill" style="padding: 0.28rem 0.2rem; font-size: 0.76rem;">🔄 契约</RouterLink>
       </div>
       <label style="display: block; margin-bottom: 0.5rem;">
         <span class="sidebar-group-title" style="display: block; margin-top: 0;">搜索 {{ syntaxTopics.length }} 个语法卡片</span>
@@ -205,6 +229,37 @@ const currentTopic = computed(() => {
         :quiz="currentTopic.quiz"
         :topic-id="currentTopic.id"
       />
+
+      <footer class="card-nav-footer">
+        <button
+          type="button"
+          :disabled="!prevTopic"
+          @click="prevTopic && selectTopic(prevTopic.id)"
+        >
+          ← 上一张{{ prevTopic ? `：${prevTopic.title.slice(0, 10)}` : '' }}
+        </button>
+
+        <span style="font-size: 0.82rem; color: var(--muted);">
+          当前列表第 {{ currentFlatIndex + 1 }} / {{ flatTopics.length }} 张
+        </span>
+
+        <button
+          v-if="nextTopic"
+          type="button"
+          class="primary"
+          @click="masterAndNext"
+        >
+          ✓ 标记掌握并看下一张 →
+        </button>
+        <button
+          v-else
+          type="button"
+          class="primary"
+          @click="learning.markCompleted(currentTopic.id)"
+        >
+          ✓ 标记掌握本张卡片
+        </button>
+      </footer>
     </article>
 
     <article v-else class="card">

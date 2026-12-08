@@ -23,6 +23,11 @@ export const router = createRouter({
       component: () => import('@/views/CheatsheetView.vue'),
     },
     {
+      path: '/contract',
+      name: 'contract',
+      component: () => import('@/views/ContractGenView.vue'),
+    },
+    {
       path: '/engineering',
       name: 'engineering',
       component: () => import('@/views/EngineeringView.vue'),

@@ -22,7 +22,7 @@ const emit = defineEmits<{
 
 interface SearchResult {
   id: string
-  kind: '课程' | '速查' | '沙盒' | '工程' | '专题' | '语法' | '术语' | '源码' | '名站'
+  kind: '课程' | '速查' | '工具' | '沙盒' | '工程' | '专题' | '语法' | '术语' | '源码' | '名站'
   badgeClass: 'stage-L1' | 'stage-L2' | 'stage-L3'
   title: string
   subtitle: string
@@ -36,6 +36,14 @@ const activeIdx = ref(0)
 const inputRef = ref<HTMLInputElement | null>(null)
 
 const allItems = computed<SearchResult[]>(() => [
+  {
+    id: 'tool-contract-gen',
+    kind: '工具',
+    badgeClass: 'stage-L1',
+    title: '🔄 JSON → TS Interface ↔ Java 17 Record / JPA Entity 推导器',
+    subtitle: '粘贴接口 JSON 即时生成前后端类型契约、@Valid 校验注解与 BigDecimal/Instant 映射诊断',
+    to: { path: '/contract' },
+  },
   ...flattenLessons(learning.direction).map(({ lesson, moduleTitle }) => ({
     id: `les-${lesson.id}`,
     kind: '课程' as const,

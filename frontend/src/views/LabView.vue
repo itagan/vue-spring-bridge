@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { findLineNumber, findProjectFile, pipelineStages } from '@/data/projectFiles'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
 import type { HttpExchange } from '@/types/task'
+import { resolvePipelineFlow } from '@/utils/executionTrace'
 import CodeBlock from '@/components/CodeBlock.vue'
 import FlowPipeline from '@/components/FlowPipeline.vue'
 import LabConsole from '@/components/LabConsole.vue'
@@ -20,6 +21,18 @@ const activeStage = computed(
 const stageFile = computed(() => findProjectFile(activeStage.value.fileId))
 const stageFocusLine = computed(() =>
   findLineNumber(stageFile.value.source, activeStage.value.focusMarker),
+)
+
+const activeExchange = computed(() => inspectedExchange.value ?? store.lastExchange)
+const pipelineFlow = computed(() => resolvePipelineFlow(activeExchange.value))
+
+watch(
+  () => pipelineFlow.value.interceptedStageId,
+  (interceptedId) => {
+    if (interceptedId) {
+      activeStageId.value = interceptedId
+    }
+  },
 )
 
 onMounted(() => {
@@ -64,6 +77,8 @@ onMounted(() => {
       <FlowPipeline
         :stages="pipelineStages"
         :active-stage-id="activeStageId"
+        :flow-states="pipelineFlow.states"
+        :flow-headline="pipelineFlow.headline"
         @select="activeStageId = $event.id"
       />
 

@@ -6,6 +6,68 @@ export interface ExecutionTrace {
   sql: string
 }
 
+export type StageFlowState = 'idle' | 'passed' | 'intercepted' | 'rollback' | 'skipped'
+
+export interface PipelineFlowStatus {
+  states: Record<string, StageFlowState>
+  interceptedStageId?: string
+  headline: string
+}
+
+const STAGE_ORDER = [
+  'stage-store',
+  'stage-http',
+  'stage-filter',
+  'stage-controller',
+  'stage-service',
+  'stage-jpa',
+] as const
+
+export function resolvePipelineFlow(ex: HttpExchange | null): PipelineFlowStatus {
+  const states: Record<string, StageFlowState> = {}
+  if (!ex) {
+    for (const id of STAGE_ORDER) states[id] = 'idle'
+    return { states, headline: '等待发送请求' }
+  }
+
+  if (ex.status === 400) {
+    states['stage-store'] = 'passed'
+    states['stage-http'] = 'passed'
+    states['stage-filter'] = 'passed'
+    states['stage-controller'] = 'intercepted'
+    states['stage-service'] = 'skipped'
+    states['stage-jpa'] = 'skipped'
+    return {
+      states,
+      interceptedStageId: 'stage-controller',
+      headline: `${ex.method} ${ex.url} → HTTP 400 在 Controller 入参校验层被拦截（未触达 Service 与数据库）`,
+    }
+  }
+
+  if (ex.status === 404 || ex.status === 409) {
+    states['stage-store'] = 'passed'
+    states['stage-http'] = 'passed'
+    states['stage-filter'] = 'passed'
+    states['stage-controller'] = 'passed'
+    states['stage-service'] = 'intercepted'
+    states['stage-jpa'] = 'rollback'
+    return {
+      states,
+      interceptedStageId: 'stage-service',
+      headline:
+        ex.status === 409
+          ? `${ex.method} ${ex.url} → HTTP 409 在 Service 事务层触发 @Version 乐观锁冲突回滚`
+          : `${ex.method} ${ex.url} → HTTP 404 在 Service 层未查到目标记录并回滚返回`,
+    }
+  }
+
+  for (const id of STAGE_ORDER) states[id] = 'passed'
+  return {
+    states,
+    headline: `${ex.method} ${ex.url} → HTTP ${ex.status} 全链路 6 层贯通（耗时 ${ex.durationMs}ms）`,
+  }
+}
+
 const actionByMethod: Record<HttpExchange['method'], string> = {
   GET: 'fetchTasks',
   POST: 'createTask',

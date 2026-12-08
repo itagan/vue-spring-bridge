@@ -22,8 +22,17 @@ const activePillar = computed(() => {
   return visiblePillars.value.find(p => p.id === id) ?? visiblePillars.value[0] ?? stackComparisons[0]
 })
 
+const pillarIdx = computed(() => visiblePillars.value.findIndex(p => p.id === activePillar.value.id))
+const prevPillar = computed(() => (pillarIdx.value > 0 ? visiblePillars.value[pillarIdx.value - 1] : null))
+const nextPillar = computed(() =>
+  pillarIdx.value >= 0 && pillarIdx.value < visiblePillars.value.length - 1
+    ? visiblePillars.value[pillarIdx.value + 1]
+    : null,
+)
+
 function selectPillar(id: string) {
   router.replace({ query: { ...route.query, pillar: id } })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 </script>
 
@@ -141,6 +150,35 @@ function selectPillar(id: string) {
       </div>
 
       <QuizCard :quiz="activePillar.quiz" :topic-id="activePillar.id" />
+
+      <footer class="card-nav-footer">
+        <button
+          type="button"
+          :disabled="!prevPillar"
+          @click="prevPillar && selectPillar(prevPillar.id)"
+        >
+          ← 上一专题
+        </button>
+        <span style="font-size: 0.82rem; color: var(--muted);">
+          专题 {{ pillarIdx + 1 }} / {{ visiblePillars.length }}
+        </span>
+        <button
+          v-if="nextPillar"
+          type="button"
+          class="primary"
+          @click="learning.markCompleted(activePillar.id); selectPillar(nextPillar.id)"
+        >
+          ✓ 掌握并看下一专题 →
+        </button>
+        <button
+          v-else
+          type="button"
+          class="primary"
+          @click="learning.markCompleted(activePillar.id)"
+        >
+          ✓ 标记掌握本专题
+        </button>
+      </footer>
     </article>
   </section>
 </template>

@@ -100,8 +100,9 @@ function formatDualPair(row: CheatRow): string {
         </p>
       </div>
       <div class="subview-switch" role="navigation" aria-label="语法查阅模式切换">
-        <RouterLink to="/cheatsheet" class="subview-pill is-active">⚡ 一行速查表</RouterLink>
-        <RouterLink to="/syntax" class="subview-pill">🗂 {{ syntaxTopics.length }} 张详解语法卡</RouterLink>
+        <RouterLink to="/cheatsheet" class="subview-pill is-active">⚡ 一行速查</RouterLink>
+        <RouterLink to="/syntax" class="subview-pill">🗂 {{ syntaxTopics.length }} 张语法卡</RouterLink>
+        <RouterLink to="/contract" class="subview-pill">🔄 JSON 契约推导</RouterLink>
       </div>
     </div>
 

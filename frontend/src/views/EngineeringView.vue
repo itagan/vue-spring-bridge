@@ -17,8 +17,17 @@ const activeTopic = computed(() => {
   return engineeringTopics.find(t => t.id === q) ?? engineeringTopics[0]
 })
 
+const topicIdx = computed(() => engineeringTopics.findIndex(t => t.id === activeTopic.value.id))
+const prevTopic = computed(() => (topicIdx.value > 0 ? engineeringTopics[topicIdx.value - 1] : null))
+const nextTopic = computed(() =>
+  topicIdx.value >= 0 && topicIdx.value < engineeringTopics.length - 1
+    ? engineeringTopics[topicIdx.value + 1]
+    : null,
+)
+
 function selectTopic(id: string) {
   router.replace({ query: { ...route.query, topic: id } })
+  window.scrollTo({ top: 0, behavior: 'smooth' })
 }
 </script>
 
@@ -128,6 +137,35 @@ function selectTopic(id: string) {
             打开本仓库对应的真实工程配置文件 →
           </RouterLink>
         </div>
+
+        <footer class="card-nav-footer">
+          <button
+            type="button"
+            :disabled="!prevTopic"
+            @click="prevTopic && selectTopic(prevTopic.id)"
+          >
+            ← 上一专题
+          </button>
+          <span style="font-size: 0.82rem; color: var(--muted);">
+            工程专题 {{ topicIdx + 1 }} / {{ engineeringTopics.length }}
+          </span>
+          <button
+            v-if="nextTopic"
+            type="button"
+            class="primary"
+            @click="learning.markCompleted(activeTopic.id); selectTopic(nextTopic.id)"
+          >
+            ✓ 掌握并看下一专题 →
+          </button>
+          <button
+            v-else
+            type="button"
+            class="primary"
+            @click="learning.markCompleted(activeTopic.id)"
+          >
+            ✓ 标记掌握本专题
+          </button>
+        </footer>
       </article>
     </section>
 

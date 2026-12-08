@@ -20,7 +20,7 @@ interface NavEntry {
 const navItems: NavEntry[] = [
   { to: '/start', label: '首页', tag: '始', matches: ['/start'] },
   { to: '/learn', label: '课程', tag: '学', matches: ['/learn'] },
-  { to: '/cheatsheet', label: '速查', tag: '查', matches: ['/cheatsheet', '/syntax'] },
+  { to: '/cheatsheet', label: '速查', tag: '查', matches: ['/cheatsheet', '/syntax', '/contract'] },
   { to: '/engineering', label: '工程', tag: '看', matches: ['/engineering', '/compare'] },
   { to: '/guide', label: '源码', tag: '看', matches: ['/guide'] },
   { to: '/lab', label: '实验', tag: '练', matches: ['/lab', '/playground', '/quiz'] },
