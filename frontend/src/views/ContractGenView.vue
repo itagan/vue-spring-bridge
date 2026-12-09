@@ -6,6 +6,7 @@ import {
   generateContractFromJson,
   type ContractPreset,
   type JavaTargetMode,
+  type TsTargetMode,
 } from '@/utils/contractGenerator'
 import CodeBlock from '@/components/CodeBlock.vue'
 import DualCodeCompare from '@/components/DualCodeCompare.vue'
@@ -13,6 +14,7 @@ import DualCodeCompare from '@/components/DualCodeCompare.vue'
 const activePresetId = ref(contractPresets[0].id)
 const rootName = ref(contractPresets[0].rootName)
 const rawJson = ref(contractPresets[0].json)
+const tsMode = ref<TsTargetMode>('interface')
 const javaMode = ref<JavaTargetMode>('record')
 
 function loadPreset(preset: ContractPreset) {
@@ -71,6 +73,25 @@ const generated = computed(() =>
           <input v-model="rootName" maxlength="40" style="width: 11rem;" placeholder="如 TaskDto">
         </label>
 
+        <div class="subview-switch" role="group" aria-label="TypeScript 代码生成形态">
+          <button
+            type="button"
+            class="mode-btn"
+            :aria-pressed="tsMode === 'interface'"
+            @click="tsMode = 'interface'"
+          >
+            TS Interface
+          </button>
+          <button
+            type="button"
+            class="mode-btn"
+            :aria-pressed="tsMode === 'zod'"
+            @click="tsMode = 'zod'"
+          >
+            Zod 运行时校验
+          </button>
+        </div>
+
         <div class="subview-switch" role="group" aria-label="Java 代码生成形态">
           <button
             type="button"
@@ -121,8 +142,14 @@ const generated = computed(() =>
 
       <DualCodeCompare>
         <template #vue>
-          <span class="side-badge">Frontend · TypeScript Interface（编译期静态契约）</span>
-          <CodeBlock :source="generated.tsCode" language="typescript" :title="`${rootName || 'Model'}.ts`" />
+          <span class="side-badge">
+            Frontend · {{ tsMode === 'interface' ? 'TypeScript Interface（编译期静态契约）' : 'Zod Schema（运行时校验 + 类型推导）' }}
+          </span>
+          <CodeBlock
+            :source="tsMode === 'interface' ? generated.tsCode : generated.zodCode"
+            language="typescript"
+            :title="tsMode === 'interface' ? `${rootName || 'Model'}.ts` : `${rootName || 'Model'}.schema.ts`"
+          />
         </template>
         <template #spring>
           <span class="side-badge">

@@ -217,6 +217,27 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(entityRes.javaCode).toContain('@Version')
     expect(entityRes.javaCode).toContain('protected TaskEntity()')
 
+    const mergedAndDisambiguatedJson = JSON.stringify({
+      items: [
+        { sku: 'A1', qty: 2 },
+        { sku: 'A2', qty: 1, giftNote: '附赠贴纸' },
+      ],
+      billing: {
+        address: { city: 'Shanghai', zip: '200000' },
+      },
+      shipping: {
+        address: { city: 'Beijing', recipient: 'Agan', express: true },
+      },
+    })
+    const complexRes = generateContractFromJson(mergedAndDisambiguatedJson, 'Checkout', 'record')
+    expect(complexRes.ok).toBe(true)
+    expect(complexRes.tsCode).toContain('giftNote?: string')
+    expect(complexRes.tsCode).toContain('export interface Address')
+    expect(complexRes.tsCode).toContain('export interface ShippingAddress')
+    expect(complexRes.zodCode).toContain("import { z } from 'zod'")
+    expect(complexRes.zodCode).toContain('export const CheckoutSchema = z.object(')
+    expect(complexRes.zodCode).toContain('giftNote: z.string().optional()')
+
     const badRes = generateContractFromJson('{broken', 'Broken')
     expect(badRes.ok).toBe(false)
 
@@ -225,6 +246,7 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     await router.isReady()
     const wrapper = mount(ContractGenView, { global: { plugins: [router] } })
     expect(wrapper.text()).toContain('JSON → TS Interface')
+    expect(wrapper.text()).toContain('Zod 运行时校验')
     expect(wrapper.text()).toContain('智能跨端类型诊断')
   })
 })

@@ -1,9 +1,11 @@
 export type JavaTargetMode = 'record' | 'entity'
+export type TsTargetMode = 'interface' | 'zod'
 
 export interface GeneratedContract {
   ok: boolean
   error?: string
   tsCode: string
+  zodCode: string
   javaCode: string
   insights: string[]
 }
@@ -52,6 +54,12 @@ export const contractPresets: ContractPreset[] = [
             sku: 'BOOK-TS-JAVA',
             quantity: 2,
             unitPrice: 99.9,
+          },
+          {
+            sku: 'STICKER-PACK',
+            quantity: 1,
+            unitPrice: 0.05,
+            giftNote: '附赠贴纸',
           },
         ],
         paidAt: '2026-12-08T11:20:00Z',
@@ -107,6 +115,56 @@ function singularize(key: string): string {
   return key + 'Item'
 }
 
+function isPlainObject(val: unknown): val is Record<string, unknown> {
+  return Boolean(val) && typeof val === 'object' && !Array.isArray(val)
+}
+
+interface MergedSample {
+  merged: Record<string, unknown>
+  optionalKeys: Set<string>
+  nullableKeys: Set<string>
+}
+
+function mergeObjectSamples(samples: Record<string, unknown>[]): MergedSample {
+  const limited = samples.slice(0, 10)
+  const allKeys = new Set<string>()
+  for (const obj of limited) {
+    for (const k of Object.keys(obj)) allKeys.add(k)
+  }
+
+  const merged: Record<string, unknown> = {}
+  const optionalKeys = new Set<string>()
+  const nullableKeys = new Set<string>()
+
+  for (const key of allKeys) {
+    let representative: unknown = undefined
+    let hasPresent = false
+    for (const obj of limited) {
+      if (!Object.hasOwn(obj, key)) {
+        optionalKeys.add(key)
+        continue
+      }
+      hasPresent = true
+      const v = obj[key]
+      if (v === null) {
+        nullableKeys.add(key)
+      } else if (representative === undefined || representative === null) {
+        representative = v
+      }
+    }
+    merged[key] = hasPresent ? (representative ?? null) : null
+  }
+
+  return { merged, optionalKeys, nullableKeys }
+}
+
+function objectSignature(obj: Record<string, unknown>): string {
+  return Object.keys(obj)
+    .sort()
+    .map(k => `${k}:${Array.isArray(obj[k]) ? 'arr' : obj[k] === null ? 'null' : typeof obj[k]}`)
+    .join('|')
+}
+
 export function generateContractFromJson(
   rawJson: string,
   rootNameInput = 'TaskItem',
@@ -120,17 +178,34 @@ export function generateContractFromJson(
       ok: false,
       error: `JSON 语法错误：${err instanceof Error ? err.message : String(err)}`,
       tsCode: '',
+      zodCode: '',
       javaCode: '',
       insights: [],
     }
   }
 
-  const rootObj = Array.isArray(parsed) ? parsed[0] : parsed
-  if (!rootObj || typeof rootObj !== 'object' || Array.isArray(rootObj)) {
+  let rootSample: MergedSample
+  if (Array.isArray(parsed)) {
+    const objItems = parsed.filter(isPlainObject)
+    if (!objItems.length) {
+      return {
+        ok: false,
+        error: '请输入一个 JSON 对象（如 { "id": 1 }）或包含对象的 JSON 数组。',
+        tsCode: '',
+        zodCode: '',
+        javaCode: '',
+        insights: [],
+      }
+    }
+    rootSample = mergeObjectSamples(objItems)
+  } else if (isPlainObject(parsed)) {
+    rootSample = { merged: parsed, optionalKeys: new Set(), nullableKeys: new Set() }
+  } else {
     return {
       ok: false,
       error: '请输入一个 JSON 对象（如 { "id": 1 }）或包含对象的 JSON 数组。',
       tsCode: '',
+      zodCode: '',
       javaCode: '',
       insights: [],
     }
@@ -138,8 +213,9 @@ export function generateContractFromJson(
 
   const rootName = toPascalCase(rootNameInput)
   const tsBlocks: string[] = []
+  const zodBlocks: string[] = []
   const javaRecordBlocks: string[] = []
-  const builtModels = new Set<string>()
+  const modelSignatures = new Map<string, string>()
   const javaImports = new Set<string>()
   const insightSet = new Set<string>()
 
@@ -150,24 +226,56 @@ export function generateContractFromJson(
     )
   }
 
+  function resolveModelName(desiredName: string, parentName: string, sig: string): { name: string; reuse: boolean } {
+    const existing = modelSignatures.get(desiredName)
+    if (!existing) {
+      modelSignatures.set(desiredName, sig)
+      return { name: desiredName, reuse: false }
+    }
+    if (existing === sig) {
+      return { name: desiredName, reuse: true }
+    }
+    const disambiguated = `${parentName}${desiredName}`
+    const existingDis = modelSignatures.get(disambiguated)
+    if (existingDis === sig) {
+      return { name: disambiguated, reuse: true }
+    }
+    modelSignatures.set(disambiguated, sig)
+    insightSet.add(
+      `检测到同名但结构不同的嵌套对象 "${desiredName}"：已自动消歧为 ${disambiguated}，避免后出现的结构被静默跳过。`,
+    )
+    return { name: disambiguated, reuse: false }
+  }
+
   function inferField(
     key: string,
     val: unknown,
     forceNullableBox: boolean,
-  ): { tsType: string; javaType: string; validationAnno?: string } {
+    parentName: string,
+    isNullable: boolean,
+  ): { tsType: string; zodType: string; javaType: string; validationAnno?: string } {
+    const wrapNull = (ts: string, zod: string) => ({
+      tsType: isNullable && !ts.includes('null') ? `${ts} | null` : ts,
+      zodType: isNullable && !zod.includes('.nullable()') ? `${zod}.nullable()` : zod,
+    })
+
     if (val === null) {
       insightSet.add(
-        `字段 "${key}" 值为 null：TS 映射为 string | null，Java 必须使用引用/包装类型（不能用基本类型 boolean/long/int）。`,
+        `字段 "${key}" 值为 null：TS 映射为可空联合类型，Java 必须使用引用/包装类型（不能用基本类型 boolean/long/int）。`,
       )
-      if (/done|enabled|active|flag/i.test(key)) return { tsType: 'boolean | null', javaType: 'Boolean' }
-      if (ID_KEY_RE.test(key)) return { tsType: 'number | null', javaType: 'Long' }
-      return { tsType: 'string | null', javaType: 'String' }
+      if (/done|enabled|active|flag/i.test(key)) {
+        return { tsType: 'boolean | null', zodType: 'z.boolean().nullable()', javaType: 'Boolean' }
+      }
+      if (ID_KEY_RE.test(key)) {
+        return { tsType: 'number | null', zodType: 'z.number().int().nullable()', javaType: 'Long' }
+      }
+      return { tsType: 'string | null', zodType: 'z.string().nullable()', javaType: 'String' }
     }
 
     if (typeof val === 'boolean') {
       return {
-        tsType: 'boolean',
-        javaType: forceNullableBox ? 'Boolean' : 'boolean',
+        ...wrapNull('boolean', 'z.boolean()'),
+        javaType: forceNullableBox || isNullable ? 'Boolean' : 'boolean',
       }
     }
 
@@ -179,16 +287,22 @@ export function generateContractFromJson(
           `字段 "${key}" 为小数或金额语义：Java 侧自动采用高精度 BigDecimal（严禁在后端用 double 计算金额）。`,
         )
         return {
-          tsType: 'number',
+          ...wrapNull('number', 'z.number().nonnegative()'),
           javaType: 'BigDecimal',
           validationAnno: '@PositiveOrZero',
         }
       }
       const useLong = ID_KEY_RE.test(key) || Math.abs(val) > 2_147_483_647
       if (useLong) {
-        return { tsType: 'number', javaType: forceNullableBox ? 'Long' : 'long' }
+        return {
+          ...wrapNull('number', 'z.number().int()'),
+          javaType: forceNullableBox || isNullable ? 'Long' : 'long',
+        }
       }
-      return { tsType: 'number', javaType: forceNullableBox ? 'Integer' : 'int' }
+      return {
+        ...wrapNull('number', 'z.number().int()'),
+        javaType: forceNullableBox || isNullable ? 'Integer' : 'int',
+      }
     }
 
     if (typeof val === 'string') {
@@ -197,89 +311,116 @@ export function generateContractFromJson(
         insightSet.add(
           `字段 "${key}" 为 ISO-8601 时间戳：TS 传输层为 string，Java 17 推荐使用 Instant 由 Jackson 自动双向序列化。`,
         )
-        return { tsType: 'string', javaType: 'Instant' }
+        return { ...wrapNull('string', 'z.string().datetime()'), javaType: 'Instant' }
       }
       if (ENUM_LIKE_RE.test(val)) {
         insightSet.add(
           `字段 "${key}" ("${val}") 呈全大写常量风格：前端建议收敛为字符串字面量联合类型（如 '${val}' | ...），后端建议定义为 Java enum。`,
         )
         return {
-          tsType: `'${val}' | (string & {})`,
+          ...wrapNull(`'${val}' | (string & {})`, 'z.string().min(1)'),
           javaType: 'String',
-          validationAnno: forceNullableBox ? undefined : '@NotBlank',
+          validationAnno: forceNullableBox || isNullable ? undefined : '@NotBlank',
         }
       }
-      if (!forceNullableBox) {
+      if (!forceNullableBox && !isNullable) {
         javaImports.add('import jakarta.validation.constraints.NotBlank;')
       }
       return {
-        tsType: 'string',
+        ...wrapNull('string', forceNullableBox || isNullable ? 'z.string()' : 'z.string().min(1)'),
         javaType: 'String',
-        validationAnno: forceNullableBox ? undefined : '@NotBlank',
+        validationAnno: forceNullableBox || isNullable ? undefined : '@NotBlank',
       }
     }
 
     if (Array.isArray(val)) {
       javaImports.add('import java.util.List;')
       if (val.length === 0) {
-        return { tsType: 'unknown[]', javaType: 'List<Object>' }
+        return { ...wrapNull('unknown[]', 'z.array(z.unknown())'), javaType: 'List<Object>' }
       }
-      const first = val[0]
-      if (first && typeof first === 'object' && !Array.isArray(first)) {
-        const childName = toPascalCase(singularize(key))
-        buildModel(childName, first as Record<string, unknown>, false)
+      const objElems = val.filter(isPlainObject)
+      if (objElems.length > 0) {
+        const mergedChild = mergeObjectSamples(objElems)
+        if (objElems.length > 1 && (mergedChild.optionalKeys.size > 0 || mergedChild.nullableKeys.size > 0)) {
+          insightSet.add(
+            `数组 "${key}" 包含多条样本且字段存在差异：已自动合并多元素推断可选属性（?）与可空类型，避免只看首项漏字段。`,
+          )
+        }
+        const desired = toPascalCase(singularize(key))
+        const sig = objectSignature(mergedChild.merged)
+        const { name: childName, reuse } = resolveModelName(desired, parentName, sig)
+        if (!reuse) {
+          buildModel(childName, mergedChild, false)
+        }
         javaImports.add('import jakarta.validation.Valid;')
         return {
-          tsType: `${childName}[]`,
+          ...wrapNull(`${childName}[]`, `z.array(${childName}Schema)`),
           javaType: `List<${childName}>`,
           validationAnno: '@Valid',
         }
       }
-      const elem = inferField(singularize(key), first, true)
+      const elem = inferField(singularize(key), val[0], true, parentName, false)
       return {
-        tsType: `${elem.tsType}[]`,
+        ...wrapNull(`${elem.tsType}[]`, `z.array(${elem.zodType})`),
         javaType: `List<${elem.javaType}>`,
       }
     }
 
-    if (typeof val === 'object') {
-      const childName = toPascalCase(key)
-      buildModel(childName, val as Record<string, unknown>, false)
+    if (isPlainObject(val)) {
+      const desired = toPascalCase(key)
+      const sig = objectSignature(val)
+      const { name: childName, reuse } = resolveModelName(desired, parentName, sig)
+      if (!reuse) {
+        buildModel(childName, { merged: val, optionalKeys: new Set(), nullableKeys: new Set() }, false)
+      }
       javaImports.add('import jakarta.validation.Valid;')
       return {
-        tsType: childName,
+        ...wrapNull(childName, `${childName}Schema`),
         javaType: childName,
         validationAnno: '@Valid',
       }
     }
 
-    return { tsType: 'unknown', javaType: 'Object' }
+    return { tsType: 'unknown', zodType: 'z.unknown()', javaType: 'Object' }
   }
 
-  function buildModel(name: string, obj: Record<string, unknown>, isRoot: boolean) {
-    if (builtModels.has(name)) return
-    builtModels.add(name)
-
+  function buildModel(name: string, sample: MergedSample, isRoot: boolean) {
     const tsSlot = tsBlocks.length
     tsBlocks.push('')
     const javaSlot = javaRecordBlocks.length
     javaRecordBlocks.push('')
 
-    const entries = Object.entries(obj)
-    const optMark = isRoot && isPatchLike ? '?' : ''
-    const forceBox = (isRoot && isPatchLike) || (isRoot && javaMode === 'entity')
+    const entries = Object.entries(sample.merged)
+    const rootForceBox = (isRoot && isPatchLike) || (isRoot && javaMode === 'entity')
 
-    const resolvedFields = entries.map(([k, v]) => ({
-      key: k,
-      val: v,
-      ...inferField(k, v, forceBox),
-    }))
+    const resolvedFields = entries.map(([k, v]) => {
+      const isOptional = (isRoot && isPatchLike) || sample.optionalKeys.has(k)
+      const isNullable = sample.nullableKeys.has(k)
+      const fieldBox = rootForceBox || isOptional || isNullable
+      return {
+        key: k,
+        val: v,
+        isOptional,
+        isNullable,
+        ...inferField(k, v, fieldBox, name, isNullable),
+      }
+    })
 
     const tsLines = resolvedFields.map(f => {
       const ro = f.key === 'id' || f.key === 'createdAt' ? 'readonly ' : ''
+      const optMark = f.isOptional ? '?' : ''
       return `  ${ro}${f.key}${optMark}: ${f.tsType}`
     })
     tsBlocks[tsSlot] = `export interface ${name} {\n${tsLines.join('\n')}\n}`
+
+    // Push Zod schema AFTER child models are built so child Schemas are declared before parent references them
+    const zodLines = resolvedFields.map(f => {
+      const zodExpr = f.isOptional ? `${f.zodType}.optional()` : f.zodType
+      return `  ${f.key}: ${zodExpr},`
+    })
+    zodBlocks.push(
+      `export const ${name}Schema = z.object({\n${zodLines.join('\n')}\n})\nexport type ${name} = z.infer<typeof ${name}Schema>`,
+    )
 
     if (javaMode === 'record' || !isRoot) {
       const compLines = resolvedFields.map(f => {
@@ -288,7 +429,6 @@ export function generateContractFromJson(
       })
       javaRecordBlocks[javaSlot] = `public record ${name}(\n${compLines.join(',\n')}\n) {}`
     } else {
-      // Root JPA @Entity generation
       javaImports.add('import jakarta.persistence.*;')
       insightSet.add(
         'JPA @Entity 为什么不能写成 Java record？因为 Hibernate 延迟加载代理与反射实例化强制要求“无参非 private 构造器”与“可变状态生命周期”，所以实战中“数据库用 @Entity class，接口传输用 record DTO”！',
@@ -301,7 +441,7 @@ export function generateContractFromJson(
         if (f.key === 'version') {
           return `    @Version\n    private Long version;`
         }
-        const colNull = f.val === null ? '' : '(nullable = false)'
+        const colNull = f.val === null || f.isOptional || f.isNullable ? '' : '(nullable = false)'
         return `    @Column${colNull}\n    private ${f.javaType === 'long' ? 'Long' : f.javaType} ${f.key};`
       })
       javaRecordBlocks[javaSlot] =
@@ -309,20 +449,23 @@ export function generateContractFromJson(
     }
   }
 
-  buildModel(rootName, rootObj as Record<string, unknown>, true)
+  modelSignatures.set(rootName, objectSignature(rootSample.merged))
+  buildModel(rootName, rootSample, true)
 
   const sortedImports = [...javaImports].sort()
   const javaHeader = sortedImports.length ? `${sortedImports.join('\n')}\n\n` : ''
   const orderedTs = tsBlocks.filter(Boolean).join('\n\n')
+  const orderedZod = `import { z } from 'zod'\n\n${zodBlocks.filter(Boolean).join('\n\n')}`
   const orderedJava = javaHeader + javaRecordBlocks.filter(Boolean).join('\n\n')
 
   if (!insightSet.size) {
-    insightSet.add('TS interface 在编译为 JS 后会完全擦除；Java record 在运行期保留完整类型与校验注解。')
+    insightSet.add('TS interface 在编译为 JS 后会完全擦除；前端运行时校验可用 Zod，Java record 则在运行期保留完整类型与校验注解。')
   }
 
   return {
     ok: true,
     tsCode: orderedTs,
+    zodCode: orderedZod,
     javaCode: orderedJava,
     insights: [...insightSet],
   }
