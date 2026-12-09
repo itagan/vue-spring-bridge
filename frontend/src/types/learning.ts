@@ -35,6 +35,7 @@ export interface SyntaxTopic {
   why?: string
   feToBeTip?: string
   beToFeTip?: string
+  advanced?: boolean
   quiz?: QuizQuestion
 }
 

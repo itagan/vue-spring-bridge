@@ -12,7 +12,7 @@
 - **学 · 渐进课程 (`/learn/:lessonId`)**：两条独立定制的课程线（前端学后端 7 模块 17 课 / 后端学前端 7 模块 16 课）。每节课配备**跨端类比桥**、路线专属视角点拨、**内嵌在线代码试跑沙盒**、每章收官通关小测、重点收藏及键盘 `←` / `→` 翻页（按 `?` 查看全站快捷键）。
 - **查 · 语法速查与契约推导 (`/cheatsheet` & `/syntax` & `/contract`)**：
   - **一行式速查表 (`/cheatsheet`)**：37 条高频场景一行对一行代码对照（含 `★ 收藏`、URL 搜索词同步分享与「⇄ 复制双侧对照」），支持即时过滤与一键复制。
-  - **详解语法卡 (`/syntax`)**：60 张稳定语义 ID 卡片（50+ 张支持**浏览器内直接修改并运行 JS/TS 代码**对照 Java 输出），配备底部连续翻卡/一键标记掌握导航、底层设计原因（`why`）、旧进度自动迁移与随堂自测。
+  - **详解语法卡 (`/syntax`)**：71 张稳定语义 ID 卡片（含 3 张标注「高级」的深入主题：this 绑定、原型链、反射与动态代理）（50+ 张支持**浏览器内直接修改并运行 JS/TS 代码**对照 Java 输出），配备底部连续翻卡/一键标记掌握导航、底层设计原因（`why`）、旧进度自动迁移与随堂自测。
   - **JSON → TS & Java 17 契约推导 (`/contract`)**：粘贴任意接口 JSON，实时双向生成 TypeScript 嵌套 `interface` 与 Java 17 `record` DTO（附 `@Valid` / `@NotBlank` / `@PositiveOrZero` 校验）或 JPA `@Entity` 实体类（附 `@Id` / `@Version` / 无参构造），自动诊断金额小数转 `BigDecimal`、ISO 时间转 `Instant` 与局部 `PATCH` 包装类型陷阱。
 - **看 · 工程与架构 (`/engineering` & `/compare`)**：
   - **工程化全景对照 (`/engineering`)**：10 大主流工程专题——交互式双侧目录树联动、`package.json` vs Maven Starter BOM、`npm` vs `mvn` 生命周期、Vite `.env`/代理 vs Spring Profile、构建部署、**JPA vs MyBatis-Plus 选型对照**，以及 **Spring Boot 3 核心注解 ↔ Vue 3 `<script setup>` 组合式宏速查**。

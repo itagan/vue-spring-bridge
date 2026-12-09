@@ -76,7 +76,7 @@ export const useTaskStore = defineStore('tasks', () => {
     const prioParam = priorityFilter.value === 'ALL' ? undefined : priorityFilter.value
     if (pagedMode.value) {
       await runAction<PageResponse<Task>>(
-        () => taskApi.listPage(useDemo.value, doneParam, keyword.value, page.value, size.value),
+        () => taskApi.listPage(useDemo.value, doneParam, keyword.value, page.value, size.value, prioParam),
         (data) => {
           if (data) {
             tasks.value = data.items

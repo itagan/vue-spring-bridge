@@ -238,10 +238,10 @@ describe('projectFiles dynamic markers & syntaxTopics coverage', () => {
     }
   })
 
-  it('uses stable semantic IDs across 60 syntax topics and migrates legacy topic-N progress', () => {
-    expect(syntaxTopics).toHaveLength(60)
+  it('uses stable semantic IDs across 71 syntax topics and migrates legacy topic-N progress', () => {
+    expect(syntaxTopics).toHaveLength(71)
     const ids = new Set(syntaxTopics.map(t => t.id))
-    expect(ids.size).toBe(60)
+    expect(ids.size).toBe(71)
     expect([...ids].every(id => id.startsWith('syn-'))).toBe(true)
     expect(LEGACY_TOPIC_ID_MAP['topic-0']).toBe('syn-var-scope')
     expect(syntaxTopics.some(t => t.group === 'Vue 响应与组件')).toBe(true)

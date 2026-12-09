@@ -140,12 +140,16 @@ export async function runDemoPage(
   keyword?: string,
   page = 0,
   size = 3,
+  priority?: TaskPriority,
 ): Promise<HttpExchange> {
   const start = performance.now()
   await new Promise(resolve => setTimeout(resolve, 40))
   const kw = (keyword ?? '').trim().toLowerCase()
   const filtered = demoTasks.filter(
-    t => (done === undefined || t.done === done) && (!kw || t.title.toLowerCase().includes(kw)),
+    t =>
+      (done === undefined || t.done === done) &&
+      (priority === undefined || t.priority === priority) &&
+      (!kw || t.title.toLowerCase().includes(kw)),
   )
   const safeSize = Math.min(Math.max(1, size), 50)
   const safePage = Math.max(0, page)
@@ -155,6 +159,7 @@ export async function runDemoPage(
   const totalPages = Math.max(1, Math.ceil(totalElements / safeSize))
   const params = new URLSearchParams({ page: String(safePage), size: String(safeSize) })
   if (done !== undefined) params.set('done', String(done))
+  if (priority !== undefined) params.set('priority', priority)
   if (kw) params.set('keyword', kw)
   const payload: PageResponse<Task> = { items, page: safePage, size: safeSize, totalElements, totalPages }
   return buildExchange('GET', `/api/tasks/page?${params.toString()}`, 200, null, okEnvelope(payload), start)

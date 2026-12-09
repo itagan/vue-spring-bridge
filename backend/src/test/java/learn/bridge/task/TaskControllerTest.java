@@ -165,4 +165,15 @@ class TaskControllerTest {
             .andExpect(jsonPath("$.success").value(false))
             .andExpect(jsonPath("$.error.code").value("BAD_REQUEST"));
     }
+
+    @Test
+    void combinedFiltersAndPagedPriority() throws Exception {
+        mockMvc.perform(get("/api/tasks?priority=HIGH&done=true&keyword=zzz-none"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data", hasSize(0)));
+
+        mockMvc.perform(get("/api/tasks/page?priority=HIGH&size=5"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.data.items", hasSize(1)));
+    }
 }

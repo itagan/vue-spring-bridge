@@ -2,6 +2,7 @@ package learn.bridge.common;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -59,5 +60,13 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleOptimisticLock(ObjectOptimisticLockingFailureException ex) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
             .body(ApiResponse.fail("CONFLICT", "数据已被其他请求修改，请刷新后重试"));
+    }
+
+    /** 兜底：未预期异常只记录日志，绝不把堆栈细节返回给客户端。 */
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiResponse<Void>> handleUnexpected(Exception ex) {
+        LoggerFactory.getLogger(GlobalExceptionHandler.class).error("Unhandled exception", ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+            .body(ApiResponse.fail("INTERNAL_ERROR", "服务器开小差了，请稍后重试"));
     }
 }

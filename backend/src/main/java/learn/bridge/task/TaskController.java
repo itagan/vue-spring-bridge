@@ -47,11 +47,12 @@ public class TaskController {
     @GetMapping("/page")
     public ApiResponse<PageResponse<TaskResponse>> listPage(
         @RequestParam(required = false) Boolean done,
+        @RequestParam(required = false) TaskPriority priority,
         @RequestParam(required = false) String keyword,
         @RequestParam(defaultValue = "0") int page,
         @RequestParam(defaultValue = "3") int size
     ) {
-        return ApiResponse.ok(service.listPage(done, keyword, page, size));
+        return ApiResponse.ok(service.listPage(done, priority, keyword, page, size));
     }
 
     @PostMapping

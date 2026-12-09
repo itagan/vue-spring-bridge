@@ -140,6 +140,7 @@ function masterAndNext() {
           <span>{{ item.title }}</span>
           <span style="display: inline-flex; align-items: center; gap: 0.3rem;">
             <span class="stage-badge" :class="'stage-' + item.stage">{{ item.stage }}</span>
+            <span v-if="item.advanced" class="stage-badge stage-L3" title="较为深入，初学可先跳过">高级</span>
             <span v-if="learning.isCompleted(item.id)" class="check-dot">✓</span>
           </span>
         </button>
@@ -151,6 +152,7 @@ function masterAndNext() {
         <div>
           <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
             <span class="stage-badge" :class="'stage-' + currentTopic.stage">{{ currentTopic.stage }}</span>
+            <span v-if="currentTopic.advanced" class="stage-badge stage-L3" title="较为深入，初学可先跳过">高级 · 可后学</span>
             <h2 style="margin: 0;">{{ currentTopic.title }}</h2>
           </div>
           <p>场景：{{ currentTopic.scenario }}</p>

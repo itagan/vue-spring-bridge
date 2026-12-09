@@ -4,7 +4,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.stream.Collectors;
 import learn.bridge.common.PageResponse;
 import learn.bridge.common.ResourceNotFoundException;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
@@ -29,56 +28,40 @@ public class TaskService {
         this.repository = repository;
     }
 
+    private static String normalize(String keyword) {
+        return keyword == null ? "" : keyword.strip();
+    }
+
     @Transactional(readOnly = true)
     public List<TaskResponse> list(Boolean done, TaskPriority priority, String keyword) {
-        String kw = keyword == null ? "" : keyword.strip();
-        List<TaskEntity> entities;
-        if (done == null && kw.isEmpty()) {
-            entities = repository.findAllByOrderByIdAsc();
-        } else if (done != null && kw.isEmpty()) {
-            entities = repository.findByDoneOrderByIdAsc(done);
-        } else if (done == null) {
-            entities = repository.findByTitleContainingIgnoreCaseOrderByIdAsc(kw);
-        } else {
-            entities = repository.findByDoneAndTitleContainingIgnoreCaseOrderByIdAsc(done, kw);
-        }
-        return entities.stream()
-            .filter(e -> priority == null || e.getPriority() == priority)
+        return repository.search(done, priority, normalize(keyword)).stream()
             .map(TaskResponse::from)
             .toList();
     }
 
     @Transactional(readOnly = true)
     public TaskStatsResponse stats() {
-        List<TaskEntity> all = repository.findAll();
-        long doneCount = all.stream().filter(TaskEntity::isDone).count();
+        long doneCount = repository.countByDone(true);
+        long openCount = repository.countByDone(false);
         Map<TaskPriority, Long> byPriority = new EnumMap<>(TaskPriority.class);
         for (TaskPriority p : TaskPriority.values()) {
             byPriority.put(p, 0L);
         }
-        all.stream()
-            .collect(Collectors.groupingBy(TaskEntity::getPriority, Collectors.counting()))
-            .forEach(byPriority::put);
-        return new TaskStatsResponse(all.size(), doneCount, all.size() - doneCount, Map.copyOf(byPriority));
+        for (Object[] row : repository.countGroupByPriority()) {
+            byPriority.put((TaskPriority) row[0], (Long) row[1]);
+        }
+        return new TaskStatsResponse(doneCount + openCount, doneCount, openCount, Map.copyOf(byPriority));
     }
 
     @Transactional(readOnly = true)
-    public PageResponse<TaskResponse> listPage(Boolean done, String keyword, int page, int size) {
+    public PageResponse<TaskResponse> listPage(
+        Boolean done, TaskPriority priority, String keyword, int page, int size
+    ) {
         int safePage = Math.max(0, page);
         int safeSize = Math.min(Math.max(1, size), 50);
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("id").ascending());
-        String kw = keyword == null ? "" : keyword.strip();
-        Page<TaskEntity> entityPage;
-        if (done == null && kw.isEmpty()) {
-            entityPage = repository.findAll(pageable);
-        } else if (done != null && kw.isEmpty()) {
-            entityPage = repository.findByDone(done, pageable);
-        } else if (done == null) {
-            entityPage = repository.findByTitleContainingIgnoreCase(kw, pageable);
-        } else {
-            entityPage = repository.findByDoneAndTitleContainingIgnoreCase(done, kw, pageable);
-        }
-        return PageResponse.from(entityPage.map(TaskResponse::from));
+        Page<TaskEntity> result = repository.searchPage(done, priority, normalize(keyword), pageable);
+        return PageResponse.from(result.map(TaskResponse::from));
     }
 
     @Transactional

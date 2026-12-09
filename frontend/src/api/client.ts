@@ -65,10 +65,11 @@ export const taskApi = {
     return sendLiveRequest('GET', '/api/tasks/stats')
   },
 
-  listPage(useDemo: boolean, done?: boolean, keyword?: string, page = 0, size = 3): Promise<HttpExchange> {
-    if (useDemo) return runDemoPage(done, keyword, page, size)
+  listPage(useDemo: boolean, done?: boolean, keyword?: string, page = 0, size = 3, priority?: TaskPriority): Promise<HttpExchange> {
+    if (useDemo) return runDemoPage(done, keyword, page, size, priority)
     const params = new URLSearchParams({ page: String(page), size: String(size) })
     if (done !== undefined) params.set('done', String(done))
+    if (priority !== undefined) params.set('priority', priority)
     if (keyword?.trim()) params.set('keyword', keyword.trim())
     return sendLiveRequest('GET', `/api/tasks/page?${params.toString()}`)
   },
