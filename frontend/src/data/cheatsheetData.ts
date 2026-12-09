@@ -19,6 +19,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const maxLen = 80',
     java: 'final int maxLen = 80;',
     note: '都不允许重新赋值变量本身，但对象/集合内部可变（Java List.of 除外）',
+    topicId: 'syn-var-scope',
     topic: '声明变量与作用域',
   },
   {
@@ -28,6 +29,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'let count = 0 // 推断为 number',
     java: 'var count = 0; // Java 17 局部变量强类型推断为 int',
     note: 'Java 的 var 是静态强类型推断，绝不是 JS 旧式弱类型 var！',
+    topicId: 'syn-var-scope',
     topic: '声明变量与作用域',
   },
   {
@@ -37,6 +39,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const name = input ?? "未命名"',
     java: 'var name = Objects.requireNonNullElse(input, "未命名");',
     note: 'TS 切忌对数字/布尔用 || 兜底；Java 无假值概念只认 null',
+    topicId: 'syn-nullish-default',
     topic: '默认值与空值兜底',
   },
   {
@@ -46,6 +49,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const city = user?.address?.city ?? "未知"',
     java: 'var city = Optional.ofNullable(user).map(User::address).map(Addr::city).orElse("未知");',
     note: 'Java 无 ?. 运算符，跨层可空访问用 Optional 链或显式判空',
+    topicId: 'syn-optional-chain',
     topic: '空值访问',
   },
   {
@@ -55,6 +59,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'a === b // 永远用严格相等 ===',
     java: 'Objects.equals(a, b) // 基本类型才用 ==',
     note: 'Java 对 String 或 Integer(>127) 用 == 比的是内存地址，极易出 Bug！',
+    topicId: 'syn-equality',
     topic: '相等比较（== / === / equals）',
   },
   {
@@ -64,6 +69,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'if (items.length > 0 && title?.trim())',
     java: 'if (!items.isEmpty() && title != null && !title.isBlank())',
     note: 'Java 的 if (...) 括号内必须是严格的 boolean 类型（[] 在 JS 竟是 truthy！）',
+    topicId: 'syn-truthy-falsy',
     topic: '真假值与逻辑短路（Truthy/Falsy）',
   },
   {
@@ -103,6 +109,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'title.trim() === ""',
     java: 'title.strip() / title.isBlank()',
     note: 'Java 17 strip() 与 isBlank() 能正确识别全角空格等 Unicode 空白',
+    topicId: 'syn-throw-error',
     topic: '抛出异常',
   },
   {
@@ -112,6 +119,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const n = Number.parseInt(str, 10) // 失败返 NaN',
     java: 'int n = Integer.parseInt(str); // 失败抛 NumberFormatException',
     note: 'JS 需用 Number.isNaN(n) 检查失败；Java 直接抛运行时异常',
+    topicId: 'syn-parse-convert',
     topic: '类型转换与字符串解析',
   },
   {
@@ -121,6 +129,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const cents = Math.round(price * 100) // 存整数分或 decimal.js',
     java: 'new BigDecimal("0.1").add(new BigDecimal("0.2"))',
     note: '严禁用 new BigDecimal(0.1)（浮点数已失真），必须传字符串构造！',
+    topicId: 'syn-decimal-precision',
     topic: '数字与精度',
   },
   {
@@ -151,6 +160,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const ro: readonly string[] = ["a"]; const rw = ["a"]',
     java: 'var ro = List.of("a"); var rw = new ArrayList<>(ro);',
     note: '对 Java List.of(...) 调用 add/sort 会直接抛 UnsupportedOperationException',
+    topicId: 'syn-list-mutability',
     topic: '集合创建与增删改',
   },
   {
@@ -160,6 +170,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'tasks.filter(t => t.done).map(t => t.title)',
     java: 'tasks.stream().filter(Task::done).map(Task::title).toList()',
     note: 'JS 每步立即生成新数组；Java Stream 惰性求值，在终端 toList() 一次遍历',
+    topicId: 'syn-stream-filter-map',
     topic: '筛选与映射',
   },
   {
@@ -169,6 +180,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const hit = tasks.find(t => t.id === id) // T | undefined',
     java: 'var hit = tasks.stream().filter(t -> t.id() == id).findFirst(); // Optional<T>',
     note: '后端常接 .orElseThrow(() -> new ResourceNotFoundException(id))',
+    topicId: 'syn-find-optional',
     topic: '查找单项',
   },
   {
@@ -178,6 +190,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'tasks.some(t => t.done) / tasks.every(t => t.done)',
     java: 'tasks.stream().anyMatch(Task::done) / .allMatch(Task::done)',
     note: '两者都具备短路特性：命中结果后立即停止后续遍历',
+    topicId: 'syn-loop-shortcircuit',
     topic: '循环与提前返回',
   },
   {
@@ -187,6 +200,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'items.reduce((sum, x) => sum + x.score, 0)',
     java: 'items.stream().mapToInt(Item::score).sum()',
     note: 'Java mapToInt 避免装箱开销，且空流直接返回 0',
+    topicId: 'syn-reduce-sum',
     topic: '求和归约',
   },
   {
@@ -196,6 +210,7 @@ export const cheatRows: CheatRow[] = [
     ts: '[...tasks].sort((a, b) => a.id - b.id)',
     java: 'tasks.stream().sorted(Comparator.comparingLong(Task::id)).toList()',
     note: '注意 JS 的 arr.sort() 会原地修改原数组（在 Vue props/state 上是大忌）！',
+    topicId: 'syn-sort-immutable',
     topic: '排序',
   },
   {
@@ -214,6 +229,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'map.set(k, (map.get(k) ?? 0) + 1)',
     java: 'map.merge(k, 1, Integer::sum); // 或 getOrDefault(k, 0)',
     note: '高频键值对推荐 TS Map<K,V> 与 Java HashMap<K,V>',
+    topicId: 'syn-freq-merge',
     topic: '频次统计与累加',
   },
   {
@@ -271,6 +287,7 @@ export const cheatRows: CheatRow[] = [
     ts: '结构类型：只要字段形状匹配，无需写 implements',
     java: '名义类型：类必须显式声明 implements Named 才兼容',
     note: 'TS 灵活适合 JSON 拼装；Java 严谨防止同名字段误传参',
+    topicId: 'syn-interface-structural',
     topic: '接口与结构类型',
   },
   {
@@ -319,6 +336,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'fn: (s: string) => number   // 传 s => s.length',
     java: 'Function<String, Integer> fn // 传 String::length 或 s -> s.length()',
     note: 'Java 常用四大函数式接口：Function<T,R>、Consumer<T>、Supplier<T>、Predicate<T>',
+    topicId: 'syn-higher-order-fn',
     topic: '把函数当参数传递 ↔ 函数式接口',
   },
   {
@@ -337,6 +355,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const [a, b] = await Promise.all([fetchA(), fetchB()])',
     java: 'CompletableFuture.allOf(fa, fb).join();',
     note: 'await 让出单线程不卡 UI；Java join() 会阻塞当前工作线程',
+    topicId: 'syn-parallel-all',
     topic: '并行等待',
   },
   {
@@ -366,6 +385,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const openCount = computed(() => tasks.value.filter(t => !t.done).length)',
     java: 'long openCount = repo.countByDone(false); // 按需查询或 DTO 派生方法',
     note: 'Vue computed 自动追踪依赖并缓存结果，依赖不变多次读取不重算',
+    topicId: 'syn-vue-computed',
     topic: 'computed 派生计算',
   },
   {

@@ -293,6 +293,49 @@ const quizzes: Record<string, QuizQuestion> = {
   },
 }
 
+const antiPatterns: Record<string, NonNullable<SyntaxTopic['antiPattern']>> = {
+  'syn-nullish-default': {
+    bad: 'const page = query.page || 1  // page 为 0 时被篡改！',
+    good: 'const page = query.page ?? 1  // 仅 null / undefined 才兜底',
+    reason: 'JS 的 || 会把 0、""、false 全部视为假值替换；数字与布尔兜底一律用 ??。',
+  },
+  'syn-list-mutability': {
+    bad: 'var list = List.of("A"); list.add("B"); // UnsupportedOperationException!',
+    good: 'var list = new ArrayList<>(List.of("A")); list.add("B");',
+    reason: 'Java 的 List.of(...) 返回不可变集合，增删元素必须包一层 new ArrayList<>。',
+  },
+  'syn-equality': {
+    bad: 'if (task.priority() == "HIGH") // Java 中 == 比较的是字符串引用地址！',
+    good: 'if (Objects.equals(task.priority(), "HIGH"))',
+    reason: 'Java 引用类型（String、包装类 Integer > 127）比较内容必须用 Objects.equals，避免地址比较与 NPE。',
+  },
+  'syn-sort-immutable': {
+    bad: 'return props.tasks.sort((a, b) => a.id - b.id) // 原地篡改只读 props！',
+    good: 'return [...props.tasks].sort((a, b) => a.id - b.id)',
+    reason: 'JS Array.prototype.sort 会原地修改原数组，在 Vue computed/props 中会引发副作用与报错。',
+  },
+  'syn-truthy-falsy': {
+    bad: '<ul v-if="tasks"> // 空数组 [] 在 JS 中是真值，仍会渲染空列表容器！',
+    good: '<ul v-if="tasks.length > 0">',
+    reason: 'JS 中所有对象（包括 [] 和 {}）转布尔值都是 true，判断列表非空必须检查 .length > 0。',
+  },
+  'syn-optional-orelse': {
+    bad: 'return repo.findById(id).orElse(repo.save(new Task(...))); // 查到了也会多插一条！',
+    good: 'return repo.findById(id).orElseGet(() -> repo.save(new Task(...)));',
+    reason: 'orElse 的参数会在进入方法前立刻求值；带副作用或耗时计算必须用惰性的 orElseGet(() -> ...)。',
+  },
+  'syn-slice-sublist': {
+    bad: 'var top = list.subList(0, 10); // list 不足 10 条直接越界崩掉，且修改会联动原列表',
+    good: 'var top = list.stream().limit(10).toList();',
+    reason: 'Stream 的 skip/limit 越界安全且返回独立只读列表，避免 subList 视图污染与越界异常。',
+  },
+  'syn-remove-while-iter': {
+    bad: 'for (var t : list) { if (t.done()) list.remove(t); } // ConcurrentModificationException!',
+    good: 'list.removeIf(Task::done);',
+    reason: 'Java 增强 for 循环底层迭代期间禁止直接调用集合 remove；条件删除首选 removeIf。',
+  },
+}
+
 interface RawPair {
   id: string
   stage: ContentStage
@@ -1505,6 +1548,7 @@ export const syntaxTopics: SyntaxTopic[] = rawTopics.map(item => ({
   feToBeTip: item.feToBeTip,
   beToFeTip: item.beToFeTip,
   advanced: item.advanced,
+  antiPattern: antiPatterns[item.id],
   quiz: quizzes[item.id],
 }))
 

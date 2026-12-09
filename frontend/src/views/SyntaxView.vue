@@ -229,6 +229,20 @@ function masterAndNext() {
       <div class="callout-note">
         <strong>语言差异解析：</strong>{{ currentTopic.note }}
       </div>
+      <div v-if="currentTopic.antiPattern" class="callout-warn">
+        <strong>❌ 常见误写 vs ✅ 推荐写法：</strong>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.5rem; margin-top: 0.45rem;">
+          <div style="padding: 0.45rem 0.65rem; border-radius: 7px; background: color-mix(in srgb, var(--danger, #c53030) 10%, transparent); border: 1px solid color-mix(in srgb, var(--danger, #c53030) 30%, transparent);">
+            <div style="font-size: 0.76rem; font-weight: 700; margin-bottom: 0.2rem;">❌ 容易踩坑</div>
+            <code style="font-size: 0.82rem; white-space: pre-wrap;">{{ currentTopic.antiPattern.bad }}</code>
+          </div>
+          <div style="padding: 0.45rem 0.65rem; border-radius: 7px; background: color-mix(in srgb, var(--green) 10%, transparent); border: 1px solid color-mix(in srgb, var(--green) 30%, transparent);">
+            <div style="font-size: 0.76rem; font-weight: 700; margin-bottom: 0.2rem;">✅ 推荐写法</div>
+            <code style="font-size: 0.82rem; white-space: pre-wrap;">{{ currentTopic.antiPattern.good }}</code>
+          </div>
+        </div>
+        <p style="margin: 0.4rem 0 0; font-size: 0.86rem;">{{ currentTopic.antiPattern.reason }}</p>
+      </div>
       <div v-if="currentTopic.why" class="callout-warn">
         <strong>为什么这样设计（底层原因）：</strong>{{ currentTopic.why }}
       </div>

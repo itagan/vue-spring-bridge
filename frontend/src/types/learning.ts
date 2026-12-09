@@ -36,6 +36,11 @@ export interface SyntaxTopic {
   feToBeTip?: string
   beToFeTip?: string
   advanced?: boolean
+  antiPattern?: {
+    bad: string
+    good: string
+    reason: string
+  }
   quiz?: QuizQuestion
 }
 
