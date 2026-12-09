@@ -48,6 +48,11 @@ const topicIdByTitle = computed(() => {
   return map
 })
 
+function resolveCheatTopicId(row: CheatRow): string | undefined {
+  if (row.topicId) return row.topicId
+  return row.topic ? topicIdByTitle.value.get(row.topic) : undefined
+}
+
 const onlyStarred = ref(false)
 const starredCheatCount = computed(
   () => cheatRows.filter(r => learning.isBookmarked(r.id)).length,
@@ -218,9 +223,9 @@ function formatDualPair(row: CheatRow): string {
             <td class="cheat-note-col">
               <span>{{ row.note }}</span>
               <RouterLink
-                v-if="row.topic && topicIdByTitle.get(row.topic)"
+                v-if="resolveCheatTopicId(row)"
                 class="detail-jump"
-                :to="{ path: '/syntax', query: { topic: topicIdByTitle.get(row.topic) } }"
+                :to="{ path: '/syntax', query: { topic: resolveCheatTopicId(row) } }"
               >
                 详解 →
               </RouterLink>

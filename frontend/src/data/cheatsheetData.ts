@@ -73,7 +73,17 @@ export const cheatRows: CheatRow[] = [
     ts: 'done?: boolean // undefined vs false',
     java: 'Boolean done // 包装类允许 null vs boolean 默认 false',
     note: 'Spring PATCH/DTO 中可空字段务必用包装类 Boolean / Integer / Long',
+    topicId: 'syn-json-missing',
     topic: 'JSON 字段缺失',
+  },
+  {
+    id: 'c-opt-orelseget',
+    category: '变量与空值',
+    concept: '惰性兜底计算（防提前求值）',
+    ts: 'const val = cached ?? loadDefault() // ?? 天然短路',
+    java: 'var val = opt.orElseGet(() -> loadDefault()); // 勿用 orElse(loadDefault())',
+    note: 'Java Optional.orElse 即使有值也会执行参数表达式，耗时/写库兜底务必用 orElseGet',
+    topicId: 'syn-optional-orelse',
   },
 
   // 2. 字符串与数字
@@ -120,7 +130,17 @@ export const cheatRows: CheatRow[] = [
     ts: 'new Date().toISOString()',
     java: 'Instant.now().toString()',
     note: '跨端 JSON 推荐统一传 ISO-8601 UTC 字符串（如 2026-12-06T12:00:00Z）',
+    topicId: 'syn-date-timezone',
     topic: '日期与时区',
+  },
+  {
+    id: 'c-json-serde',
+    category: '字符串与数字',
+    concept: 'JSON 序列化与反序列化',
+    ts: 'JSON.stringify(obj) / JSON.parse(raw) as unknown',
+    java: 'mapper.writeValueAsString(obj) / mapper.readValue(raw, TaskDto.class)',
+    note: 'JS JSON.stringify 会静默丢弃 undefined 字段；Java Jackson 可配 @JsonInclude 控制 null',
+    topicId: 'syn-input-validation',
   },
 
   // 3. 集合与流处理
@@ -203,7 +223,35 @@ export const cheatRows: CheatRow[] = [
     ts: 'const uniq = [...new Set(tags)]',
     java: 'var uniq = new LinkedHashSet<>(tags); // 保留首次出现顺序',
     note: 'Java HashSet 不保证顺序，需保序请用 LinkedHashSet',
+    topicId: 'syn-set-dedup',
     topic: '去重集合',
+  },
+  {
+    id: 'c-flatmap',
+    category: '集合与流处理',
+    concept: '嵌套列表扁平化展开',
+    ts: 'orders.flatMap(o => o.items)',
+    java: 'orders.stream().flatMap(o -> o.items().stream()).toList()',
+    note: 'Java Stream 的 flatMap 回调必须返回子 Stream，适合父子一对多结构拍平',
+    topicId: 'syn-flatmap',
+  },
+  {
+    id: 'c-slice',
+    category: '集合与流处理',
+    concept: '切片与安全截取（防越界/视图污染）',
+    ts: 'items.slice(offset, offset + limit)',
+    java: 'items.stream().skip(offset).limit(limit).toList()',
+    note: '避免直接用 list.subList（返回原列表视图且越界抛异常）',
+    topicId: 'syn-slice-sublist',
+  },
+  {
+    id: 'c-removeif',
+    category: '集合与流处理',
+    concept: '按条件安全删除元素',
+    ts: 'tasks = tasks.filter(t => !t.done)',
+    java: 'tasks.removeIf(Task::done); // 切勿在 for-each 里调 remove',
+    note: 'Java 增强 for 循环内直接 remove 会抛 ConcurrentModificationException',
+    topicId: 'syn-remove-while-iter',
   },
 
   // 4. 对象与类型建模
@@ -250,7 +298,17 @@ export const cheatRows: CheatRow[] = [
     ts: 'switch (p) { case "HIGH": return "高"; ... }',
     java: 'var txt = switch (p) { case HIGH -> "高"; case MEDIUM -> "中"; case LOW -> "低"; };',
     note: 'Java 17 switch -> 箭头分支无穿透（无需 break）且编译器强制穷尽 enum',
+    topicId: 'syn-branch-switch',
     topic: '条件、逻辑分支与 switch',
+  },
+  {
+    id: 'c-ts-utility',
+    category: '对象与类型建模',
+    concept: '类型派生（工具类型 ↔ 独立 DTO）',
+    ts: 'type Patch = Partial<Pick<Task, "title" | "done">>',
+    java: 'public record UpdateTaskRequest(String title, Boolean done) {}',
+    note: 'TS 用 Partial/Pick/Omit/Record 派生；Java 按接口职责拆分独立 Record 并挂 @Valid',
+    topicId: 'syn-ts-utility-types',
   },
 
   // 5. 函数、异步与异常
@@ -350,6 +408,15 @@ export const cheatRows: CheatRow[] = [
     ts: 'headers.set("Authorization", `Bearer ${token}`) + router.beforeEach',
     java: 'SecurityFilterChain (STATELESS) + @AuthenticationPrincipal User user',
     note: '前端路由守卫管页面跳转体验，后端 Filter 校验签名并提取真实 userId 防越权',
+    topicId: 'syn-jwt-bearer',
     topic: 'JWT 令牌传递与无状态鉴权',
+  },
+  {
+    id: 'c-url-params',
+    category: 'Vue ↔ Spring 工程映射',
+    concept: '安全拼接 URL 查询参数（自动编码）',
+    ts: 'new URLSearchParams({ page: "0", keyword: "Vue 3" }).toString()',
+    java: 'UriComponentsBuilder.fromPath("/api/tasks").queryParam("keyword", "Vue 3").toUriString()',
+    note: '切勿手拼 "?keyword=" + kw（遇到 & / # / 中文会破坏 URL），统一交给标准构建器编码',
   },
 ]

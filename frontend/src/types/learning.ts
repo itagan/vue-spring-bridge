@@ -120,7 +120,9 @@ export interface CheatRow {
   ts: string
   java: string
   note?: string
-  /** 语法卡标题，用于跳转详解 */
+  /** 优先使用的稳定语法卡语义 ID（如 syn-flatmap） */
+  topicId?: string
+  /** 兼容旧版：按语法卡标题匹配跳转详解 */
   topic?: string
 }
 

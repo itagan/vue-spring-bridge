@@ -144,4 +144,62 @@ f.join();`,
     insight:
       'Vue 3 的 DOM 异步批量更新（nextTick）正是建立在 Promise 微任务队列之上：你在同步函数里连改 100 次 count.value++，组件只会在同步代码跑完后的微任务阶段重绘 1 次！',
   },
+  {
+    id: 'exp-foreach-async',
+    title: '7. 异步遍历大坑：forEach 里写 async/await 根本不等待！',
+    badge: '高频 Bug',
+    question: '为什么在 Array.forEach 里 await 异步任务，“全部完成”竟然最先打印出来？改用 for...of 对比看看！',
+    jsCode: `const delay = (ms, label) => new Promise(r => setTimeout(() => r(label), ms))
+const badLog = []
+
+// 陷阱：forEach 不会等待 async 回调返回的 Promise！
+;[30, 10].forEach(async (ms, i) => {
+  badLog.push(await delay(ms, "任务" + i))
+})
+badLog.push("forEach 后立刻执行（其实任务还没跑完！）")
+
+await delay(50, "wait")
+console.log("forEach 结果 =>", badLog)
+
+// 正确串行写法：使用 for...of（需要并发时用 Promise.all + map）
+const goodLog = []
+for (const [i, ms] of [30, 10].entries()) {
+  goodLog.push(await delay(ms, "任务" + i))
+}
+goodLog.push("for...of 真正全部完成后执行")
+console.log("for...of 结果 =>", goodLog)`,
+    javaCode: `// Java 的普通 for 循环天然按顺序同步等待；并发则显式用 CompletableFuture.allOf：
+var log = new ArrayList<String>();
+for (int i = 0; i < 2; i++) {
+    log.add("任务" + i);
+}
+log.add("全部完成后执行");
+System.out.println("Java 顺序执行 => " + log);`,
+    javaExpectedOutput: 'Java 顺序执行 => [任务0, 任务1, 全部完成后执行]',
+    insight:
+      'Array.prototype.forEach 忽略回调返回值，根本不认识 Promise！需要按顺序串行等待请用 for...of；需要并发等待全部结束请用 await Promise.all(list.map(async ...))。',
+  },
+  {
+    id: 'exp-json-stringify',
+    title: '8. JSON 序列化暗坑：undefined 静默消失、NaN 变成 null',
+    badge: '联调必考',
+    question: '前端发 PATCH 请求时，对象里的 undefined、null 和 NaN 经过 JSON.stringify 后会变成什么？运行查看真实报文！',
+    jsCode: `const payload = {
+  title: "联调任务",
+  priority: undefined, // 会被 JSON.stringify 直接删掉！
+  dueNote: null,       // 保留为 null
+  estimate: NaN,       // 会被静默转为 null！
+}
+
+const rawJson = JSON.stringify(payload)
+console.log("实际发给后端的 JSON =>", rawJson)
+console.log("是否包含 priority 键 =>", rawJson.includes("priority"))`,
+    javaCode: `// Java Jackson 默认会序列化 null 字段（除非类或全局标注 @JsonInclude(NON_NULL)）
+// 且 Java 的 Record/DTO 没有 undefined 概念，未传与显式 null 在反序列化后都是 null（除非用 JsonNode）
+record Patch(String title, String priority, String dueNote) {}
+System.out.println("Jackson 默认保留 null 字段，需区分未传与 null 时用 JsonNode.has()");`,
+    javaExpectedOutput: 'Jackson 默认保留 null 字段，需区分未传与 null 时用 JsonNode.has()',
+    insight:
+      '这正好解释了 PATCH 联调的经典约定：前端把不想修改的字段设为 undefined（序列化时自动省略），把想清空的字段显式设为 null；同时切忌把 NaN/Infinity 放进 JSON（会被静默转成 null）。',
+  },
 ]
