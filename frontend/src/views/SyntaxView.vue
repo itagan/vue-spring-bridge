@@ -16,9 +16,13 @@ const query = ref('')
 const useTypeScript = ref(true)
 const onlyUnmastered = ref(false)
 const onlyBookmarked = ref(false)
+const hideAdvanced = ref(false)
 
 const bookmarkedTopicCount = computed(
   () => syntaxTopics.filter(t => learning.isBookmarked(t.id)).length,
+)
+const advancedTopicCount = computed(
+  () => syntaxTopics.filter(t => t.advanced).length,
 )
 
 function selectTopic(id: string) {
@@ -34,6 +38,7 @@ const groupedTopics = computed(() => {
         t =>
           t.group === group &&
           (learning.stageFilter === 'all' || t.stage === learning.stageFilter) &&
+          (!hideAdvanced.value || !t.advanced) &&
           (!onlyUnmastered.value || !learning.isCompleted(t.id)) &&
           (!onlyBookmarked.value || learning.isBookmarked(t.id)) &&
           (!term ||
@@ -126,6 +131,15 @@ function masterAndNext() {
           ★ 收藏 ({{ bookmarkedTopicCount }})
         </button>
       </div>
+      <button
+        v-if="advancedTopicCount > 0"
+        type="button"
+        style="width: 100%; font-size: 0.78rem; padding: 0.32rem 0.45rem; margin-bottom: 0.45rem;"
+        :aria-pressed="hideAdvanced"
+        @click="hideAdvanced = !hideAdvanced"
+      >
+        {{ hideAdvanced ? `✓ 已隐藏 ${advancedTopicCount} 张高级卡` : `聚焦日常高频（隐藏 ${advancedTopicCount} 张高级卡）` }}
+      </button>
 
       <div v-for="section in groupedTopics" :key="section.group">
         <div class="sidebar-group-title">{{ section.group }}</div>
