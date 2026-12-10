@@ -191,7 +191,7 @@ export const springTreeNodes: EngTreeNode[] = [
     match: ['deps-cache'],
   },
   {
-    name: 'target/task-api-0.5.0.jar',
+    name: 'target/task-api-0.6.0.jar',
     depth: 1,
     kind: 'external',
     note: 'mvn package 生成的可独立运行 Fat JAR（内含业务字节码 + Tomcat + 依赖）',
@@ -469,7 +469,7 @@ public class BridgeApplication {
       {
         dimension: '构建产物形态',
         vueSide: 'dist/ 目录：index.html + 带内容哈希的 assets/index-xxx.js（天然支持浏览器强缓存，发版改哈希即更新）。',
-        springSide: 'target/task-api-0.5.0.jar（约几十 MB 的单一可执行 Fat JAR，内嵌 Tomcat 与全部运行依赖）。',
+        springSide: 'target/task-api-0.6.0.jar（约几十 MB 的单一可执行 Fat JAR，内嵌 Tomcat 与全部运行依赖）。',
         takeaway: '前端生产环境不需要安装 Node.js 或 Vite（纯静态托管）；后端生产环境只需 JRE 17 无需完整 JDK 与 Maven。',
       },
       {
