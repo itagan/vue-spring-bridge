@@ -1,6 +1,5 @@
 package learn.bridge.task;
 
-import jakarta.persistence.EntityManagerFactory;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -14,8 +13,6 @@ import learn.bridge.task.TaskDto.TaskStatsResponse;
 import learn.bridge.task.TaskDto.TaskWithSubtasks;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
 import learn.bridge.util.Titles;
-import org.hibernate.SessionFactory;
-import org.hibernate.stat.Statistics;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
@@ -30,11 +27,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskService {
 
     private final TaskRepository repository;
-    private final EntityManagerFactory entityManagerFactory;
 
-    public TaskService(TaskRepository repository, EntityManagerFactory entityManagerFactory) {
+    public TaskService(TaskRepository repository) {
         this.repository = repository;
-        this.entityManagerFactory = entityManagerFactory;
     }
 
     private static String normalize(String keyword) {
@@ -76,25 +71,23 @@ public class TaskService {
 
     @Transactional(readOnly = true)
     public NPlusOneReport inspectNPlusOne(boolean useFetchJoin) {
-        SessionFactory sessionFactory = entityManagerFactory.unwrap(SessionFactory.class);
-        Statistics stats = sessionFactory.getStatistics();
-        stats.setStatisticsEnabled(true);
-        stats.clear();
+        SqlStatementCounter.CountedResult<List<TaskWithSubtasks>> counted = SqlStatementCounter.count(() -> {
+            List<TaskEntity> entities = useFetchJoin
+                ? repository.findAllWithSubtasks()
+                : repository.findAll(Sort.by("id").ascending());
 
-        List<TaskEntity> entities = useFetchJoin
-            ? repository.findAllWithSubtasks()
-            : repository.findAll(Sort.by("id").ascending());
+            return entities.stream()
+                .map(t -> new TaskWithSubtasks(
+                    t.getId(),
+                    t.getTitle(),
+                    t.getPriority(),
+                    t.getSubtasks().stream().map(TaskSubtaskEntity::getTitle).toList()
+                ))
+                .toList();
+        });
 
-        List<TaskWithSubtasks> rows = entities.stream()
-            .map(t -> new TaskWithSubtasks(
-                t.getId(),
-                t.getTitle(),
-                t.getPriority(),
-                t.getSubtasks().stream().map(TaskSubtaskEntity::getTitle).toList()
-            ))
-            .toList();
-
-        long sqlCount = stats.getPrepareStatementCount();
+        List<TaskWithSubtasks> rows = counted.value();
+        long sqlCount = counted.sqlCount();
         String mode = useFetchJoin ? "fetch-join" : "naive";
         String summary = useFetchJoin
             ? "使用 LEFT JOIN FETCH 一次性加载主表与子任务，共执行 " + sqlCount + " 条 SQL"

@@ -2,6 +2,9 @@ package learn.bridge.task;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -10,6 +13,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -253,5 +266,93 @@ class TaskControllerTest {
             .andExpect(jsonPath("$.data.sqlCount").value(1))
             .andExpect(jsonPath("$.data.tasks", hasSize(3)))
             .andExpect(jsonPath("$.data.tasks[0].subtasks", hasSize(2)));
+    }
+
+    @Test
+    void concurrentNPlusOneAndFetchJoinRequestsKeepIsolatedSqlCounts() throws Exception {
+        int poolSize = 8;
+        int totalRequests = 24;
+        ExecutorService pool = Executors.newFixedThreadPool(poolSize);
+        CountDownLatch ready = new CountDownLatch(poolSize);
+        CountDownLatch start = new CountDownLatch(1);
+        JsonMapper mapper = JsonMapper.builder().build();
+
+        try {
+            List<Future<Void>> futures = new ArrayList<>();
+            for (int i = 0; i < totalRequests; i++) {
+                final boolean fetchJoin = (i % 2 == 1);
+                final String mode = fetchJoin ? "fetch-join" : "naive";
+                final boolean gated = (i < poolSize);
+                Callable<Void> task = () -> {
+                    if (gated) {
+                        ready.countDown();
+                        if (!start.await(5, TimeUnit.SECONDS)) {
+                            throw new IllegalStateException("Concurrent test start latch timed out");
+                        }
+                    }
+                    var result = mockMvc.perform(get("/api/tasks/n-plus-one?mode=" + mode))
+                        .andExpect(status().isOk())
+                        .andExpect(jsonPath("$.success").value(true))
+                        .andReturn();
+
+                    String headerCount = result.getResponse().getHeader("X-Sql-Count");
+                    JsonNode data = mapper.readTree(result.getResponse().getContentAsString()).path("data");
+                    int taskCount = data.path("taskCount").asInt();
+                    long sqlCount = data.path("sqlCount").asLong();
+                    long expectedSqlCount = fetchJoin ? 1L : 1L + taskCount;
+
+                    assertEquals(mode, data.path("mode").asText());
+                    assertEquals(expectedSqlCount, sqlCount);
+                    assertEquals(String.valueOf(expectedSqlCount), headerCount);
+                    assertFalse(SqlStatementCounter.hasActiveCounter());
+                    return null;
+                };
+                futures.add(pool.submit(task));
+            }
+
+            if (!ready.await(5, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Worker threads did not become ready in time");
+            }
+            start.countDown();
+
+            for (Future<Void> future : futures) {
+                future.get(15, TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+            pool.awaitTermination(5, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void sqlStatementCounterCleansUpAfterExceptionAndThreadReuse() throws Exception {
+        ExecutorService singleThread = Executors.newSingleThreadExecutor();
+        SqlStatementCounter inspector = new SqlStatementCounter();
+        try {
+            singleThread.submit(() -> {
+                assertThrows(IllegalStateException.class, () -> SqlStatementCounter.count(() -> {
+                    inspector.inspect("select 1");
+                    inspector.inspect("select 2");
+                    throw new IllegalStateException("simulated failure");
+                }));
+                assertFalse(SqlStatementCounter.hasActiveCounter());
+            }).get(5, TimeUnit.SECONDS);
+
+            SqlStatementCounter.CountedResult<String> reused = singleThread.submit(() -> {
+                assertFalse(SqlStatementCounter.hasActiveCounter());
+                SqlStatementCounter.CountedResult<String> res = SqlStatementCounter.count(() -> {
+                    inspector.inspect("select 3");
+                    return "ok";
+                });
+                assertFalse(SqlStatementCounter.hasActiveCounter());
+                return res;
+            }).get(5, TimeUnit.SECONDS);
+
+            assertEquals("ok", reused.value());
+            assertEquals(1L, reused.sqlCount());
+        } finally {
+            singleThread.shutdownNow();
+            singleThread.awaitTermination(5, TimeUnit.SECONDS);
+        }
     }
 }
