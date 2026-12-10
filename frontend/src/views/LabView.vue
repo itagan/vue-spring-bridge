@@ -15,16 +15,31 @@ const learning = useLearningStore()
 const activeStageId = ref(pipelineStages[0].id)
 const inspectedExchange = ref<HttpExchange | null>(null)
 
+const activeExchange = computed(() => inspectedExchange.value ?? store.lastExchange)
+const pipelineFlow = computed(() => resolvePipelineFlow(activeExchange.value))
+
 const activeStage = computed(
   () => pipelineStages.find(s => s.id === activeStageId.value) ?? pipelineStages[0],
 )
-const stageFile = computed(() => findProjectFile(activeStage.value.fileId))
-const stageFocusLine = computed(() =>
-  findLineNumber(stageFile.value.source, activeStage.value.focusMarker),
+const isAuthFilterInspect = computed(
+  () => activeStage.value.id === 'stage-filter' && Boolean(activeExchange.value?.url.includes('/admin/audit')),
 )
-
-const activeExchange = computed(() => inspectedExchange.value ?? store.lastExchange)
-const pipelineFlow = computed(() => resolvePipelineFlow(activeExchange.value))
+const stageFile = computed(() =>
+  findProjectFile(isAuthFilterInspect.value ? 'be-auth-filter' : activeStage.value.fileId),
+)
+const stageFocusLine = computed(() => {
+  if (isAuthFilterInspect.value) {
+    const status = activeExchange.value?.status
+    const marker =
+      status === 401
+        ? 'SC_UNAUTHORIZED'
+        : status === 403
+          ? 'SC_FORBIDDEN'
+          : 'ADMIN_TOKEN.equals'
+    return findLineNumber(stageFile.value.source, marker)
+  }
+  return findLineNumber(stageFile.value.source, activeStage.value.focusMarker)
+})
 
 watch(
   () => pipelineFlow.value.interceptedStageId,

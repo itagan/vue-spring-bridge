@@ -91,6 +91,16 @@ export const debugPlaybook = [
     fix: '检查前端 TS 联合类型是否与后端 Java enum（LOW/MEDIUM/HIGH）一致。',
   },
   {
+    code: '401 UNAUTHORIZED',
+    cause: '未携带 Authorization: Bearer Token，或令牌无效/已过期，被 Servlet Filter 短路拦截',
+    fix: '检查请求封装层是否注入了有效 Authorization 请求头，或在收到 401 时统一跳转登录页。',
+  },
+  {
+    code: '403 FORBIDDEN',
+    cause: '已通过身份认证（如 USER 角色），但缺少访问管理员接口所需的 ADMIN 权限',
+    fix: '核对令牌角色声明与接口权限配置；注意 401 是“未登录”，403 是“没权限”，切勿混用。',
+  },
+  {
     code: '404 NOT_FOUND',
     cause: 'URL 路径写错、后端未加 /api 前缀，或目标 ID 已被删除',
     fix: '先看 Network 请求 URL 是否命中 @RequestMapping，再确认数据库是否存在该记录。',

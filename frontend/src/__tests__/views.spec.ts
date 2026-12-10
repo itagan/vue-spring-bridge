@@ -5,12 +5,13 @@ import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
 import { externalResources, vue3MinorMilestones } from '@/data/externalResources'
 import { playgroundExperiments } from '@/data/playgroundPresets'
+import { findLineNumber, findProjectFile } from '@/data/projectFiles'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { runDemoAdminAudit } from '@/api/demoApi'
 import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
 import { generateContractFromJson } from '@/utils/contractGenerator'
-import { buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
+import { buildCurlCommand, buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
 import CheatsheetView from '@/views/CheatsheetView.vue'
 import ContractGenView from '@/views/ContractGenView.vue'
 import EngineeringView from '@/views/EngineeringView.vue'
@@ -272,5 +273,14 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(flow200.interceptedStageId).toBeUndefined()
     expect(flow200.states['stage-jpa']).toBe('passed')
     expect(buildExecutionTrace(ex200).beSteps.join(' ')).toContain('DemoAuthFilter')
+
+    const curlAdmin = buildCurlCommand(ex200)
+    expect(curlAdmin).toContain('curl -i -X GET "http://localhost:8080/api/tasks/admin/audit"')
+    expect(curlAdmin).toContain('-H "Authorization: Bearer demo-admin-token"')
+
+    const authFilterFile = findProjectFile('be-auth-filter')
+    expect(authFilterFile.path).toContain('DemoAuthFilter.java')
+    expect(findLineNumber(authFilterFile.source, 'SC_UNAUTHORIZED')).toBeGreaterThan(0)
+    expect(findLineNumber(authFilterFile.source, 'SC_FORBIDDEN')).toBeGreaterThan(0)
   })
 })

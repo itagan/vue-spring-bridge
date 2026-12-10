@@ -246,3 +246,21 @@ export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
     sql: 'DELETE FROM tasks WHERE id = ?;',
   }
 }
+
+/**
+ * Generates an equivalent copy-pasteable curl command for any recorded HttpExchange.
+ */
+export function buildCurlCommand(ex: HttpExchange, baseUrl = 'http://localhost:8080'): string {
+  const parts: string[] = [`curl -i -X ${ex.method} "${baseUrl}${ex.url}"`]
+  if (ex.requestHeaders) {
+    for (const [k, v] of Object.entries(ex.requestHeaders)) {
+      parts.push(`-H "${k}: ${v}"`)
+    }
+  }
+  if (ex.requestBody !== null && ex.requestBody !== undefined) {
+    parts.push('-H "Content-Type: application/json"')
+    const payload = JSON.stringify(ex.requestBody).replace(/'/g, "'\\''")
+    parts.push(`-d '${payload}'`)
+  }
+  return parts.join(' \\\n  ')
+}

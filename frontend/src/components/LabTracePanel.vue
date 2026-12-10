@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { debugPlaybook } from '@/data/guideMeta'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
 import type { HttpExchange } from '@/types/task'
-import { buildExecutionTrace } from '@/utils/executionTrace'
+import { buildCurlCommand, buildExecutionTrace } from '@/utils/executionTrace'
 import CodeBlock from '@/components/CodeBlock.vue'
 
 const props = defineProps<{
@@ -22,10 +22,23 @@ const shownExchange = computed(() => props.inspectedExchange ?? store.lastExchan
 const executionTrace = computed(() =>
   shownExchange.value ? buildExecutionTrace(shownExchange.value) : null,
 )
+const copiedCurl = ref(false)
 
 function formatJson(value: unknown): string {
   if (value === null || value === undefined) return '无正文'
   return JSON.stringify(value, null, 2)
+}
+
+async function copyCurl() {
+  if (!shownExchange.value) return
+  const cmd = buildCurlCommand(shownExchange.value)
+  try {
+    await navigator.clipboard.writeText(cmd)
+    copiedCurl.value = true
+    setTimeout(() => { copiedCurl.value = false }, 1500)
+  } catch {
+    // Ignore clipboard errors in restricted environments
+  }
 }
 </script>
 
@@ -48,9 +61,19 @@ function formatJson(value: unknown): string {
 
     <div v-if="shownExchange" class="dual-grid" style="margin-top: 1rem;">
       <div class="dual-col">
-        <span class="side-badge">
-          请求报文 · {{ shownExchange.method }} {{ shownExchange.url }}
-        </span>
+        <div class="request-head-row">
+          <span class="side-badge">
+            请求报文 · {{ shownExchange.method }} {{ shownExchange.url }}
+          </span>
+          <button type="button" class="btn-ghost btn-curl" @click="copyCurl">
+            {{ copiedCurl ? '✓ 已复制 curl' : '📋 复制 curl' }}
+          </button>
+        </div>
+        <div v-if="shownExchange.requestHeaders" class="header-preview">
+          <span v-for="(val, key) in shownExchange.requestHeaders" :key="key">
+            <strong>{{ key }}:</strong> <code>{{ val }}</code>
+          </span>
+        </div>
         <CodeBlock
           :source="formatJson(shownExchange.requestBody)"
           language="json"
@@ -124,6 +147,31 @@ function formatJson(value: unknown): string {
 </template>
 
 <style scoped>
+.request-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.btn-curl {
+  font-size: 0.78rem;
+  padding: 0.2rem 0.55rem;
+}
+
+.header-preview {
+  margin: 0.35rem 0 0.45rem;
+  padding: 0.38rem 0.65rem;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 0.8rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
 .trace-list {
   list-style: none;
   margin: 0.45rem 0 0;

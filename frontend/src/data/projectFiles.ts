@@ -20,6 +20,7 @@ import beApiResponse from '../../../backend/src/main/java/learn/bridge/common/Ap
 import bePageResponse from '../../../backend/src/main/java/learn/bridge/common/PageResponse.java?raw'
 import beAdvice from '../../../backend/src/main/java/learn/bridge/common/GlobalExceptionHandler.java?raw'
 import beFilter from '../../../backend/src/main/java/learn/bridge/common/RequestTraceFilter.java?raw'
+import beAuthFilter from '../../../backend/src/main/java/learn/bridge/common/DemoAuthFilter.java?raw'
 import beEntity from '../../../backend/src/main/java/learn/bridge/task/TaskEntity.java?raw'
 import beDto from '../../../backend/src/main/java/learn/bridge/task/TaskDto.java?raw'
 import beRepo from '../../../backend/src/main/java/learn/bridge/task/TaskRepository.java?raw'
@@ -164,6 +165,14 @@ export const projectFiles: ProjectFileItem[] = [
     role: 'Servlet Filter：注入 X-Request-Id 与 X-Duration-Ms',
     language: 'java',
     source: beFilter,
+  },
+  {
+    id: 'be-auth-filter',
+    side: 'spring',
+    path: 'backend/src/main/java/learn/bridge/common/DemoAuthFilter.java',
+    role: 'Servlet Filter：Bearer Token 认证与角色鉴权（401 / 403 短路拦截）',
+    language: 'java',
+    source: beAuthFilter,
   },
   {
     id: 'be-response',
