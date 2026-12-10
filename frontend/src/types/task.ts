@@ -59,6 +59,7 @@ export interface HttpExchange {
   mode: 'live' | 'demo'
   requestId: string
   durationMs: number
+  cacheStatus?: 'HIT' | 'MISS'
   requestHeaders?: Record<string, string>
   requestBody: unknown | null
   responseBody: unknown | null

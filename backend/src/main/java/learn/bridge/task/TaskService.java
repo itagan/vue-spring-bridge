@@ -11,6 +11,8 @@ import learn.bridge.task.TaskDto.TaskResponse;
 import learn.bridge.task.TaskDto.TaskStatsResponse;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
 import learn.bridge.util.Titles;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -39,6 +41,7 @@ public class TaskService {
             .toList();
     }
 
+    @Cacheable(cacheNames = "taskStats", key = "'all'")
     @Transactional(readOnly = true)
     public TaskStatsResponse stats() {
         long doneCount = repository.countByDone(true);
@@ -64,6 +67,7 @@ public class TaskService {
         return PageResponse.from(result.map(TaskResponse::from));
     }
 
+    @CacheEvict(cacheNames = "taskStats", allEntries = true)
     @Transactional
     public TaskResponse create(CreateTaskRequest input) {
         String cleaned = Titles.cleanTitle(input.title());
@@ -74,6 +78,7 @@ public class TaskService {
         return TaskResponse.from(repository.save(entity));
     }
 
+    @CacheEvict(cacheNames = "taskStats", allEntries = true)
     @Transactional
     public TaskResponse update(long id, UpdateTaskRequest input) {
         if (input.title() == null && input.done() == null && input.priority() == null) {
@@ -102,6 +107,7 @@ public class TaskService {
         return TaskResponse.from(repository.saveAndFlush(entity));
     }
 
+    @CacheEvict(cacheNames = "taskStats", allEntries = true)
     @Transactional
     public void delete(long id) {
         if (!repository.existsById(id)) {

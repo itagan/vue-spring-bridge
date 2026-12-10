@@ -11,6 +11,7 @@ import type {
 } from '@/types/task'
 
 let nextId = 4
+let cachedDemoStats: TaskStats | null = null
 let demoTasks: Task[] = [
   {
     id: 1,
@@ -121,7 +122,13 @@ export async function runDemoList(
 
 export async function runDemoStats(): Promise<HttpExchange> {
   const start = performance.now()
-  await new Promise(resolve => setTimeout(resolve, 35))
+  await new Promise(resolve => setTimeout(resolve, cachedDemoStats ? 8 : 35))
+  if (cachedDemoStats) {
+    return {
+      ...buildExchange('GET', '/api/tasks/stats', 200, null, okEnvelope(cachedDemoStats), start),
+      cacheStatus: 'HIT',
+    }
+  }
   const doneCount = demoTasks.filter(t => t.done).length
   const byPriority: Record<TaskPriority, number> = { LOW: 0, MEDIUM: 0, HIGH: 0 }
   for (const t of demoTasks) {
@@ -133,7 +140,11 @@ export async function runDemoStats(): Promise<HttpExchange> {
     openCount: demoTasks.length - doneCount,
     byPriority,
   }
-  return buildExchange('GET', '/api/tasks/stats', 200, null, okEnvelope(stats), start)
+  cachedDemoStats = stats
+  return {
+    ...buildExchange('GET', '/api/tasks/stats', 200, null, okEnvelope(stats), start),
+    cacheStatus: 'MISS',
+  }
 }
 
 export async function runDemoPage(
@@ -211,6 +222,7 @@ export async function runDemoCreate(input: CreateTaskRequest): Promise<HttpExcha
     version: 0,
   }
   demoTasks.push(created)
+  cachedDemoStats = null
   return buildExchange('POST', '/api/tasks', 201, input, okEnvelope(created), start)
 }
 
@@ -275,6 +287,7 @@ export async function runDemoUpdate(id: number, input: UpdateTaskRequest): Promi
     version: current.version + 1,
   }
   demoTasks[index] = updated
+  cachedDemoStats = null
   return buildExchange('PATCH', url, 200, input, okEnvelope(updated), start)
 }
 
@@ -294,6 +307,7 @@ export async function runDemoDelete(id: number): Promise<HttpExchange> {
     )
   }
   demoTasks.splice(index, 1)
+  cachedDemoStats = null
   return buildExchange('DELETE', url, 204, null, null, start)
 }
 

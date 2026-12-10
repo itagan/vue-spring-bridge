@@ -216,7 +216,7 @@ describe('buildExecutionTrace & useTaskStore', () => {
     await taskStore.fetchStats()
     expect(taskStore.lastExchange?.url).toBe('/api/tasks/stats')
     expect(taskStore.stats?.total).toBeGreaterThanOrEqual(4)
-    expect(buildExecutionTrace(taskStore.lastExchange!).sql).toContain('groupingBy')
+    expect(buildExecutionTrace(taskStore.lastExchange!).sql).toContain('GROUP BY priority')
   })
 })
 

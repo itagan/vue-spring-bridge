@@ -40,6 +40,7 @@ async function sendLiveRequest(
     }
   }
   const durationHeader = response.headers.get('X-Duration-Ms')
+  const cacheHeader = response.headers.get('X-Cache')
   return {
     method,
     url,
@@ -48,6 +49,7 @@ async function sendLiveRequest(
     mode: 'live',
     requestId: response.headers.get('X-Request-Id') || 'local',
     durationMs: durationHeader ? Number(durationHeader) : Math.round(performance.now() - start),
+    cacheStatus: cacheHeader === 'HIT' || cacheHeader === 'MISS' ? cacheHeader : undefined,
     requestHeaders: extraHeaders,
     requestBody: body ?? null,
     responseBody,

@@ -176,15 +176,27 @@ export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
       }
     }
     if (ex.url.includes('/stats')) {
+      if (ex.cacheStatus === 'HIT') {
+        return {
+          feSteps,
+          beSteps: [
+            '1. RequestTraceFilter 注入 X-Request-Id',
+            '2. TaskController.stats 检查 taskStats 缓存已存在，写入响应头 X-Cache: HIT',
+            '3. Spring AOP @Cacheable("taskStats") 直接返回内存缓存，跳过 Service 方法体与数据库查询',
+            '4. 返回 HTTP 200 ApiResponse 统计快照（显著降低 DB 压力）',
+          ],
+          sql: '-- @Cacheable 命中内存缓存（X-Cache: HIT），未执行 SQL 查询\n-- 写操作（POST/PATCH/DELETE）触发 @CacheEvict 自动清空缓存',
+        }
+      }
       return {
         feSteps,
         beSteps: [
           '1. RequestTraceFilter 注入 X-Request-Id',
-          '2. TaskController.stats → TaskService.stats (@Transactional(readOnly = true))',
-          '3. Java 17 Stream + Collectors.groupingBy(TaskEntity::getPriority, counting()) 聚合',
+          '2. TaskController.stats 检查缓存未命中，写入响应头 X-Cache: MISS',
+          '3. TaskService.stats (@Cacheable + @Transactional(readOnly = true)) 执行聚合查询并写入 taskStats 缓存',
           '4. 封装不可变 record TaskStatsResponse 并返回 HTTP 200 ApiResponse',
         ],
-        sql: 'SELECT id, title, done, priority, created_at, version FROM tasks;\n-- Service 层通过 EnumMap + Stream groupingBy 完成内存聚合统计',
+        sql: 'SELECT COUNT(*) FROM tasks WHERE done = ?;\nSELECT priority, COUNT(*) FROM tasks GROUP BY priority;\n-- 结果已写入 Spring Cache (taskStats)，再次点击统计将触发 X-Cache: HIT',
       }
     }
     const isPaged = ex.url.includes('/page')

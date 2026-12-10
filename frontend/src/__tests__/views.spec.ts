@@ -8,7 +8,7 @@ import { playgroundExperiments } from '@/data/playgroundPresets'
 import { findLineNumber, findProjectFile } from '@/data/projectFiles'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
-import { runDemoAdminAudit } from '@/api/demoApi'
+import { runDemoAdminAudit, runDemoCreate, runDemoDelete, runDemoStats } from '@/api/demoApi'
 import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
 import { generateContractFromJson } from '@/utils/contractGenerator'
 import { buildCurlCommand, buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
@@ -303,5 +303,22 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(wrapper.text()).toContain('我的收藏与错题速览')
     expect(wrapper.text()).toContain('去复习错题本 (1 题)')
     expect(wrapper.text()).toContain('optional-orelse')
+  })
+
+  it('simulates @Cacheable HIT/MISS and @CacheEvict on write in demoApi stats', async () => {
+    const created = await runDemoCreate({ title: '缓存测试任务', priority: 'LOW' })
+    const createdId = (created.responseBody as { data: { id: number } }).data.id
+
+    const miss1 = await runDemoStats()
+    expect(miss1.cacheStatus).toBe('MISS')
+    expect(buildExecutionTrace(miss1).sql).toContain('GROUP BY priority')
+
+    const hit = await runDemoStats()
+    expect(hit.cacheStatus).toBe('HIT')
+    expect(buildExecutionTrace(hit).sql).toContain('X-Cache: HIT')
+
+    await runDemoDelete(createdId)
+    const miss2 = await runDemoStats()
+    expect(miss2.cacheStatus).toBe('MISS')
   })
 })

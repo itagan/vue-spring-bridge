@@ -1,6 +1,7 @@
 package learn.bridge.task;
 
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import java.time.Instant;
 import java.util.List;
@@ -11,6 +12,8 @@ import learn.bridge.task.TaskDto.CreateTaskRequest;
 import learn.bridge.task.TaskDto.TaskResponse;
 import learn.bridge.task.TaskDto.TaskStatsResponse;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
+import org.springframework.cache.Cache;
+import org.springframework.cache.CacheManager;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -28,9 +31,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class TaskController {
 
     private final TaskService service;
+    private final CacheManager cacheManager;
 
-    public TaskController(TaskService service) {
+    public TaskController(TaskService service, CacheManager cacheManager) {
         this.service = service;
+        this.cacheManager = cacheManager;
     }
 
     @GetMapping
@@ -43,7 +48,10 @@ public class TaskController {
     }
 
     @GetMapping("/stats")
-    public ApiResponse<TaskStatsResponse> stats() {
+    public ApiResponse<TaskStatsResponse> stats(HttpServletResponse response) {
+        Cache cache = cacheManager.getCache("taskStats");
+        boolean hit = cache != null && cache.get("all") != null;
+        response.setHeader("X-Cache", hit ? "HIT" : "MISS");
         return ApiResponse.ok(service.stats());
     }
 

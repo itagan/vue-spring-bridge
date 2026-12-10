@@ -199,4 +199,36 @@ class TaskControllerTest {
             .andExpect(jsonPath("$.data.role").value("ADMIN"))
             .andExpect(jsonPath("$.data.totalTasks").value(3));
     }
+
+    @Test
+    void statsCachingMissHitAndEvictOnWrite() throws Exception {
+        String createdJson = mockMvc.perform(post("/api/tasks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"验证缓存失效\",\"priority\":\"LOW\"}"))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+        long id = com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+            .readTree(createdJson).path("data").path("id").asLong();
+
+        mockMvc.perform(get("/api/tasks/stats"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Cache", "MISS"))
+            .andExpect(jsonPath("$.data.total").value(4));
+
+        mockMvc.perform(get("/api/tasks/stats"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Cache", "HIT"))
+            .andExpect(jsonPath("$.data.total").value(4));
+
+        mockMvc.perform(delete("/api/tasks/" + id))
+            .andExpect(status().isNoContent());
+
+        mockMvc.perform(get("/api/tasks/stats"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Cache", "MISS"))
+            .andExpect(jsonPath("$.data.total").value(3));
+    }
 }
