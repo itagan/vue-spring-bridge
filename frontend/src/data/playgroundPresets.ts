@@ -202,4 +202,56 @@ System.out.println("Jackson 默认保留 null 字段，需区分未传与 null �
     insight:
       '这正好解释了 PATCH 联调的经典约定：前端把不想修改的字段设为 undefined（序列化时自动省略），把想清空的字段显式设为 null；同时切忌把 NaN/Infinity 放进 JSON（会被静默转成 null）。',
   },
+  {
+    id: 'exp-promise-allsettled',
+    title: '9. 并发容错：Promise.all 一损俱损 vs allSettled 局部降级',
+    badge: '并发实战',
+    question: '当首页同时拉取「核心任务」与「非核心公告」时，如果公告接口超时报错，两种并发聚合表现有何不同？运行对比！',
+    jsCode: `const coreApi = Promise.resolve(["任务A", "任务B"])
+const noticeApi = Promise.reject(new Error("公告服务 503"))
+
+// 1. Promise.all：任一失败立即整体抛错，连带核心任务也拿不到！
+try {
+  await Promise.all([coreApi, noticeApi])
+} catch (err) {
+  console.log("Promise.all 整体失败 =>", err.message)
+}
+
+// 2. Promise.allSettled：等待全部结束，成功与失败互不牵连
+const settled = await Promise.allSettled([coreApi, noticeApi])
+console.log("allSettled 独立结果 =>", settled.map(r => r.status === "fulfilled" ? r.value : "降级空公告"))`,
+    javaCode: `// Java 用 CompletableFuture.handle / exceptionally 为单个弱依赖兜底：
+var notice = CompletableFuture.<String>failedFuture(new RuntimeException("公告服务 503"))
+    .handle((val, ex) -> ex == null ? val : "降级空公告");
+System.out.println("Java handle 降级结果 => " + notice.join());`,
+    javaExpectedOutput: 'Java handle 降级结果 => 降级空公告',
+    insight:
+      '强依赖（全部成功才能继续，如扣库存+创建订单）用 Promise.all；弱依赖看板聚合务必用 Promise.allSettled，让次要模块优雅降级而不是整页白屏。',
+  },
+  {
+    id: 'exp-object-reference',
+    title: '10. 浅拷贝暗坑：{ ...obj } 修改嵌套属性竟然改坏了原对象！',
+    badge: '状态陷阱',
+    question: '为什么用 { ...order } 拷贝表单草稿，改了 buyer.nickname 却把原列表数据也改掉了？对比 structuredClone 看看！',
+    jsCode: `const original = { id: 1, buyer: { nickname: "Agan" } }
+
+// 陷阱：展开运算符 ... 只拷贝第一层，buyer 依然指向同一个堆对象！
+const shallow = { ...original }
+shallow.buyer.nickname = "被浅拷贝误改"
+console.log("浅拷贝后 original.buyer.nickname =>", original.buyer.nickname)
+
+// 安全做法：使用原生 structuredClone 深拷贝
+const deep = structuredClone(original)
+deep.buyer.nickname = "深拷贝安全修改"
+console.log("深拷贝后 original 保持不变 =>", original.buyer.nickname, "| deep =>", deep.buyer.nickname)`,
+    javaCode: `// Java 不可变 record 字段为 final，天然杜绝外部直接修改原对象属性：
+record Buyer(String nickname) {}
+record Order(long id, Buyer buyer) {}
+var original = new Order(1L, new Buyer("Agan"));
+var updated = new Order(original.id(), new Buyer("安全重建"));
+System.out.println("original => " + original.buyer().nickname() + " | updated => " + updated.buyer().nickname());`,
+    javaExpectedOutput: 'original => Agan | updated => 安全重建',
+    insight:
+      '前端编辑嵌套表单草稿前，记得先用 structuredClone(toRaw(source)) 深拷贝隔离，避免用户输入一半点“取消”却已经污染了 Pinia 列表里的原数据。',
+  },
 ]

@@ -11,8 +11,8 @@
 - **始 · 路线首页 (`/start`)**：一键选定起点身份（「前端 → 后端」或「后端 → 前端」），展示当前方向 7 大核心模块通关路线图、自动续学入口、**学习进度 JSON 导出备份/导入恢复**与跨端“黑魔法”拆解。
 - **学 · 渐进课程 (`/learn/:lessonId`)**：两条独立定制的课程线（前端学后端 7 模块 17 课 / 后端学前端 7 模块 16 课）。每节课配备**跨端类比桥**、路线专属视角点拨、**内嵌在线代码试跑沙盒**、每章收官通关小测、重点收藏及键盘 `←` / `→` 翻页（按 `?` 查看全站快捷键）。
 - **查 · 语法速查与契约推导 (`/cheatsheet` & `/syntax` & `/contract`)**：
-  - **一行式速查表 (`/cheatsheet`)**：47 条高频场景一行对一行代码对照（含 `★ 收藏`、稳定语义 ID 联动跳转详解、URL 搜索词同步分享与「⇄ 复制双侧对照」），支持即时过滤与一键复制。
-  - **详解语法卡 (`/syntax`)**：87 张稳定语义 ID 卡片（含 3 张标注「高级」的可隐藏深入主题：this 绑定、原型链、反射与动态代理；65+ 张支持**浏览器内直接修改并运行 JS/TS 代码**对照 Java 输出），配备高频 `❌/✅` 反例对比块、聚焦日常高频筛选、底部连续翻卡/一键标记掌握导航、底层设计原因（`why`）、旧进度自动迁移与随堂自测。
+  - **一行式速查表 (`/cheatsheet`)**：50 条高频场景一行对一行代码对照（含 `★ 收藏`、稳定语义 ID 联动跳转详解、URL 搜索词同步分享与「⇄ 复制双侧对照」），支持即时过滤与一键复制。
+  - **详解语法卡 (`/syntax`)**：92 张稳定语义 ID 卡片（含 3 张标注「高级」的可隐藏深入主题：this 绑定、原型链、反射与动态代理；70+ 张支持**浏览器内直接修改并运行 JS/TS 代码**对照 Java 输出），配备高频 `❌/✅` 反例对比块、聚焦日常高频筛选、底部连续翻卡/一键标记掌握导航、底层设计原因（`why`）、旧进度自动迁移与随堂自测。
   - **JSON → TS / Zod & Java 17 契约推导 (`/contract`)**：粘贴任意接口 JSON，实时双向生成 TypeScript 嵌套 `interface` / **Zod 运行时校验 Schema** 与 Java 17 `record` DTO（附 `@Valid` / `@NotBlank` / `@PositiveOrZero` 校验）或 JPA `@Entity` 实体类（附 `@Id` / `@Version` / 无参构造）；支持多元素数组字段合并、同名不同结构嵌套对象自动消歧，并自动诊断金额小数转 `BigDecimal`、ISO 时间转 `Instant` 与局部 `PATCH` 包装类型陷阱。
 - **看 · 工程与架构 (`/engineering` & `/compare`)**：
   - **工程化全景对照 (`/engineering`)**：10 大主流工程专题——交互式双侧目录树联动、`package.json` vs Maven Starter BOM、`npm` vs `mvn` 生命周期、Vite `.env`/代理 vs Spring Profile、构建部署、**JPA vs MyBatis-Plus 选型对照**，以及 **Spring Boot 3 核心注解 ↔ Vue 3 `<script setup>` 组合式宏速查**。
@@ -20,7 +20,7 @@
 - **看 · 真实源码与权威名站 (`/guide`)**：通过 Vite `?raw` 直接读取本仓库 27 个前后端真实源码文件（动态行号定位导读、长文件行数提示与一键展开全高阅读）、跨端术语词典，以及**精选权威延伸站点与版本演进专区**（集成阮一峰《ES6 入门教程》与《TypeScript 教程》、`zh.javascript.info` 现代 JS 教程、Vue 官方 2→3 迁移对比、`Component Party` 跨版本并排对比、Vue 3.0~3.5 演进里程碑表与 `Java Almanac` / `Dev.java`）。
 - **练 · 实验、沙盒与测验 (`/lab` & `/playground` & `/quiz`)**：
   - **链路实验室 (`/lab`)**：可视化 6 阶段全栈请求链路与**实时过关/拦截状态灯（`✓ 通过` / `⚠ 拦截` / `未触达`）**，触发 `401`/`403`/`400`/`404`/`409` 时自动定位到拦截层源码（含 `DemoAuthFilter.java` 鉴权拦截行）；支持真实后端（8080）与浏览器模拟模式无缝切换，提供请求头展示与**一键复制等效 `curl` 命令**，亲手验证 CRUD、行内 `PATCH`、`GET /api/tasks/stats` Stream 分组统计、枚举优先级过滤与 `@Version` 乐观锁冲突，透视参数化 SQL 与 `X-Request-Id`。
-  - **双端机制沙盒 (`/playground`)**：内置 8 大必做跨端陷阱互动实验（`||` vs `??`、`===` vs `Objects.equals`、`0.1+0.2` vs `BigDecimal`、`Boolean([])`、`arr.sort()` 原地篡改、EventLoop 微任务时序、`forEach` 异步不等待、`JSON.stringify` 丢 `undefined`），采用 **Web Worker 隔离执行（超时硬中断防死循环）**，实时改代码看结果并支持一键生成可运行 `Main.java`。
+  - **双端机制沙盒 (`/playground`)**：内置 10 大必做跨端陷阱互动实验（`||` vs `??`、`===` vs `Objects.equals`、`0.1+0.2` vs `BigDecimal`、`Boolean([])`、`arr.sort()` 原地篡改、EventLoop 微任务时序、`forEach` 异步不等待、`JSON.stringify` 丢 `undefined`、`Promise.all` vs `allSettled` 并发容错、`{ ...obj }` 浅拷贝串改），采用 **Web Worker 隔离执行（超时硬中断防死循环）**，实时改代码看结果并支持一键生成可运行 `Main.java`。
   - **闯关测验 (`/quiz`)**：汇总全站核心陷阱题，内置**「📕 错题本」待复习队列**（答错自动收录、下次复习一次答对自动销账），支持答错重试与题号矩阵跳转。
 
 ## 本地运行
