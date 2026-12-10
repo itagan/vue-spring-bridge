@@ -202,7 +202,7 @@ async function saveEdit(id: number) {
       <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: center;">
         <strong>{{ store.nPlusOneReport.mode === 'fetch-join' ? '⚡ JOIN FETCH 关联查询报告' : '🐢 JPA N+1 查询诊断报告' }}</strong>
         <span>主任务数 <strong>{{ store.nPlusOneReport.taskCount }}</strong></span>
-        <span>真实 SQL 次数 <strong :style="{ color: store.nPlusOneReport.mode === 'fetch-join' ? 'var(--green)' : '#c2410c' }">{{ store.nPlusOneReport.sqlCount }} 条</strong></span>
+        <span>{{ store.nPlusOneReportMode === 'demo' ? '推算 SQL 次数（浏览器模拟）' : '实测 SQL 次数（后端统计）' }} <strong :style="{ color: store.nPlusOneReport.mode === 'fetch-join' ? 'var(--green)' : '#c2410c' }">{{ store.nPlusOneReport.sqlCount }} 条</strong></span>
         <span style="color: var(--muted); font-size: 0.86rem;">{{ store.nPlusOneReport.summary }}</span>
       </div>
       <div v-if="store.nPlusOneReport.tasks.length" style="margin-top: 0.45rem; display: flex; gap: 0.65rem; flex-wrap: wrap; font-size: 0.84rem;">

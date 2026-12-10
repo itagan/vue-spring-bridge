@@ -381,8 +381,10 @@ export async function runDemoNPlusOne(mode: NPlusOneMode): Promise<HttpExchange>
   }))
   const sqlCount = useFetchJoin ? 1 : tasks.length + 1
   const summary = useFetchJoin
-    ? `使用 LEFT JOIN FETCH 一次性加载主表与子任务，共执行 ${sqlCount} 条 SQL`
-    : `触发经典 N+1 问题：1 条查任务列表 + ${Math.max(0, sqlCount - 1)} 条懒加载子任务，共执行 ${sqlCount} 条 SQL`
+    ? `浏览器模拟推算：LEFT JOIN FETCH 一次性加载主表与子任务，预计执行 ${sqlCount} 条 SQL`
+    : tasks.length === 0
+      ? `浏览器模拟推算：当前无主任务，仅执行 1 次主查询 + 0 次子查询，预计共 ${sqlCount} 条 SQL`
+      : `浏览器模拟推算：1 次主查询 + ${tasks.length} 次子查询（懒加载），预计共 ${sqlCount} 条 SQL`
 
   const report: NPlusOneReport = {
     mode: useFetchJoin ? 'fetch-join' : 'naive',

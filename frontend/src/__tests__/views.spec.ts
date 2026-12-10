@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { flushPromises, mount } from '@vue/test-utils'
@@ -8,10 +8,14 @@ import { playgroundExperiments } from '@/data/playgroundPresets'
 import { findLineNumber, findProjectFile } from '@/data/projectFiles'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
+import { useTaskStore } from '@/stores/useTaskStore'
+import type { HttpExchange } from '@/types/task'
+import { taskApi } from '@/api/client'
 import { runDemoAdminAudit, runDemoCreate, runDemoDelete, runDemoNPlusOne, runDemoStats } from '@/api/demoApi'
 import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
 import { generateContractFromJson } from '@/utils/contractGenerator'
 import { buildCurlCommand, buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
+import LabConsole from '@/components/LabConsole.vue'
 import CheatsheetView from '@/views/CheatsheetView.vue'
 import ContractGenView from '@/views/ContractGenView.vue'
 import EngineeringView from '@/views/EngineeringView.vue'
@@ -326,11 +330,115 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     const naive = await runDemoNPlusOne('naive')
     expect(naive.status).toBe(200)
     expect(naive.sqlCount).toBe(4)
-    expect(buildExecutionTrace(naive).sql).toContain('task_subtasks WHERE task_id')
+    const naiveTrace = buildExecutionTrace(naive)
+    expect(naiveTrace.beSteps.join(' ')).toContain('推算')
+    expect(naiveTrace.beSteps.join(' ')).not.toContain('Hibernate Statistics')
+    expect(naiveTrace.sql).toContain('task_subtasks WHERE task_id')
 
     const fetchJoin = await runDemoNPlusOne('fetch-join')
     expect(fetchJoin.status).toBe(200)
     expect(fetchJoin.sqlCount).toBe(1)
     expect(buildExecutionTrace(fetchJoin).sql).toContain('LEFT JOIN task_subtasks')
+
+    const liveNaive: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks/n-plus-one?mode=naive',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'live-1',
+      durationMs: 12,
+      sqlCount: 4,
+      requestBody: null,
+      responseBody: { success: true, data: { mode: 'naive', taskCount: 3, sqlCount: 4, summary: '', tasks: [] }, error: null, timestamp: '' },
+    }
+    const liveTrace = buildExecutionTrace(liveNaive)
+    expect(liveTrace.beSteps.join(' ')).toContain('SqlStatementCounter')
+    expect(liveTrace.beSteps.join(' ')).toContain('实测 SQL 次数 = 4')
+    expect(liveTrace.beSteps.join(' ')).not.toContain('Hibernate Statistics')
+
+    const emptyNaive: HttpExchange = {
+      ...liveNaive,
+      requestId: 'live-empty',
+      sqlCount: 1,
+      responseBody: { success: true, data: { mode: 'naive', taskCount: 0, sqlCount: 1, summary: '', tasks: [] }, error: null, timestamp: '' },
+    }
+    const emptyTrace = buildExecutionTrace(emptyNaive)
+    expect(emptyTrace.beSteps.join(' ')).toContain('1 次主查询')
+    expect(emptyTrace.beSteps.join(' ')).toContain('0 次子查询')
+    expect(emptyTrace.sql).toContain('1 次主查询 + 0 次子查询')
+    expect(emptyTrace.sql).not.toContain('task_subtasks WHERE task_id')
+
+    const taskStore = useTaskStore()
+    taskStore.setDemoMode(true)
+    await taskStore.inspectNPlusOne('naive')
+    expect(taskStore.nPlusOneReportMode).toBe('demo')
+    const consoleWrapper = mount(LabConsole)
+    expect(consoleWrapper.text()).toContain('推算 SQL 次数（浏览器模拟）')
+    expect(consoleWrapper.text()).not.toContain('真实 SQL 次数')
+
+    // Switching mode or rolling the exchange out of the 8-item history must not relabel the report
+    taskStore.setDemoMode(false)
+    const fillerLiveExchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'filler',
+      durationMs: 5,
+      requestBody: null,
+      responseBody: { success: true, data: [], error: null, timestamp: '' },
+    }
+    taskStore.history = Array.from({ length: 8 }, (_, idx) => ({
+      ...fillerLiveExchange,
+      requestId: `filler-${idx}`,
+    }))
+    taskStore.lastExchange = fillerLiveExchange
+    await flushPromises()
+    expect(taskStore.nPlusOneReportMode).toBe('demo')
+    expect(consoleWrapper.text()).toContain('推算 SQL 次数（浏览器模拟）')
+
+    // A subsequent failed live /n-plus-one request (HTTP 500 or network error) must preserve the original report source
+    const spy = vi.spyOn(taskApi, 'inspectNPlusOne')
+    try {
+      spy.mockResolvedValueOnce({
+        ...liveNaive,
+        status: 500,
+        ok: false,
+        requestId: 'live-500',
+        responseBody: { success: false, data: null, error: { code: 'INTERNAL_ERROR', message: 'boom', fieldErrors: {} }, timestamp: '' },
+      })
+      await taskStore.inspectNPlusOne('naive')
+      await flushPromises()
+      expect(taskStore.nPlusOneReportMode).toBe('demo')
+      expect(consoleWrapper.text()).toContain('推算 SQL 次数（浏览器模拟）')
+
+      spy.mockRejectedValueOnce(new Error('network down'))
+      await taskStore.inspectNPlusOne('fetch-join')
+      await flushPromises()
+      expect(taskStore.nPlusOneReportMode).toBe('demo')
+      expect(consoleWrapper.text()).toContain('推算 SQL 次数（浏览器模拟）')
+
+      // Only a successful live /n-plus-one request updates the report and its source to live
+      spy.mockResolvedValueOnce(liveNaive)
+      await taskStore.inspectNPlusOne('naive')
+      await flushPromises()
+      expect(taskStore.nPlusOneReportMode).toBe('live')
+      expect(consoleWrapper.text()).toContain('实测 SQL 次数（后端统计）')
+
+      // Switching back to demo and rolling history still preserves live attribution
+      taskStore.setDemoMode(true)
+      taskStore.history = Array.from({ length: 8 }, (_, idx) => ({
+        ...fillerLiveExchange,
+        mode: 'demo',
+        requestId: `demo-filler-${idx}`,
+      }))
+      await flushPromises()
+      expect(taskStore.nPlusOneReportMode).toBe('live')
+      expect(consoleWrapper.text()).toContain('实测 SQL 次数（后端统计）')
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })
