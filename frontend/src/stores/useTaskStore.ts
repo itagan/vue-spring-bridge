@@ -21,6 +21,7 @@ export const useTaskStore = defineStore('tasks', () => {
   const tasks = ref<Task[]>([])
   const stats = ref<TaskStats | null>(null)
   const nPlusOneReport = ref<NPlusOneReport | null>(null)
+  const nPlusOneReportMode = ref<HttpExchange['mode'] | null>(null)
   const filter = ref<'all' | 'open' | 'done'>('all')
   const priorityFilter = ref<'ALL' | TaskPriority>('ALL')
   const keyword = ref('')
@@ -54,7 +55,10 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  async function runAction<T>(fn: () => Promise<HttpExchange>, onSuccess?: (data: T) => void) {
+  async function runAction<T>(
+    fn: () => Promise<HttpExchange>,
+    onSuccess?: (data: T, exchange: HttpExchange) => void,
+  ) {
     if (pending.value) return
     pending.value = true
     error.value = ''
@@ -63,7 +67,7 @@ export const useTaskStore = defineStore('tasks', () => {
       recordExchange(exchange)
       if (exchange.ok && onSuccess) {
         const envelope = exchange.responseBody as ApiResponse<T> | null
-        onSuccess((envelope?.data ?? null) as T)
+        onSuccess((envelope?.data ?? null) as T, exchange)
       }
     } catch (err) {
       error.value =
@@ -151,8 +155,11 @@ export const useTaskStore = defineStore('tasks', () => {
   async function inspectNPlusOne(mode: NPlusOneMode) {
     await runAction<NPlusOneReport>(
       () => taskApi.inspectNPlusOne(useDemo.value, mode),
-      (data) => {
-        if (data) nPlusOneReport.value = data
+      (data, exchange) => {
+        if (data) {
+          nPlusOneReport.value = data
+          nPlusOneReportMode.value = exchange.mode
+        }
       },
     )
   }
@@ -168,6 +175,7 @@ export const useTaskStore = defineStore('tasks', () => {
     tasks,
     stats,
     nPlusOneReport,
+    nPlusOneReportMode,
     filter,
     priorityFilter,
     keyword,

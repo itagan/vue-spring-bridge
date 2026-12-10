@@ -165,29 +165,65 @@ export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
   if (ex.method === 'GET') {
     if (ex.url.includes('/n-plus-one')) {
       const isFetchJoin = ex.url.includes('mode=fetch-join')
-      const sqlCount = ex.sqlCount ?? (isFetchJoin ? 1 : 4)
+      const isDemo = ex.mode === 'demo'
+      const reportData = (ex.responseBody as { data?: { taskCount?: number; sqlCount?: number } } | null)?.data
+      const sqlCount = ex.sqlCount ?? reportData?.sqlCount ?? 1
+      const taskCount = reportData?.taskCount ?? Math.max(0, sqlCount - 1)
       if (isFetchJoin) {
         return {
           feSteps,
-          beSteps: [
-            '1. RequestTraceFilter 注入 X-Request-Id',
-            '2. TaskService.inspectNPlusOne 清空并开启 Hibernate Statistics 计数',
-            '3. TaskRepository.findAllWithSubtasks() 执行单条 LEFT JOIN FETCH 一次性抓取主表与子任务',
-            `4. Hibernate 统计真实 SQL 次数 = ${sqlCount}，写入响应头 X-Sql-Count: ${sqlCount}`,
-          ],
+          beSteps: isDemo
+            ? [
+                '1. 浏览器模拟模式拦截 GET /api/tasks/n-plus-one?mode=fetch-join（未连接真实 Spring Boot）',
+                '2. 模拟 TaskRepository.findAllWithSubtasks() 的 LEFT JOIN FETCH 关联抓取策略',
+                `3. 按当前 ${taskCount} 条主任务推算等效 SQL 次数 = ${sqlCount}（模拟响应头 X-Sql-Count: ${sqlCount}）`,
+              ]
+            : [
+                '1. RequestTraceFilter 注入 X-Request-Id',
+                '2. TaskService.inspectNPlusOne 通过 SqlStatementCounter (Hibernate StatementInspector + ThreadLocal) 为本次请求开启独立 SQL 计数',
+                '3. TaskRepository.findAllWithSubtasks() 执行单条 LEFT JOIN FETCH 一次性抓取主表与子任务',
+                `4. SqlStatementCounter 实测 SQL 次数 = ${sqlCount}（finally 自动清理 ThreadLocal），写入响应头 X-Sql-Count: ${sqlCount}`,
+              ],
           sql: 'SELECT DISTINCT t.*, s.*\nFROM tasks t\nLEFT JOIN task_subtasks s ON t.id = s.task_id\nORDER BY t.id ASC;\n-- 仅 1 条 SQL 完成全量关联加载（避免 N+1 往返）',
         }
       }
-      const nCount = Math.max(1, sqlCount - 1)
+      const nCount = Math.max(0, sqlCount - 1)
+      if (nCount === 0) {
+        return {
+          feSteps,
+          beSteps: isDemo
+            ? [
+                '1. 浏览器模拟模式拦截 GET /api/tasks/n-plus-one?mode=naive（未连接真实 Spring Boot）',
+                '2. 当前任务列表为空：仅执行 1 次主查询，未触发子任务懒加载（0 次子查询）',
+                `3. 推算等效 SQL 次数 = ${sqlCount}（1 次主查询 + 0 次子查询，模拟响应头 X-Sql-Count: ${sqlCount}）`,
+              ]
+            : [
+                '1. RequestTraceFilter 注入 X-Request-Id',
+                '2. TaskService.inspectNPlusOne 通过 SqlStatementCounter (Hibernate StatementInspector + ThreadLocal) 为本次请求开启独立 SQL 计数',
+                '3. repository.findAll() 查出 0 条主任务（1 次主查询），未遍历任何实体，因此触发 0 次子查询',
+                `4. SqlStatementCounter 实测 SQL 次数 = ${sqlCount}（finally 自动清理 ThreadLocal），写入响应头 X-Sql-Count: ${sqlCount}`,
+              ],
+          sql: 'SELECT * FROM tasks ORDER BY id ASC;\n-- 当前任务列表为空：共 1 次主查询 + 0 次子查询（合计 1 条 SQL）',
+        }
+      }
       return {
         feSteps,
-        beSteps: [
-          '1. RequestTraceFilter 注入 X-Request-Id',
-          '2. TaskService.inspectNPlusOne 清空并开启 Hibernate Statistics 计数',
-          `3. repository.findAll() 先查出 ${nCount} 条主任务（1 条 SQL），遍历 t.getSubtasks() 时逐条触发 @OneToMany(LAZY) 懒加载（+${nCount} 条 SQL）`,
-          `4. Hibernate 统计真实 SQL 次数 = ${sqlCount}，写入响应头 X-Sql-Count: ${sqlCount}`,
-        ],
-        sql: `SELECT * FROM tasks ORDER BY id ASC;\n-- 随后循环内每访问 1 条任务的 subtasks 都会额外发 1 条 SQL（共 +${nCount} 条）：\nSELECT * FROM task_subtasks WHERE task_id = 1;\nSELECT * FROM task_subtasks WHERE task_id = 2;\n... -- 合计 1 + ${nCount} = ${sqlCount} 条 SQL`,
+        beSteps: isDemo
+          ? [
+              '1. 浏览器模拟模式拦截 GET /api/tasks/n-plus-one?mode=naive（未连接真实 Spring Boot）',
+              `2. 模拟 repository.findAll() 查出 ${nCount} 条主任务（1 次主查询），遍历 subtasks 时逐条触发 @OneToMany(LAZY) 懒加载（+${nCount} 次子查询）`,
+              `3. 按 1 + N 推算等效 SQL 次数 = ${sqlCount}（模拟响应头 X-Sql-Count: ${sqlCount}）`,
+            ]
+          : [
+              '1. RequestTraceFilter 注入 X-Request-Id',
+              '2. TaskService.inspectNPlusOne 通过 SqlStatementCounter (Hibernate StatementInspector + ThreadLocal) 为本次请求开启独立 SQL 计数',
+              `3. repository.findAll() 先查出 ${nCount} 条主任务（1 次主查询），遍历 t.getSubtasks() 时逐条触发 @OneToMany(LAZY) 懒加载（+${nCount} 次子查询）`,
+              `4. SqlStatementCounter 实测 SQL 次数 = ${sqlCount}（finally 自动清理 ThreadLocal），写入响应头 X-Sql-Count: ${sqlCount}`,
+            ],
+        sql:
+          nCount === 1
+            ? `SELECT * FROM tasks ORDER BY id ASC;\n-- 随后循环内访问该任务的 subtasks 额外发出 1 次子查询：\nSELECT * FROM task_subtasks WHERE task_id = 1;\n-- 合计 1 + 1 = ${sqlCount} 条 SQL`
+            : `SELECT * FROM tasks ORDER BY id ASC;\n-- 随后循环内每访问 1 条任务的 subtasks 都会额外发 1 条 SQL（共 +${nCount} 次子查询）：\nSELECT * FROM task_subtasks WHERE task_id = 1;\nSELECT * FROM task_subtasks WHERE task_id = 2;\n... -- 合计 1 + ${nCount} = ${sqlCount} 条 SQL`,
       }
     }
     if (ex.url.includes('/admin/audit')) {
