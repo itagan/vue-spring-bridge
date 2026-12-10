@@ -49,6 +49,11 @@ async function handleAuthDrill(role: 'none' | 'user' | 'admin') {
   await store.checkAdminAudit(role)
 }
 
+async function handleNPlusOne(mode: 'naive' | 'fetch-join') {
+  emit('clearInspected')
+  await store.inspectNPlusOne(mode)
+}
+
 function startEdit(task: Task) {
   editingId.value = task.id
   editTitle.value = task.title
@@ -98,6 +103,12 @@ async function saveEdit(id: number) {
         </button>
         <button type="button" :disabled="store.pending" @click="handleAuthDrill('admin')">
           200 ADMIN 放行
+        </button>
+        <button type="button" class="btn-warn" :disabled="store.pending" @click="handleNPlusOne('naive')">
+          🐢 N+1 懒加载
+        </button>
+        <button type="button" :disabled="store.pending" @click="handleNPlusOne('fetch-join')">
+          ⚡ JOIN FETCH 优化
         </button>
       </div>
     </div>
@@ -185,6 +196,20 @@ async function saveEdit(id: number) {
       <span>HIGH <strong>{{ store.stats.byPriority.HIGH ?? 0 }}</strong></span>
       <span>MEDIUM <strong>{{ store.stats.byPriority.MEDIUM ?? 0 }}</strong></span>
       <span>LOW <strong>{{ store.stats.byPriority.LOW ?? 0 }}</strong></span>
+    </div>
+
+    <div v-if="store.nPlusOneReport" class="callout-note" style="margin-top: 0; margin-bottom: 0.8rem;">
+      <div style="display: flex; gap: 0.85rem; flex-wrap: wrap; align-items: center;">
+        <strong>{{ store.nPlusOneReport.mode === 'fetch-join' ? '⚡ JOIN FETCH 关联查询报告' : '🐢 JPA N+1 查询诊断报告' }}</strong>
+        <span>主任务数 <strong>{{ store.nPlusOneReport.taskCount }}</strong></span>
+        <span>真实 SQL 次数 <strong :style="{ color: store.nPlusOneReport.mode === 'fetch-join' ? 'var(--green)' : '#c2410c' }">{{ store.nPlusOneReport.sqlCount }} 条</strong></span>
+        <span style="color: var(--muted); font-size: 0.86rem;">{{ store.nPlusOneReport.summary }}</span>
+      </div>
+      <div v-if="store.nPlusOneReport.tasks.length" style="margin-top: 0.45rem; display: flex; gap: 0.65rem; flex-wrap: wrap; font-size: 0.84rem;">
+        <span v-for="item in store.nPlusOneReport.tasks" :key="item.id" style="padding: 0.2rem 0.5rem; border-radius: 6px; border: 1px solid var(--line); background: var(--surface);">
+          #{{ item.id }} {{ item.title }}（{{ item.subtasks.length }} 个子任务）
+        </span>
+      </div>
     </div>
 
     <p v-if="store.error" role="alert" class="callout-error">{{ store.error }}</p>

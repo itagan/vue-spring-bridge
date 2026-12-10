@@ -1,16 +1,22 @@
 package learn.bridge.task;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "tasks")
@@ -35,6 +41,10 @@ public class TaskEntity {
 
     @Version
     private Long version;
+
+    @OneToMany(mappedBy = "task", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @OrderBy("id ASC")
+    private List<TaskSubtaskEntity> subtasks = new ArrayList<>();
 
     protected TaskEntity() {}
 
@@ -84,5 +94,13 @@ public class TaskEntity {
 
     public Long getVersion() {
         return version == null ? 0L : version;
+    }
+
+    public List<TaskSubtaskEntity> getSubtasks() {
+        return subtasks;
+    }
+
+    public void addSubtask(String subtaskTitle) {
+        subtasks.add(new TaskSubtaskEntity(subtaskTitle, this));
     }
 }

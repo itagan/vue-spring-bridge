@@ -8,7 +8,7 @@ import { playgroundExperiments } from '@/data/playgroundPresets'
 import { findLineNumber, findProjectFile } from '@/data/projectFiles'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
-import { runDemoAdminAudit, runDemoCreate, runDemoDelete, runDemoStats } from '@/api/demoApi'
+import { runDemoAdminAudit, runDemoCreate, runDemoDelete, runDemoNPlusOne, runDemoStats } from '@/api/demoApi'
 import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
 import { generateContractFromJson } from '@/utils/contractGenerator'
 import { buildCurlCommand, buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
@@ -320,5 +320,17 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     await runDemoDelete(createdId)
     const miss2 = await runDemoStats()
     expect(miss2.cacheStatus).toBe('MISS')
+  })
+
+  it('compares JPA N+1 lazy loading vs LEFT JOIN FETCH SQL counts in demoApi and trace', async () => {
+    const naive = await runDemoNPlusOne('naive')
+    expect(naive.status).toBe(200)
+    expect(naive.sqlCount).toBe(4)
+    expect(buildExecutionTrace(naive).sql).toContain('task_subtasks WHERE task_id')
+
+    const fetchJoin = await runDemoNPlusOne('fetch-join')
+    expect(fetchJoin.status).toBe(200)
+    expect(fetchJoin.sqlCount).toBe(1)
+    expect(buildExecutionTrace(fetchJoin).sql).toContain('LEFT JOIN task_subtasks')
   })
 })

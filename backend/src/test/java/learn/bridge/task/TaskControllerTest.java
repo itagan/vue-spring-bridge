@@ -231,4 +231,27 @@ class TaskControllerTest {
             .andExpect(header().string("X-Cache", "MISS"))
             .andExpect(jsonPath("$.data.total").value(3));
     }
+
+    @Test
+    void nPlusOneVsFetchJoinSqlCountComparison() throws Exception {
+        mockMvc.perform(get("/api/tasks/n-plus-one?mode=naive"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Sql-Count", "4"))
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.mode").value("naive"))
+            .andExpect(jsonPath("$.data.taskCount").value(3))
+            .andExpect(jsonPath("$.data.sqlCount").value(4))
+            .andExpect(jsonPath("$.data.tasks", hasSize(3)))
+            .andExpect(jsonPath("$.data.tasks[0].subtasks", hasSize(2)));
+
+        mockMvc.perform(get("/api/tasks/n-plus-one?mode=fetch-join"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Sql-Count", "1"))
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.mode").value("fetch-join"))
+            .andExpect(jsonPath("$.data.taskCount").value(3))
+            .andExpect(jsonPath("$.data.sqlCount").value(1))
+            .andExpect(jsonPath("$.data.tasks", hasSize(3)))
+            .andExpect(jsonPath("$.data.tasks[0].subtasks", hasSize(2)));
+    }
 }

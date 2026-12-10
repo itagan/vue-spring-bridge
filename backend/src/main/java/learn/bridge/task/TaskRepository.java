@@ -37,4 +37,7 @@ public interface TaskRepository extends JpaRepository<TaskEntity, Long> {
 
     @Query("select t.priority, count(t) from TaskEntity t group by t.priority")
     List<Object[]> countGroupByPriority();
+
+    @Query("select distinct t from TaskEntity t left join fetch t.subtasks order by t.id asc")
+    List<TaskEntity> findAllWithSubtasks();
 }

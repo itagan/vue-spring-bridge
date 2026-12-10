@@ -3,6 +3,7 @@ package learn.bridge.task;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -51,5 +52,20 @@ public final class TaskDto {
         long doneCount,
         long openCount,
         Map<TaskPriority, Long> byPriority
+    ) {}
+
+    public record TaskWithSubtasks(
+        long id,
+        String title,
+        TaskPriority priority,
+        List<String> subtasks
+    ) {}
+
+    public record NPlusOneReport(
+        String mode,
+        int taskCount,
+        long sqlCount,
+        String summary,
+        List<TaskWithSubtasks> tasks
     ) {}
 }

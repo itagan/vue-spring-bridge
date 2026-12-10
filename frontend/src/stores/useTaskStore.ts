@@ -6,6 +6,8 @@ import type {
   AuthRole,
   CreateTaskRequest,
   HttpExchange,
+  NPlusOneMode,
+  NPlusOneReport,
   PageResponse,
   Task,
   TaskPriority,
@@ -18,6 +20,7 @@ export const useTaskStore = defineStore('tasks', () => {
   const useDemo = ref<boolean>(isPagesBuild)
   const tasks = ref<Task[]>([])
   const stats = ref<TaskStats | null>(null)
+  const nPlusOneReport = ref<NPlusOneReport | null>(null)
   const filter = ref<'all' | 'open' | 'done'>('all')
   const priorityFilter = ref<'ALL' | TaskPriority>('ALL')
   const keyword = ref('')
@@ -145,6 +148,15 @@ export const useTaskStore = defineStore('tasks', () => {
     await runAction<Record<string, unknown>>(() => taskApi.adminAudit(useDemo.value, role))
   }
 
+  async function inspectNPlusOne(mode: NPlusOneMode) {
+    await runAction<NPlusOneReport>(
+      () => taskApi.inspectNPlusOne(useDemo.value, mode),
+      (data) => {
+        if (data) nPlusOneReport.value = data
+      },
+    )
+  }
+
   function setDemoMode(next: boolean) {
     useDemo.value = next
     error.value = ''
@@ -155,6 +167,7 @@ export const useTaskStore = defineStore('tasks', () => {
     useDemo,
     tasks,
     stats,
+    nPlusOneReport,
     filter,
     priorityFilter,
     keyword,
@@ -174,6 +187,7 @@ export const useTaskStore = defineStore('tasks', () => {
     updateTask,
     deleteTask,
     checkAdminAudit,
+    inspectNPlusOne,
     setDemoMode,
   }
 })

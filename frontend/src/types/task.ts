@@ -50,6 +50,22 @@ export interface TaskStats {
 }
 
 export type AuthRole = 'none' | 'user' | 'admin'
+export type NPlusOneMode = 'naive' | 'fetch-join'
+
+export interface TaskWithSubtasks {
+  id: number
+  title: string
+  priority: TaskPriority
+  subtasks: string[]
+}
+
+export interface NPlusOneReport {
+  mode: NPlusOneMode
+  taskCount: number
+  sqlCount: number
+  summary: string
+  tasks: TaskWithSubtasks[]
+}
 
 export interface HttpExchange {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
@@ -60,6 +76,7 @@ export interface HttpExchange {
   requestId: string
   durationMs: number
   cacheStatus?: 'HIT' | 'MISS'
+  sqlCount?: number
   requestHeaders?: Record<string, string>
   requestBody: unknown | null
   responseBody: unknown | null

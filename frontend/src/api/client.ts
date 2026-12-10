@@ -2,6 +2,7 @@ import type {
   AuthRole,
   CreateTaskRequest,
   HttpExchange,
+  NPlusOneMode,
   TaskPriority,
   UpdateTaskRequest,
 } from '@/types/task'
@@ -10,6 +11,7 @@ import {
   runDemoCreate,
   runDemoDelete,
   runDemoList,
+  runDemoNPlusOne,
   runDemoPage,
   runDemoStats,
   runDemoUpdate,
@@ -41,6 +43,7 @@ async function sendLiveRequest(
   }
   const durationHeader = response.headers.get('X-Duration-Ms')
   const cacheHeader = response.headers.get('X-Cache')
+  const sqlCountHeader = response.headers.get('X-Sql-Count')
   return {
     method,
     url,
@@ -50,6 +53,7 @@ async function sendLiveRequest(
     requestId: response.headers.get('X-Request-Id') || 'local',
     durationMs: durationHeader ? Number(durationHeader) : Math.round(performance.now() - start),
     cacheStatus: cacheHeader === 'HIT' || cacheHeader === 'MISS' ? cacheHeader : undefined,
+    sqlCount: sqlCountHeader ? Number(sqlCountHeader) : undefined,
     requestHeaders: extraHeaders,
     requestBody: body ?? null,
     responseBody,
@@ -106,5 +110,10 @@ export const taskApi = {
           ? { Authorization: 'Bearer demo-user-token' }
           : undefined
     return sendLiveRequest('GET', '/api/tasks/admin/audit', undefined, headers)
+  },
+
+  inspectNPlusOne(useDemo: boolean, mode: NPlusOneMode): Promise<HttpExchange> {
+    if (useDemo) return runDemoNPlusOne(mode)
+    return sendLiveRequest('GET', `/api/tasks/n-plus-one?mode=${encodeURIComponent(mode)}`)
   },
 }

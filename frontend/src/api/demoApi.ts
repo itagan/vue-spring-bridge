@@ -3,10 +3,13 @@ import type {
   AuthRole,
   CreateTaskRequest,
   HttpExchange,
+  NPlusOneMode,
+  NPlusOneReport,
   PageResponse,
   Task,
   TaskPriority,
   TaskStats,
+  TaskWithSubtasks,
   UpdateTaskRequest,
 } from '@/types/task'
 
@@ -356,5 +359,40 @@ export async function runDemoAdminAudit(role: AuthRole): Promise<HttpExchange> {
       start,
     ),
     requestHeaders: { Authorization: 'Bearer demo-admin-token' },
+  }
+}
+
+const demoSubtasksByTaskId: Record<number, string[]> = {
+  1: ['梳理宏任务 / 微任务队列', '对比 Tomcat 线程池模型'],
+  2: ['定义前后端共享 Task 契约', '编写 computed 派生筛选'],
+  3: ['验证 @Version 乐观锁回滚', '对比 N+1 与 JOIN FETCH 查询'],
+}
+
+export async function runDemoNPlusOne(mode: NPlusOneMode): Promise<HttpExchange> {
+  const start = performance.now()
+  const useFetchJoin = mode === 'fetch-join'
+  await new Promise(resolve => setTimeout(resolve, useFetchJoin ? 16 : 24 + demoTasks.length * 12))
+
+  const tasks: TaskWithSubtasks[] = demoTasks.map(t => ({
+    id: t.id,
+    title: t.title,
+    priority: t.priority,
+    subtasks: demoSubtasksByTaskId[t.id] ?? [],
+  }))
+  const sqlCount = useFetchJoin ? 1 : tasks.length + 1
+  const summary = useFetchJoin
+    ? `使用 LEFT JOIN FETCH 一次性加载主表与子任务，共执行 ${sqlCount} 条 SQL`
+    : `触发经典 N+1 问题：1 条查任务列表 + ${Math.max(0, sqlCount - 1)} 条懒加载子任务，共执行 ${sqlCount} 条 SQL`
+
+  const report: NPlusOneReport = {
+    mode: useFetchJoin ? 'fetch-join' : 'naive',
+    taskCount: tasks.length,
+    sqlCount,
+    summary,
+    tasks,
+  }
+  return {
+    ...buildExchange('GET', `/api/tasks/n-plus-one?mode=${report.mode}`, 200, null, okEnvelope(report), start),
+    sqlCount,
   }
 }

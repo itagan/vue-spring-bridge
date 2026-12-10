@@ -38,6 +38,9 @@ const stageFocusLine = computed(() => {
           : 'ADMIN_TOKEN.equals'
     return findLineNumber(stageFile.value.source, marker)
   }
+  if (activeStage.value.id === 'stage-jpa' && activeExchange.value?.url.includes('/n-plus-one')) {
+    return findLineNumber(stageFile.value.source, 'findAllWithSubtasks')
+  }
   return findLineNumber(stageFile.value.source, activeStage.value.focusMarker)
 })
 

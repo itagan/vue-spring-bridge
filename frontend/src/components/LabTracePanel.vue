@@ -84,6 +84,7 @@ async function copyCurl() {
         <span class="side-badge">
           响应报文 · HTTP {{ shownExchange.status }} · X-Request-Id: {{ shownExchange.requestId }} · {{ shownExchange.durationMs }}ms
           <template v-if="shownExchange.cacheStatus"> · X-Cache: {{ shownExchange.cacheStatus }}</template>
+          <template v-if="shownExchange.sqlCount !== undefined"> · X-Sql-Count: {{ shownExchange.sqlCount }}</template>
         </span>
         <CodeBlock
           :source="formatJson(shownExchange.responseBody)"

@@ -22,6 +22,7 @@ import beAdvice from '../../../backend/src/main/java/learn/bridge/common/GlobalE
 import beFilter from '../../../backend/src/main/java/learn/bridge/common/RequestTraceFilter.java?raw'
 import beAuthFilter from '../../../backend/src/main/java/learn/bridge/common/DemoAuthFilter.java?raw'
 import beEntity from '../../../backend/src/main/java/learn/bridge/task/TaskEntity.java?raw'
+import beSubtaskEntity from '../../../backend/src/main/java/learn/bridge/task/TaskSubtaskEntity.java?raw'
 import beDto from '../../../backend/src/main/java/learn/bridge/task/TaskDto.java?raw'
 import beRepo from '../../../backend/src/main/java/learn/bridge/task/TaskRepository.java?raw'
 import beService from '../../../backend/src/main/java/learn/bridge/task/TaskService.java?raw'
@@ -138,9 +139,17 @@ export const projectFiles: ProjectFileItem[] = [
     id: 'be-entity',
     side: 'spring',
     path: 'backend/src/main/java/learn/bridge/task/TaskEntity.java',
-    role: 'JPA 数据库实体：映射到 H2 tasks 表',
+    role: 'JPA 数据库实体：映射到 H2 tasks 表（含 @OneToMany 懒加载子任务）',
     language: 'java',
     source: beEntity,
+  },
+  {
+    id: 'be-subtask-entity',
+    side: 'spring',
+    path: 'backend/src/main/java/learn/bridge/task/TaskSubtaskEntity.java',
+    role: 'JPA 子任务实体：与 TaskEntity 构成 @ManyToOne 关联以演练 N+1 与 JOIN FETCH',
+    language: 'java',
+    source: beSubtaskEntity,
   },
   {
     id: 'be-dto',

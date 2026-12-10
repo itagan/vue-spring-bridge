@@ -1,5 +1,6 @@
 package learn.bridge.task;
 
+import jakarta.persistence.EntityManagerFactory;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -7,10 +8,14 @@ import java.util.Objects;
 import learn.bridge.common.PageResponse;
 import learn.bridge.common.ResourceNotFoundException;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
+import learn.bridge.task.TaskDto.NPlusOneReport;
 import learn.bridge.task.TaskDto.TaskResponse;
 import learn.bridge.task.TaskDto.TaskStatsResponse;
+import learn.bridge.task.TaskDto.TaskWithSubtasks;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
 import learn.bridge.util.Titles;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.data.domain.Page;
@@ -25,9 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class TaskService {
 
     private final TaskRepository repository;
+    private final EntityManagerFactory entityManagerFactory;
 
-    public TaskService(TaskRepository repository) {
+    public TaskService(TaskRepository repository, EntityManagerFactory entityManagerFactory) {
         this.repository = repository;
+        this.entityManagerFactory = entityManagerFactory;
     }
 
     private static String normalize(String keyword) {
@@ -65,6 +72,35 @@ public class TaskService {
         Pageable pageable = PageRequest.of(safePage, safeSize, Sort.by("id").ascending());
         Page<TaskEntity> result = repository.searchPage(done, priority, normalize(keyword), pageable);
         return PageResponse.from(result.map(TaskResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public NPlusOneReport inspectNPlusOne(boolean useFetchJoin) {
+        SessionFactory sessionFactory = entityManagerFactory.unwrap(SessionFactory.class);
+        Statistics stats = sessionFactory.getStatistics();
+        stats.setStatisticsEnabled(true);
+        stats.clear();
+
+        List<TaskEntity> entities = useFetchJoin
+            ? repository.findAllWithSubtasks()
+            : repository.findAll(Sort.by("id").ascending());
+
+        List<TaskWithSubtasks> rows = entities.stream()
+            .map(t -> new TaskWithSubtasks(
+                t.getId(),
+                t.getTitle(),
+                t.getPriority(),
+                t.getSubtasks().stream().map(TaskSubtaskEntity::getTitle).toList()
+            ))
+            .toList();
+
+        long sqlCount = stats.getPrepareStatementCount();
+        String mode = useFetchJoin ? "fetch-join" : "naive";
+        String summary = useFetchJoin
+            ? "使用 LEFT JOIN FETCH 一次性加载主表与子任务，共执行 " + sqlCount + " 条 SQL"
+            : "触发经典 N+1 问题：1 条查任务列表 + " + Math.max(0, sqlCount - 1) + " 条懒加载子任务，共执行 " + sqlCount + " 条 SQL";
+
+        return new NPlusOneReport(mode, rows.size(), sqlCount, summary, rows);
     }
 
     @CacheEvict(cacheNames = "taskStats", allEntries = true)

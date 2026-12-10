@@ -9,6 +9,7 @@ import java.util.Map;
 import learn.bridge.common.ApiResponse;
 import learn.bridge.common.PageResponse;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
+import learn.bridge.task.TaskDto.NPlusOneReport;
 import learn.bridge.task.TaskDto.TaskResponse;
 import learn.bridge.task.TaskDto.TaskStatsResponse;
 import learn.bridge.task.TaskDto.UpdateTaskRequest;
@@ -53,6 +54,17 @@ public class TaskController {
         boolean hit = cache != null && cache.get("all") != null;
         response.setHeader("X-Cache", hit ? "HIT" : "MISS");
         return ApiResponse.ok(service.stats());
+    }
+
+    @GetMapping("/n-plus-one")
+    public ApiResponse<NPlusOneReport> inspectNPlusOne(
+        @RequestParam(defaultValue = "naive") String mode,
+        HttpServletResponse response
+    ) {
+        boolean useFetchJoin = "fetch-join".equalsIgnoreCase(mode);
+        NPlusOneReport report = service.inspectNPlusOne(useFetchJoin);
+        response.setHeader("X-Sql-Count", String.valueOf(report.sqlCount()));
+        return ApiResponse.ok(report);
     }
 
     @GetMapping("/admin/audit")

@@ -163,6 +163,33 @@ export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
   }
 
   if (ex.method === 'GET') {
+    if (ex.url.includes('/n-plus-one')) {
+      const isFetchJoin = ex.url.includes('mode=fetch-join')
+      const sqlCount = ex.sqlCount ?? (isFetchJoin ? 1 : 4)
+      if (isFetchJoin) {
+        return {
+          feSteps,
+          beSteps: [
+            '1. RequestTraceFilter 注入 X-Request-Id',
+            '2. TaskService.inspectNPlusOne 清空并开启 Hibernate Statistics 计数',
+            '3. TaskRepository.findAllWithSubtasks() 执行单条 LEFT JOIN FETCH 一次性抓取主表与子任务',
+            `4. Hibernate 统计真实 SQL 次数 = ${sqlCount}，写入响应头 X-Sql-Count: ${sqlCount}`,
+          ],
+          sql: 'SELECT DISTINCT t.*, s.*\nFROM tasks t\nLEFT JOIN task_subtasks s ON t.id = s.task_id\nORDER BY t.id ASC;\n-- 仅 1 条 SQL 完成全量关联加载（避免 N+1 往返）',
+        }
+      }
+      const nCount = Math.max(1, sqlCount - 1)
+      return {
+        feSteps,
+        beSteps: [
+          '1. RequestTraceFilter 注入 X-Request-Id',
+          '2. TaskService.inspectNPlusOne 清空并开启 Hibernate Statistics 计数',
+          `3. repository.findAll() 先查出 ${nCount} 条主任务（1 条 SQL），遍历 t.getSubtasks() 时逐条触发 @OneToMany(LAZY) 懒加载（+${nCount} 条 SQL）`,
+          `4. Hibernate 统计真实 SQL 次数 = ${sqlCount}，写入响应头 X-Sql-Count: ${sqlCount}`,
+        ],
+        sql: `SELECT * FROM tasks ORDER BY id ASC;\n-- 随后循环内每访问 1 条任务的 subtasks 都会额外发 1 条 SQL（共 +${nCount} 条）：\nSELECT * FROM task_subtasks WHERE task_id = 1;\nSELECT * FROM task_subtasks WHERE task_id = 2;\n... -- 合计 1 + ${nCount} = ${sqlCount} 条 SQL`,
+      }
+    }
     if (ex.url.includes('/admin/audit')) {
       return {
         feSteps,
