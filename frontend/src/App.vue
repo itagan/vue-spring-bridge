@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useLearningStore } from '@/stores/useLearningStore'
-import GlobalSearchModal from '@/components/GlobalSearchModal.vue'
-import ShortcutHelpModal from '@/components/ShortcutHelpModal.vue'
+
+const GlobalSearchModal = defineAsyncComponent(() => import('@/components/GlobalSearchModal.vue'))
+const ShortcutHelpModal = defineAsyncComponent(() => import('@/components/ShortcutHelpModal.vue'))
 
 const route = useRoute()
 const learning = useLearningStore()
@@ -152,6 +153,6 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalShortcut))
     </RouterLink>
   </nav>
 
-  <GlobalSearchModal :open="searchOpen" @close="searchOpen = false" />
-  <ShortcutHelpModal :open="shortcutOpen" @close="shortcutOpen = false" />
+  <GlobalSearchModal v-if="searchOpen" :open="searchOpen" @close="searchOpen = false" />
+  <ShortcutHelpModal v-if="shortcutOpen" :open="shortcutOpen" @close="shortcutOpen = false" />
 </template>

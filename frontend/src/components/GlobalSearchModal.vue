@@ -144,6 +144,7 @@ watch(
       inputRef.value?.focus()
     }
   },
+  { immediate: true },
 )
 
 watch(results, () => {

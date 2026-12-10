@@ -1,7 +1,7 @@
 import { computed, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { flattenLessons } from '@/data/curriculum'
-import { resolveTopicId } from '@/data/syntaxTopics'
+import { resolveTopicId } from '@/data/legacyTopicIds'
 import type { LearningDirection, LearningStageFilter, ThemeMode } from '@/types/learning'
 
 const STORAGE_KEY = 'vue-spring-bridge:learning:v2'
