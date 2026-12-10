@@ -44,6 +44,11 @@ async function handleTrigger409() {
   await store.updateTask(target.id, { done: !target.done, version: -1 })
 }
 
+async function handleAuthDrill(role: 'none' | 'user' | 'admin') {
+  emit('clearInspected')
+  await store.checkAdminAudit(role)
+}
+
 function startEdit(task: Task) {
   editingId.value = task.id
   editTitle.value = task.title
@@ -64,7 +69,7 @@ async function saveEdit(id: number) {
     <div class="section-header">
       <div>
         <h3>Task API 交互台（{{ store.useDemo ? '浏览器模拟' : '真实后端 /api/tasks' }}）</h3>
-        <p>支持完整 CRUD、行内 PATCH、Pageable 分页，以及 400 / 404 / 409 异常触发。</p>
+        <p>支持完整 CRUD、行内 PATCH、Pageable 分页，以及 401/403 Filter 鉴权与 400/404/409 异常触发。</p>
       </div>
       <div class="pill-group">
         <button type="button" :disabled="store.pending" @click="emit('clearInspected'); store.fetchTasks()">
@@ -84,6 +89,15 @@ async function saveEdit(id: number) {
         </button>
         <button type="button" class="btn-warn" :disabled="store.pending" @click="handleTrigger409">
           409 并发冲突
+        </button>
+        <button type="button" class="btn-warn" :disabled="store.pending" @click="handleAuthDrill('none')">
+          401 无 Token
+        </button>
+        <button type="button" class="btn-warn" :disabled="store.pending" @click="handleAuthDrill('user')">
+          403 USER 越权
+        </button>
+        <button type="button" :disabled="store.pending" @click="handleAuthDrill('admin')">
+          200 ADMIN 放行
         </button>
       </div>
     </div>

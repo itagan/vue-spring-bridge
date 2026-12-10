@@ -7,8 +7,10 @@ import { externalResources, vue3MinorMilestones } from '@/data/externalResources
 import { playgroundExperiments } from '@/data/playgroundPresets'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
+import { runDemoAdminAudit } from '@/api/demoApi'
 import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
 import { generateContractFromJson } from '@/utils/contractGenerator'
+import { buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
 import CheatsheetView from '@/views/CheatsheetView.vue'
 import ContractGenView from '@/views/ContractGenView.vue'
 import EngineeringView from '@/views/EngineeringView.vue'
@@ -248,5 +250,27 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(wrapper.text()).toContain('JSON → TS Interface')
     expect(wrapper.text()).toContain('Zod 运行时校验')
     expect(wrapper.text()).toContain('智能跨端类型诊断')
+  })
+
+  it('traces 401/403 Bearer auth interception at Servlet Filter layer and 200 ADMIN pass-through', async () => {
+    const ex401 = await runDemoAdminAudit('none')
+    expect(ex401.status).toBe(401)
+    const flow401 = resolvePipelineFlow(ex401)
+    expect(flow401.interceptedStageId).toBe('stage-filter')
+    expect(flow401.states['stage-controller']).toBe('skipped')
+    expect(buildExecutionTrace(ex401).beSteps.join(' ')).toContain('401 UNAUTHORIZED')
+
+    const ex403 = await runDemoAdminAudit('user')
+    expect(ex403.status).toBe(403)
+    const flow403 = resolvePipelineFlow(ex403)
+    expect(flow403.interceptedStageId).toBe('stage-filter')
+    expect(buildExecutionTrace(ex403).beSteps.join(' ')).toContain('403 FORBIDDEN')
+
+    const ex200 = await runDemoAdminAudit('admin')
+    expect(ex200.status).toBe(200)
+    const flow200 = resolvePipelineFlow(ex200)
+    expect(flow200.interceptedStageId).toBeUndefined()
+    expect(flow200.states['stage-jpa']).toBe('passed')
+    expect(buildExecutionTrace(ex200).beSteps.join(' ')).toContain('DemoAuthFilter')
   })
 })

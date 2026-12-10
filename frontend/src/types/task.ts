@@ -49,6 +49,8 @@ export interface TaskStats {
   byPriority: Record<TaskPriority, number>
 }
 
+export type AuthRole = 'none' | 'user' | 'admin'
+
 export interface HttpExchange {
   method: 'GET' | 'POST' | 'PATCH' | 'DELETE'
   url: string
@@ -57,6 +59,7 @@ export interface HttpExchange {
   mode: 'live' | 'demo'
   requestId: string
   durationMs: number
+  requestHeaders?: Record<string, string>
   requestBody: unknown | null
   responseBody: unknown | null
 }

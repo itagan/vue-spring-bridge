@@ -176,4 +176,27 @@ class TaskControllerTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.data.items", hasSize(1)));
     }
+
+    @Test
+    void adminAuditRequiresBearerAuthAndAdminRole() throws Exception {
+        mockMvc.perform(get("/api/tasks/admin/audit"))
+            .andExpect(status().isUnauthorized())
+            .andExpect(header().exists("X-Request-Id"))
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("UNAUTHORIZED"));
+
+        mockMvc.perform(get("/api/tasks/admin/audit")
+                .header("Authorization", "Bearer demo-user-token"))
+            .andExpect(status().isForbidden())
+            .andExpect(jsonPath("$.success").value(false))
+            .andExpect(jsonPath("$.error.code").value("FORBIDDEN"));
+
+        mockMvc.perform(get("/api/tasks/admin/audit")
+                .header("Authorization", "Bearer demo-admin-token"))
+            .andExpect(status().isOk())
+            .andExpect(header().exists("X-Request-Id"))
+            .andExpect(jsonPath("$.success").value(true))
+            .andExpect(jsonPath("$.data.role").value("ADMIN"))
+            .andExpect(jsonPath("$.data.totalTasks").value(3));
+    }
 }

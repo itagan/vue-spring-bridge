@@ -1,10 +1,12 @@
 import type {
+  AuthRole,
   CreateTaskRequest,
   HttpExchange,
   TaskPriority,
   UpdateTaskRequest,
 } from '@/types/task'
 import {
+  runDemoAdminAudit,
   runDemoCreate,
   runDemoDelete,
   runDemoList,
@@ -17,11 +19,14 @@ async function sendLiveRequest(
   method: HttpExchange['method'],
   url: string,
   body?: unknown,
+  extraHeaders?: Record<string, string>,
 ): Promise<HttpExchange> {
   const start = performance.now()
+  const headers: Record<string, string> = { ...(extraHeaders ?? {}) }
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
   const response = await fetch(url, {
     method,
-    headers: body !== undefined ? { 'Content-Type': 'application/json' } : undefined,
+    headers: Object.keys(headers).length ? headers : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal: typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal ? AbortSignal.timeout(8000) : undefined,
   })
@@ -43,6 +48,7 @@ async function sendLiveRequest(
     mode: 'live',
     requestId: response.headers.get('X-Request-Id') || 'local',
     durationMs: durationHeader ? Number(durationHeader) : Math.round(performance.now() - start),
+    requestHeaders: extraHeaders,
     requestBody: body ?? null,
     responseBody,
   }
@@ -87,5 +93,16 @@ export const taskApi = {
   remove(useDemo: boolean, id: number): Promise<HttpExchange> {
     if (useDemo) return runDemoDelete(id)
     return sendLiveRequest('DELETE', `/api/tasks/${id}`)
+  },
+
+  adminAudit(useDemo: boolean, role: AuthRole): Promise<HttpExchange> {
+    if (useDemo) return runDemoAdminAudit(role)
+    const headers: Record<string, string> | undefined =
+      role === 'admin'
+        ? { Authorization: 'Bearer demo-admin-token' }
+        : role === 'user'
+          ? { Authorization: 'Bearer demo-user-token' }
+          : undefined
+    return sendLiveRequest('GET', '/api/tasks/admin/audit', undefined, headers)
   },
 }

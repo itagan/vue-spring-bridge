@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { taskApi } from '@/api/client'
 import type {
   ApiResponse,
+  AuthRole,
   CreateTaskRequest,
   HttpExchange,
   PageResponse,
@@ -140,6 +141,10 @@ export const useTaskStore = defineStore('tasks', () => {
     )
   }
 
+  async function checkAdminAudit(role: AuthRole) {
+    await runAction<Record<string, unknown>>(() => taskApi.adminAudit(useDemo.value, role))
+  }
+
   function setDemoMode(next: boolean) {
     useDemo.value = next
     error.value = ''
@@ -168,6 +173,7 @@ export const useTaskStore = defineStore('tasks', () => {
     createTask,
     updateTask,
     deleteTask,
+    checkAdminAudit,
     setDemoMode,
   }
 })

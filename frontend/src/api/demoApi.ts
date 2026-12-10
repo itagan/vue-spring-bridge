@@ -1,5 +1,6 @@
 import type {
   ApiResponse,
+  AuthRole,
   CreateTaskRequest,
   HttpExchange,
   PageResponse,
@@ -294,4 +295,52 @@ export async function runDemoDelete(id: number): Promise<HttpExchange> {
   }
   demoTasks.splice(index, 1)
   return buildExchange('DELETE', url, 204, null, null, start)
+}
+
+export async function runDemoAdminAudit(role: AuthRole): Promise<HttpExchange> {
+  const start = performance.now()
+  await new Promise(resolve => setTimeout(resolve, 35))
+  const url = '/api/tasks/admin/audit'
+  if (role === 'none') {
+    return buildExchange(
+      'GET',
+      url,
+      401,
+      null,
+      errorEnvelope(
+        'UNAUTHORIZED',
+        '缺少有效 Bearer Token，请先携带认证凭据（如 Authorization: Bearer demo-admin-token）',
+      ),
+      start,
+    )
+  }
+  if (role === 'user') {
+    return {
+      ...buildExchange(
+        'GET',
+        url,
+        403,
+        null,
+        errorEnvelope('FORBIDDEN', '当前令牌身份为 USER，无权访问管理员审计接口（需要 ADMIN 角色）'),
+        start,
+      ),
+      requestHeaders: { Authorization: 'Bearer demo-user-token' },
+    }
+  }
+  return {
+    ...buildExchange(
+      'GET',
+      url,
+      200,
+      null,
+      okEnvelope({
+        operator: 'admin',
+        role: 'ADMIN',
+        totalTasks: demoTasks.length,
+        checkedAt: new Date().toISOString(),
+      }),
+      start,
+    ),
+    requestHeaders: { Authorization: 'Bearer demo-admin-token' },
+  }
 }

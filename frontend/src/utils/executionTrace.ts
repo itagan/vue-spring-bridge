@@ -30,6 +30,23 @@ export function resolvePipelineFlow(ex: HttpExchange | null): PipelineFlowStatus
     return { states, headline: '等待发送请求' }
   }
 
+  if (ex.status === 401 || ex.status === 403) {
+    states['stage-store'] = 'passed'
+    states['stage-http'] = 'passed'
+    states['stage-filter'] = 'intercepted'
+    states['stage-controller'] = 'skipped'
+    states['stage-service'] = 'skipped'
+    states['stage-jpa'] = 'skipped'
+    return {
+      states,
+      interceptedStageId: 'stage-filter',
+      headline:
+        ex.status === 401
+          ? `${ex.method} ${ex.url} → HTTP 401 在 Servlet Filter 认证层被拦截（缺少/无效 Bearer Token，未触达 Controller）`
+          : `${ex.method} ${ex.url} → HTTP 403 在 Servlet Filter 鉴权层被拦截（USER 身份无 ADMIN 权限，未触达 Controller）`,
+    }
+  }
+
   if (ex.status === 400) {
     states['stage-store'] = 'passed'
     states['stage-http'] = 'passed'
@@ -89,6 +106,23 @@ export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
     '4. finally 块恢复 pending = false，解除按钮禁用',
   ]
 
+  if (ex.status === 401 || ex.status === 403) {
+    return {
+      feSteps,
+      beSteps: [
+        '1. RequestTraceFilter (@Order 最高优先) 注入 X-Request-Id 并开始计时',
+        ex.status === 401
+          ? '2. DemoAuthFilter 检查 Authorization 请求头，未发现有效 Bearer Token'
+          : '2. DemoAuthFilter 解析出 Bearer demo-user-token（角色 USER），校验 ADMIN 权限失败',
+        ex.status === 401
+          ? '3. Filter 直接短路写回 HTTP 401 UNAUTHORIZED（认证失败，不调用 filterChain.doFilter）'
+          : '3. Filter 直接短路写回 HTTP 403 FORBIDDEN（权限不足，不调用 filterChain.doFilter）',
+        '4. 请求未进入 DispatcherServlet / TaskController / Service 层',
+      ],
+      sql: '-- 在 Servlet Filter 层短路拦截，未触达 Controller 与数据库',
+    }
+  }
+
   if (ex.status === 400) {
     return {
       feSteps,
@@ -129,6 +163,18 @@ export function buildExecutionTrace(ex: HttpExchange): ExecutionTrace {
   }
 
   if (ex.method === 'GET') {
+    if (ex.url.includes('/admin/audit')) {
+      return {
+        feSteps,
+        beSteps: [
+          '1. RequestTraceFilter 注入 X-Request-Id',
+          '2. DemoAuthFilter 验签通过（Authorization: Bearer demo-admin-token → 角色 ADMIN）并放行',
+          '3. TaskController.adminAudit 读取 authUser/authRole 并汇总当前任务总数',
+          '4. 返回 HTTP 200 ApiResponse 审计快照',
+        ],
+        sql: 'SELECT COUNT(*) FROM tasks; -- 经 Filter 鉴权放行后进入 Controller / Service',
+      }
+    }
     if (ex.url.includes('/stats')) {
       return {
         feSteps,

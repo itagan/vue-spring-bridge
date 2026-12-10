@@ -1,7 +1,10 @@
 package learn.bridge.task;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import learn.bridge.common.ApiResponse;
 import learn.bridge.common.PageResponse;
 import learn.bridge.task.TaskDto.CreateTaskRequest;
@@ -42,6 +45,18 @@ public class TaskController {
     @GetMapping("/stats")
     public ApiResponse<TaskStatsResponse> stats() {
         return ApiResponse.ok(service.stats());
+    }
+
+    @GetMapping("/admin/audit")
+    public ApiResponse<Map<String, Object>> adminAudit(HttpServletRequest request) {
+        Object user = request.getAttribute("authUser");
+        Object role = request.getAttribute("authRole");
+        return ApiResponse.ok(Map.of(
+            "operator", user != null ? user : "admin",
+            "role", role != null ? role : "ADMIN",
+            "totalTasks", service.stats().total(),
+            "checkedAt", Instant.now()
+        ));
     }
 
     @GetMapping("/page")
