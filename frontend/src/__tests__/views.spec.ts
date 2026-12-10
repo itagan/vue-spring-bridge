@@ -19,12 +19,14 @@ import GuideView from '@/views/GuideView.vue'
 import LearnView from '@/views/LearnView.vue'
 import PlaygroundView from '@/views/PlaygroundView.vue'
 import QuizView from '@/views/QuizView.vue'
+import StartView from '@/views/StartView.vue'
 import SyntaxView from '@/views/SyntaxView.vue'
 
 function makeTestRouter() {
   return createRouter({
     history: createMemoryHistory(),
     routes: [
+      { path: '/start', name: 'start', component: StartView },
       { path: '/learn/:lessonId?', name: 'learn', component: LearnView },
       { path: '/cheatsheet', name: 'cheatsheet', component: CheatsheetView },
       { path: '/contract', name: 'contract', component: ContractGenView },
@@ -286,5 +288,20 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(authFilterFile.path).toContain('DemoAuthFilter.java')
     expect(findLineNumber(authFilterFile.source, 'SC_UNAUTHORIZED')).toBeGreaterThan(0)
     expect(findLineNumber(authFilterFile.source, 'SC_FORBIDDEN')).toBeGreaterThan(0)
+  })
+
+  it('renders bookmarks and wrong-quiz quick review card on StartView', async () => {
+    const store = useLearningStore()
+    store.toggleBookmark('fe-1-1')
+    store.toggleBookmark('syn-optional-orelse')
+    store.markQuizWrong('runtime')
+
+    const router = makeTestRouter()
+    await router.push('/start')
+    await router.isReady()
+    const wrapper = mount(StartView, { global: { plugins: [router] } })
+    expect(wrapper.text()).toContain('我的收藏与错题速览')
+    expect(wrapper.text()).toContain('去复习错题本 (1 题)')
+    expect(wrapper.text()).toContain('optional-orelse')
   })
 })

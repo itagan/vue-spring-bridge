@@ -106,6 +106,30 @@ async function onImportFile(e: Event) {
 }
 const featuredExternalIds = ['res-ruanyifeng-es6', 'res-js-info', 'res-vue3-migration', 'res-component-party', 'res-java-almanac', 'res-spring-guides']
 const featuredExternals = externalResources.filter(r => featuredExternalIds.includes(r.id))
+
+const allLessonsById = new Map(
+  [...flattenLessons('vue-to-java'), ...flattenLessons('java-to-vue')].map(x => [x.lesson.id, x.lesson.title]),
+)
+
+const bookmarkedEntries = computed(() =>
+  learning.bookmarkedIds.map((id) => {
+    const lessonTitle = allLessonsById.get(id)
+    if (lessonTitle) {
+      return { id, kind: '课程', label: lessonTitle, to: { name: 'learn', params: { lessonId: id } } }
+    }
+    if (id.startsWith('syn-')) {
+      return { id, kind: '语法卡', label: id.replace(/^syn-/, ''), to: { path: '/syntax', query: { topic: id } } }
+    }
+    if (id.startsWith('c-')) {
+      return { id, kind: '速查', label: id.replace(/^c-/, ''), to: { path: '/cheatsheet', query: { row: id } } }
+    }
+    return { id, kind: '专题', label: id, to: { path: '/compare', query: { pillar: id } } }
+  }),
+)
+
+const hasReviewItems = computed(
+  () => bookmarkedEntries.value.length > 0 || learning.wrongQuizIds.length > 0,
+)
 </script>
 
 <template>
@@ -231,6 +255,35 @@ const featuredExternals = externalResources.filter(r => featuredExternalIds.incl
             </button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- 1.5 我的收藏与错题速览（有收藏或错题时自动展示） -->
+    <section v-if="hasReviewItems" class="card review-card" aria-label="我的收藏与错题速览">
+      <div class="section-header" style="margin-bottom: 0.7rem;">
+        <div>
+          <h3>📌 我的收藏与错题速览</h3>
+          <p>快速回看你标星的重点知识点，或清空错题本里的薄弱环节。</p>
+        </div>
+        <RouterLink
+          v-if="learning.wrongQuizIds.length"
+          to="/quiz"
+          class="nav-link"
+          style="border-color: var(--green);"
+        >
+          📕 去复习错题本 ({{ learning.wrongQuizIds.length }} 题) →
+        </RouterLink>
+      </div>
+
+      <div v-if="bookmarkedEntries.length" class="pill-group">
+        <RouterLink
+          v-for="item in bookmarkedEntries"
+          :key="item.id"
+          :to="item.to"
+          class="subview-pill"
+        >
+          ★ {{ item.kind }} · {{ item.label }}
+        </RouterLink>
       </div>
     </section>
 
