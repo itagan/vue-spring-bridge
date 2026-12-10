@@ -209,11 +209,15 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
     expect(dtoRes.javaCode.match(/public record Item\b/g)?.length).toBe(1)
     expect(dtoRes.javaCode).toContain('BigDecimal totalPrice')
     expect(dtoRes.javaCode).toContain('Instant paidAt')
+    expect(dtoRes.apiTsCode).toContain("fetch('/api/orders'")
+    expect(dtoRes.apiJavaCode).toContain('@RestController')
+    expect(dtoRes.apiJavaCode).toContain('@PostMapping')
 
     const patchRes = generateContractFromJson('{"done": false, "version": 1}', 'UpdateTaskRequest', 'record')
     expect(patchRes.tsCode).toContain('done?: boolean')
     expect(patchRes.javaCode).toContain('Boolean done')
     expect(patchRes.javaCode).toContain('Long version')
+    expect(patchRes.apiJavaCode).toContain('@PatchMapping("/{id}")')
 
     const entityRes = generateContractFromJson('{"id": 1, "title": "任务", "version": 0}', 'TaskDto', 'entity')
     expect(entityRes.javaCode).toContain('@Entity')

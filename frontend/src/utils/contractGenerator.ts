@@ -7,6 +7,8 @@ export interface GeneratedContract {
   tsCode: string
   zodCode: string
   javaCode: string
+  apiTsCode: string
+  apiJavaCode: string
   insights: string[]
 }
 
@@ -180,6 +182,8 @@ export function generateContractFromJson(
       tsCode: '',
       zodCode: '',
       javaCode: '',
+      apiTsCode: '',
+      apiJavaCode: '',
       insights: [],
     }
   }
@@ -194,6 +198,8 @@ export function generateContractFromJson(
         tsCode: '',
         zodCode: '',
         javaCode: '',
+        apiTsCode: '',
+        apiJavaCode: '',
         insights: [],
       }
     }
@@ -207,6 +213,8 @@ export function generateContractFromJson(
       tsCode: '',
       zodCode: '',
       javaCode: '',
+      apiTsCode: '',
+      apiJavaCode: '',
       insights: [],
     }
   }
@@ -462,11 +470,79 @@ export function generateContractFromJson(
     insightSet.add('TS interface 在编译为 JS 后会完全擦除；前端运行时校验可用 Zod，Java record 则在运行期保留完整类型与校验注解。')
   }
 
+  const baseStem = toSnakeCase(
+    rootName
+      .replace(/^(?:Create|Update|Patch)/i, '')
+      .replace(/(?:Dto|Entity|Response|Request|Detail|Item)$/i, ''),
+  ) || 'resource'
+  const resourcePlural = baseStem.endsWith('s') ? baseStem : `${baseStem}s`
+  const endpointBase = `/api/${resourcePlural.replace(/_/g, '-')}`
+  const controllerClass = `${toPascalCase(baseStem)}Controller`
+  const javaParamType = javaMode === 'entity' ? `${rootName.replace(/Dto$/i, '')}Entity` : rootName
+
+  const apiTsCode = isPatchLike
+    ? [
+        `export async function patch${toPascalCase(baseStem)}(id: number, body: ${rootName}): Promise<${rootName}> {`,
+        `  const res = await fetch(\`${endpointBase}/\${id}\`, {`,
+        `    method: 'PATCH',`,
+        `    headers: { 'Content-Type': 'application/json' },`,
+        `    body: JSON.stringify(body),`,
+        `    signal: AbortSignal.timeout(8000),`,
+        `  })`,
+        `  if (!res.ok) throw new Error(\`HTTP \${res.status}\`)`,
+        `  const envelope = await res.json()`,
+        `  return envelope.data`,
+        `}`,
+      ].join('\n')
+    : [
+        `export async function submit${rootName}(body: ${rootName}): Promise<${rootName}> {`,
+        `  const res = await fetch('${endpointBase}', {`,
+        `    method: 'POST',`,
+        `    headers: { 'Content-Type': 'application/json' },`,
+        `    body: JSON.stringify(body),`,
+        `    signal: AbortSignal.timeout(8000),`,
+        `  })`,
+        `  if (!res.ok) throw new Error(\`HTTP \${res.status}\`)`,
+        `  const envelope = await res.json()`,
+        `  return envelope.data`,
+        `}`,
+      ].join('\n')
+
+  const apiJavaCode = isPatchLike
+    ? [
+        `@RestController`,
+        `@RequestMapping("${endpointBase}")`,
+        `public class ${controllerClass} {`,
+        ``,
+        `    @PatchMapping("/{id}")`,
+        `    public ApiResponse<${javaParamType}> update(`,
+        `        @PathVariable long id,`,
+        `        @Valid @RequestBody ${javaParamType} input`,
+        `    ) {`,
+        `        return ApiResponse.ok(service.update(id, input));`,
+        `    }`,
+        `}`,
+      ].join('\n')
+    : [
+        `@RestController`,
+        `@RequestMapping("${endpointBase}")`,
+        `public class ${controllerClass} {`,
+        ``,
+        `    @PostMapping`,
+        `    @ResponseStatus(HttpStatus.CREATED)`,
+        `    public ApiResponse<${javaParamType}> create(@Valid @RequestBody ${javaParamType} input) {`,
+        `        return ApiResponse.ok(service.create(input));`,
+        `    }`,
+        `}`,
+      ].join('\n')
+
   return {
     ok: true,
     tsCode: orderedTs,
     zodCode: orderedZod,
     javaCode: orderedJava,
+    apiTsCode,
+    apiJavaCode,
     insights: [...insightSet],
   }
 }

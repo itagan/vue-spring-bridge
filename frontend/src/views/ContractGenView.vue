@@ -16,6 +16,7 @@ const rootName = ref(contractPresets[0].rootName)
 const rawJson = ref(contractPresets[0].json)
 const tsMode = ref<TsTargetMode>('interface')
 const javaMode = ref<JavaTargetMode>('record')
+const showApiSkeleton = ref(false)
 
 function loadPreset(preset: ContractPreset) {
   activePresetId.value = preset.id
@@ -156,6 +157,27 @@ const generated = computed(() =>
             Backend · {{ javaMode === 'record' ? 'Java 17 Record + Jakarta Validation' : 'Spring Data JPA @Entity' }}
           </span>
           <CodeBlock :source="generated.javaCode" language="java" :title="`${rootName || 'Model'}.java`" />
+        </template>
+      </DualCodeCompare>
+
+      <div style="margin-top: 0.9rem;">
+        <button
+          type="button"
+          :aria-pressed="showApiSkeleton"
+          @click="showApiSkeleton = !showApiSkeleton"
+        >
+          {{ showApiSkeleton ? '▾ 收起前后端 API 接口骨架' : '▸ 一键生成前后端 API 骨架（fetch ↔ @RestController）' }}
+        </button>
+      </div>
+
+      <DualCodeCompare v-if="showApiSkeleton">
+        <template #vue>
+          <span class="side-badge">Frontend · TypeScript fetch 请求封装（含 8s 超时）</span>
+          <CodeBlock :source="generated.apiTsCode" language="typescript" :title="`${rootName || 'Model'}Api.ts`" />
+        </template>
+        <template #spring>
+          <span class="side-badge">Backend · Spring Boot 3 @RestController 端点骨架</span>
+          <CodeBlock :source="generated.apiJavaCode" language="java" :title="`${rootName || 'Model'}Controller.java`" />
         </template>
       </DualCodeCompare>
     </template>
