@@ -24,9 +24,25 @@ const activeStage = computed(
 const isAuthFilterInspect = computed(
   () => activeStage.value.id === 'stage-filter' && Boolean(activeExchange.value?.url.includes('/admin/audit')),
 )
-const stageFile = computed(() =>
-  findProjectFile(isAuthFilterInspect.value ? 'be-auth-filter' : activeStage.value.fileId),
+const activeNPlusOneMode = computed<'naive' | 'fetch-join' | null>(() => {
+  const ex = activeExchange.value
+  if (!ex?.url.includes('/n-plus-one')) return null
+  const reportMode = (ex.responseBody as { data?: { mode?: string } } | null)?.data?.mode
+  if (reportMode === 'fetch-join' || reportMode === 'naive') return reportMode
+  const queryMode = new URL(ex.url, 'http://localhost').searchParams.get('mode')
+  return queryMode?.toLowerCase() === 'fetch-join' ? 'fetch-join' : 'naive'
+})
+const isJpaLazyNPlusOneInspect = computed(
+  () => activeStage.value.id === 'stage-jpa' && activeNPlusOneMode.value === 'naive',
 )
+const isJpaFetchJoinInspect = computed(
+  () => activeStage.value.id === 'stage-jpa' && activeNPlusOneMode.value === 'fetch-join',
+)
+const stageFile = computed(() => {
+  if (isAuthFilterInspect.value) return findProjectFile('be-auth-filter')
+  if (isJpaLazyNPlusOneInspect.value) return findProjectFile('be-service')
+  return findProjectFile(activeStage.value.fileId)
+})
 const stageFocusLine = computed(() => {
   if (isAuthFilterInspect.value) {
     const status = activeExchange.value?.status
@@ -38,7 +54,10 @@ const stageFocusLine = computed(() => {
           : 'ADMIN_TOKEN.equals'
     return findLineNumber(stageFile.value.source, marker)
   }
-  if (activeStage.value.id === 'stage-jpa' && activeExchange.value?.url.includes('/n-plus-one')) {
+  if (isJpaLazyNPlusOneInspect.value) {
+    return findLineNumber(stageFile.value.source, 't.getSubtasks().stream()')
+  }
+  if (isJpaFetchJoinInspect.value) {
     return findLineNumber(stageFile.value.source, 'findAllWithSubtasks')
   }
   return findLineNumber(stageFile.value.source, activeStage.value.focusMarker)
