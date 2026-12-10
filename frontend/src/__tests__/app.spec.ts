@@ -290,6 +290,7 @@ describe('projectFiles dynamic markers & syntaxTopics coverage', () => {
 
     const syntaxIds = new Set(syntaxTopics.map(t => t.id))
     for (const row of cheatRows) {
+      expect(row.topicId).toBeTruthy()
       if (row.topicId) {
         expect(syntaxIds.has(row.topicId)).toBe(true)
       }

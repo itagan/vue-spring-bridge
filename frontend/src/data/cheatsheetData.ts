@@ -100,6 +100,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const msg = `任务 #${id}: ${title}`',
     java: 'var msg = "任务 #%d: %s".formatted(id, title);',
     note: 'Java 17 支持 """ 多行文本块 """ 配合 .formatted(...)',
+    topicId: 'syn-string-interp',
     topic: '字符串插值',
   },
   {
@@ -220,6 +221,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'tasks.reduce<Record<string, Task[]>>((g, t) => ((g[t.priority] ??= []).push(t), g), {})',
     java: 'tasks.stream().collect(Collectors.groupingBy(Task::priority))',
     note: '通用主流分组写法，键值类型非字符串时也可用 new Map<K, Task[]>() 归类',
+    topicId: 'syn-group-by',
     topic: '分组',
   },
   {
@@ -278,6 +280,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'export interface Task { readonly id: number; title: string }',
     java: 'public record Task(long id, String title) {}',
     note: 'TS interface 编译后完全擦除；Java record 是真实类（注意访问器是 t.title() 而非 getTitle()）',
+    topicId: 'syn-object-record',
     topic: '对象与记录',
   },
   {
@@ -297,6 +300,7 @@ export const cheatRows: CheatRow[] = [
     ts: "export type TaskPriority = 'LOW' | 'MEDIUM' | 'HIGH'",
     java: 'public enum TaskPriority { LOW, MEDIUM, HIGH }',
     note: 'Jackson 会自动把上述字符串与 Java enum 双向序列化（非法值触发 400）',
+    topicId: 'syn-union-enum',
     topic: '联合类型与枚举',
   },
   {
@@ -306,6 +310,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const next = { ...task, done: true }',
     java: 'var next = new Task(task.id(), task.title(), true);',
     note: 'Java record 无展开语法，通常提供 withDone(boolean) 辅助方法或 Builder',
+    topicId: 'syn-immutable-copy',
     topic: '不可变更新',
   },
   {
@@ -346,6 +351,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'function list(page = 0, size = 20) {}',
     java: 'int list() { return list(0, 20); } // 用方法重载实现默认参数',
     note: 'Java 不支持参数默认值语法，标准做法是提供同名不同参的重载方法',
+    topicId: 'syn-fn-overload',
     topic: '函数、箭头函数与方法重载',
   },
   {
@@ -365,6 +371,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'catch (e: unknown) { if (e instanceof ApiError) ... }',
     java: 'catch (ResourceNotFoundException e) { ... } catch (Exception e) { ... }',
     note: 'JS 只能有一个 catch 块；Java 支持多 catch 分支 + 受检异常编译期强约束',
+    topicId: 'syn-try-catch',
     topic: '捕获异常',
   },
 
@@ -376,6 +383,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'const tasks = ref<Task[]>([]) // JS 读写用 tasks.value，模板免 .value',
     java: '@Service public class TaskService { ... } // 无状态单例，状态存 DB',
     note: '千万别在 Spring @Service 成员变量里存请求级列表（多线程并发串数据！）',
+    topicId: 'syn-vue-ref',
     topic: 'ref 与 reactive 状态',
   },
   {
@@ -395,6 +403,7 @@ export const cheatRows: CheatRow[] = [
     ts: "{ path: '/learn/:id', component: LearnView } // route.params.id",
     java: '@GetMapping("/api/tasks/{id}") public ApiResponse<Task> get(@PathVariable Long id)',
     note: 'Vue Router 切浏览器视图组件；Spring MVC 映射 HTTP JSON 接口',
+    topicId: 'syn-router-guard',
   },
   {
     id: 'c-vs-valid',
@@ -403,6 +412,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'if (!title.trim()) error.value = "必填" // 或 Zod Schema',
     java: 'record CreateReq(@NotBlank @Size(max = 80) String title) {} + @Valid',
     note: '前端校验可被 curl/Postman 绕过，后端 @Valid 才是数据完整性底线',
+    topicId: 'syn-input-validation',
     topic: '外部数据校验',
   },
   {
@@ -412,6 +422,7 @@ export const cheatRows: CheatRow[] = [
     ts: '乐观更新失败后在 catch 中恢复快照或重新 fetchTasks()',
     java: '@Transactional // 方法抛 RuntimeException 时数据库自动全部回滚',
     note: '@Transactional 还会启用 JPA 脏检查：事务内改 Entity 字段自动生成 UPDATE SQL',
+    topicId: 'syn-spring-self-invocation',
   },
   {
     id: 'c-vs-advice',
@@ -420,6 +431,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'api/client.ts 统一封装 fetch + AbortSignal.timeout + 解包 ApiResponse',
     java: '@RestControllerAdvice 统一捕获异常并封装为 400/404/409 ApiResponse',
     note: '前后端约定统一的 { success, data, error } 信封，联调成本直降 80%',
+    topicId: 'syn-http-status',
   },
   {
     id: 'c-vs-jwt',
@@ -438,6 +450,7 @@ export const cheatRows: CheatRow[] = [
     ts: 'new URLSearchParams({ page: "0", keyword: "Vue 3" }).toString()',
     java: 'UriComponentsBuilder.fromPath("/api/tasks").queryParam("keyword", "Vue 3").toUriString()',
     note: '切勿手拼 "?keyword=" + kw（遇到 & / # / 中文会破坏 URL），统一交给标准构建器编码',
+    topicId: 'syn-vue-watcheffect',
   },
   {
     id: 'c-allsettled',
