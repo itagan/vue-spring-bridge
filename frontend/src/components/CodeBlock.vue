@@ -94,7 +94,7 @@ async function copyCode() {
 <template>
   <div class="code-box">
     <div class="code-box-header">
-      <span>
+      <span class="code-box-title">
         {{ title || language.toUpperCase() }}
         <span v-if="highlightedLines.length > 22" style="opacity: 0.7; margin-left: 0.35rem;">
           ({{ highlightedLines.length }} 行)
@@ -140,3 +140,29 @@ async function copyCode() {
     ><span class="line-num" aria-hidden="true">{{ idx + 1 }}</span><span v-html="lineHtml" /></span></code></pre>
   </div>
 </template>
+
+<style scoped>
+.code-box {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.code-box-header {
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+}
+
+.code-box-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.code-header-actions {
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.code-pre {
+  max-width: 100%;
+}
+</style>
