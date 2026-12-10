@@ -51,6 +51,7 @@ async function copyCurl() {
           v-for="(item, idx) in store.history"
           :key="item.requestId + '-' + idx"
           type="button"
+          class="history-pill-btn"
           :aria-pressed="shownExchange === item"
           @click="emit('inspect', item)"
         >
@@ -149,6 +150,27 @@ async function copyCurl() {
 </template>
 
 <style scoped>
+.history-pill-btn {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.dual-grid > * {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .dual-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.side-badge {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
 .request-head-row {
   display: flex;
   justify-content: space-between;
@@ -172,6 +194,7 @@ async function copyCurl() {
   display: flex;
   flex-wrap: wrap;
   gap: 0.65rem;
+  overflow-wrap: anywhere;
 }
 
 .trace-list {
@@ -181,6 +204,7 @@ async function copyCurl() {
   display: grid;
   gap: 0.25rem;
   font-size: 0.88rem;
+  overflow-wrap: anywhere;
 }
 
 .sql-preview {
@@ -192,5 +216,6 @@ async function copyCurl() {
   border: 1px solid var(--code-border);
   font: 0.8rem/1.5 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   overflow-x: auto;
+  max-width: 100%;
 }
 </style>

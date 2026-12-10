@@ -61,8 +61,8 @@ onMounted(() => {
 </script>
 
 <template>
-  <div style="display: grid; gap: 1.25rem;">
-    <section class="card" aria-label="全栈请求链路">
+  <div class="lab-page">
+    <section class="card lab-card" aria-label="全栈请求链路">
       <div class="section-header">
         <div>
           <h2>业务链路实验室</h2>
@@ -122,7 +122,7 @@ onMounted(() => {
         </div>
       </div>
 
-      <div style="margin-top: 0.75rem;">
+      <div class="lab-code-wrap">
         <CodeBlock
           :source="stageFile.source"
           :language="stageFile.language"
@@ -132,9 +132,40 @@ onMounted(() => {
       </div>
     </section>
 
-    <section class="card" aria-label="实时请求控制台">
+    <section class="card lab-card" aria-label="实时请求控制台">
       <LabConsole @clear-inspected="inspectedExchange = null" />
       <LabTracePanel :inspected-exchange="inspectedExchange" @inspect="inspectedExchange = $event" />
     </section>
   </div>
 </template>
+
+<style scoped>
+.lab-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.25rem;
+  min-width: 0;
+}
+
+.lab-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.lab-card :deep(.section-header > div),
+.lab-card :deep(.callout-note) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lab-card :deep(.subview-switch) {
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+
+.lab-code-wrap {
+  margin-top: 0.75rem;
+  min-width: 0;
+  max-width: 100%;
+}
+</style>

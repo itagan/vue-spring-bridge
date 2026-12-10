@@ -65,7 +65,9 @@ function badgeText(st: StageFlowState): string {
 <style scoped>
 .pipeline-container {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .pipeline-live-bar {
@@ -74,6 +76,8 @@ function badgeText(st: StageFlowState): string {
   gap: 0.5rem;
   font-size: 0.84rem;
   color: var(--muted);
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .live-dot {
@@ -93,6 +97,8 @@ function badgeText(st: StageFlowState): string {
   border-radius: 12px;
   background: var(--surface);
   border: 1px solid var(--line);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .pipeline-node {
@@ -102,7 +108,15 @@ function badgeText(st: StageFlowState): string {
   gap: 0.18rem;
   padding: 0.5rem 0.72rem;
   min-width: 9.2rem;
+  max-width: 100%;
   background: var(--paper);
+}
+
+@media (max-width: 600px) {
+  .pipeline-node {
+    flex: 1 1 8.5rem;
+    min-width: 0;
+  }
 }
 
 .pipeline-node.is-flow-intercepted {

@@ -167,13 +167,13 @@ async function saveEdit(id: number) {
           <option value="LOW">仅 LOW</option>
         </select>
       </div>
-      <form class="pill-group" @submit.prevent="emit('clearInspected'); store.page = 0; store.fetchTasks()">
+      <form class="pill-group search-form" @submit.prevent="emit('clearInspected'); store.page = 0; store.fetchTasks()">
         <input
           v-model="store.keyword"
           type="search"
           placeholder="关键词搜索 (?keyword=)"
           aria-label="按标题关键词搜索任务"
-          style="min-width: 13.5rem;"
+          class="search-input"
           :disabled="store.pending"
         >
         <button type="submit" :disabled="store.pending">搜索 (GET)</button>
@@ -217,9 +217,9 @@ async function saveEdit(id: number) {
     <ul v-if="store.filteredTasks.length" class="task-list">
       <li v-for="task in store.filteredTasks" :key="task.id" class="task-row">
         <template v-if="editingId === task.id">
-          <form class="task-form" style="flex: 1;" @submit.prevent="saveEdit(task.id)">
+          <form class="task-form" style="flex: 1; min-width: 0;" @submit.prevent="saveEdit(task.id)">
             <span class="task-id">#{{ task.id }} · v{{ task.version }}</span>
-            <input v-model="editTitle" maxlength="80" aria-label="编辑标题" style="flex: 1; min-width: 14rem;" :disabled="store.pending">
+            <input v-model="editTitle" maxlength="80" aria-label="编辑标题" class="edit-title-input" :disabled="store.pending">
             <select v-model="editPriority" aria-label="编辑优先级" :disabled="store.pending">
               <option value="HIGH">HIGH</option>
               <option value="MEDIUM">MEDIUM</option>
@@ -294,13 +294,31 @@ async function saveEdit(id: number) {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  flex: 1;
-  min-width: 18rem;
+  flex: 1 1 16rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .title-field input {
   flex: 1;
-  min-width: 12rem;
+  min-width: 0;
+  width: 100%;
+}
+
+.search-form {
+  max-width: 100%;
+}
+
+.search-input {
+  flex: 1 1 11rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.edit-title-input {
+  flex: 1 1 11rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .task-list {
@@ -308,6 +326,7 @@ async function saveEdit(id: number) {
   margin: 0.75rem 0 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.5rem;
 }
 
@@ -321,6 +340,7 @@ async function saveEdit(id: number) {
   border-radius: 10px;
   border: 1px solid var(--line);
   background: var(--surface);
+  min-width: 0;
 }
 
 .task-info {
@@ -328,6 +348,8 @@ async function saveEdit(id: number) {
   align-items: center;
   gap: 0.55rem;
   flex-wrap: wrap;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .task-id {
