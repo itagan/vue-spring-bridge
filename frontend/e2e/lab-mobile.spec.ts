@@ -269,3 +269,32 @@ test('/lab history replay shows return-to-latest control, restores latest via ke
   }))
   expect(overflowAfterReturn.scrollWidth).toBeLessThanOrEqual(overflowAfterReturn.clientWidth)
 })
+
+test('/lab paged delete refreshes last valid page and keeps DELETE exchange', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await page.goto('/#/lab')
+
+  const demoModeBtn = page.getByRole('button', { name: '浏览器模拟模式' })
+  await expect(demoModeBtn).toBeVisible()
+  await demoModeBtn.click()
+  await expect(demoModeBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.task-list .task-row')).toHaveCount(3)
+
+  // Add a 4th task, enable pagination (3 per page), navigate to page 2 (only the new task)
+  await page.getByRole('button', { name: '新增任务 (POST)' }).click()
+  await expect(page.locator('.task-list .task-row')).toHaveCount(4)
+
+  await page.getByRole('button', { name: '开启分页 (Pageable)' }).click()
+  await expect(page.getByText('共 4 条 · 第 1 / 2 页')).toBeVisible()
+
+  await page.getByRole('button', { name: '下一页' }).click()
+  await expect(page.getByText('共 4 条 · 第 2 / 2 页')).toBeVisible()
+  await expect(page.locator('.task-list .task-row')).toHaveCount(1)
+
+  // Delete the only task on page 2 -> clamps back to page 1/1 with 3 tasks and keeps DELETE exchange visible
+  await page.getByRole('button', { name: '删除 (DELETE)' }).click()
+  await expect(page.getByText('共 3 条 · 第 1 / 1 页')).toBeVisible()
+  await expect(page.locator('.task-list .task-row')).toHaveCount(3)
+  await expect(page.locator('.request-head-row .side-badge')).toContainText('DELETE /api/tasks/')
+  await expect(page.locator('.history-pill-btn', { hasText: 'DELETE /api/tasks/' })).toHaveCount(1)
+})

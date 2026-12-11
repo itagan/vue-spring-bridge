@@ -1070,4 +1070,281 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       vi.restoreAllMocks()
     }
   })
+
+  it('refreshes valid page after paged delete, preserves DELETE trace/history, and recovers on refresh failure', async () => {
+    const taskStore = useTaskStore()
+    taskStore.setDemoMode(false)
+    taskStore.pagedMode = true
+    taskStore.filter = 'open'
+    taskStore.priorityFilter = 'HIGH'
+    taskStore.keyword = 'Spring'
+    taskStore.page = 1
+    taskStore.size = 3
+    taskStore.totalElements = 4
+    taskStore.totalPages = 2
+    taskStore.tasks = [
+      { id: 4, title: 'Spring 任务 4', done: false, priority: 'HIGH', version: 0, createdAt: '2026-12-11T00:04:00Z' },
+    ]
+
+    const page1Items = [
+      { id: 1, title: 'Spring 任务 1', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:01:00Z' },
+      { id: 2, title: 'Spring 任务 2', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:02:00Z' },
+      { id: 3, title: 'Spring 任务 3', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:03:00Z' },
+    ]
+
+    const deleteOkExchange: HttpExchange = {
+      method: 'DELETE',
+      url: '/api/tasks/4',
+      status: 204,
+      ok: true,
+      mode: 'live',
+      requestId: 'del-paged-1',
+      durationMs: 12,
+      requestBody: null,
+      responseBody: null,
+    }
+
+    const emptyPage2Exchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks/page?page=1&size=3&done=false&priority=HIGH&keyword=Spring',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'get-empty-p2',
+      durationMs: 10,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: { items: [], page: 1, size: 3, totalElements: 3, totalPages: 1 },
+        error: null,
+        timestamp: '',
+      },
+    }
+
+    const validPage1Exchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks/page?page=0&size=3&done=false&priority=HIGH&keyword=Spring',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'get-valid-p1',
+      durationMs: 11,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: { items: page1Items, page: 0, size: 3, totalElements: 3, totalPages: 1 },
+        error: null,
+        timestamp: '',
+      },
+    }
+
+    const removeSpy = vi.spyOn(taskApi, 'remove')
+    const listPageSpy = vi.spyOn(taskApi, 'listPage')
+
+    try {
+      // 1. Paged delete on out-of-range last page clamps back to page 0 while preserving filters & DELETE exchange
+      removeSpy.mockResolvedValueOnce(deleteOkExchange)
+      listPageSpy.mockResolvedValueOnce(emptyPage2Exchange)
+      listPageSpy.mockResolvedValueOnce(validPage1Exchange)
+
+      await taskStore.deleteTask(4)
+
+      expect(removeSpy).toHaveBeenCalledTimes(1)
+      expect(listPageSpy).toHaveBeenNthCalledWith(1, false, false, 'Spring', 1, 3, 'HIGH')
+      expect(listPageSpy).toHaveBeenNthCalledWith(2, false, false, 'Spring', 0, 3, 'HIGH')
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.totalElements).toBe(3)
+      expect(taskStore.totalPages).toBe(1)
+      expect(taskStore.tasks.map(t => t.id)).toEqual([1, 2, 3])
+      expect(taskStore.lastExchange?.method).toBe('DELETE')
+      expect(taskStore.lastExchange?.url).toBe('/api/tasks/4')
+      expect(taskStore.history).toHaveLength(1)
+      expect(taskStore.history[0].requestId).toBe('del-paged-1')
+      expect(taskStore.error).toBe('')
+
+      // 2. Refresh failure after successful delete keeps task removed, keeps DELETE exchange, and recovers via fetchTasks()
+      taskStore.page = 1
+      taskStore.totalElements = 4
+      taskStore.totalPages = 2
+      taskStore.tasks = [
+        { id: 5, title: 'Spring 任务 5', done: false, priority: 'HIGH', version: 0, createdAt: '2026-12-11T00:05:00Z' },
+      ]
+      removeSpy.mockResolvedValueOnce({ ...deleteOkExchange, url: '/api/tasks/5', requestId: 'del-paged-2' })
+      listPageSpy.mockRejectedValueOnce(new Error('refresh network failed'))
+
+      await taskStore.deleteTask(5)
+
+      expect(taskStore.pending).toBe(false)
+      expect(taskStore.tasks).toHaveLength(0)
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.totalElements).toBe(3)
+      expect(taskStore.totalPages).toBe(1)
+      expect(taskStore.lastExchange?.method).toBe('DELETE')
+      expect(taskStore.lastExchange?.url).toBe('/api/tasks/5')
+      expect(taskStore.history.filter(ex => ex.requestId === 'del-paged-2')).toHaveLength(1)
+      expect(taskStore.error).toContain('任务已删除')
+      expect(taskStore.error).toContain('刷新失败')
+
+      // Recover via GET refresh without retrying DELETE
+      listPageSpy.mockResolvedValueOnce(validPage1Exchange)
+      await taskStore.fetchTasks()
+      expect(taskStore.error).toBe('')
+      expect(taskStore.tasks.map(t => t.id)).toEqual([1, 2, 3])
+      expect(removeSpy).toHaveBeenCalledTimes(2)
+
+      // 3. 404 delete in paged mode does NOT refresh page list
+      listPageSpy.mockClear()
+      removeSpy.mockResolvedValueOnce({
+        method: 'DELETE',
+        url: '/api/tasks/9999',
+        status: 404,
+        ok: false,
+        mode: 'live',
+        requestId: 'del-404',
+        durationMs: 8,
+        requestBody: null,
+        responseBody: { success: false, data: null, error: { code: 'NOT_FOUND', message: '任务 #9999 不存在', fieldErrors: {} }, timestamp: '' },
+      })
+      await taskStore.deleteTask(9999)
+      expect(listPageSpy).not.toHaveBeenCalled()
+      expect(taskStore.lastExchange?.status).toBe(404)
+      expect(taskStore.error).toContain('不存在')
+
+      // 4. Non-paged delete keeps direct local removal without calling listPage
+      taskStore.pagedMode = false
+      taskStore.tasks = [...page1Items]
+      removeSpy.mockResolvedValueOnce({ ...deleteOkExchange, url: '/api/tasks/1', requestId: 'del-nonpaged' })
+      await taskStore.deleteTask(1)
+      expect(listPageSpy).not.toHaveBeenCalled()
+      expect(taskStore.tasks.map(t => t.id)).toEqual([2, 3])
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('converges paged delete and normal paged refresh when concurrent deletes shrink totalPages mid-flight', async () => {
+    const taskStore = useTaskStore()
+    taskStore.setDemoMode(false)
+    taskStore.pagedMode = true
+    taskStore.filter = 'open'
+    taskStore.priorityFilter = 'HIGH'
+    taskStore.keyword = 'Spring'
+    taskStore.size = 3
+
+    const page1Items = [
+      { id: 1, title: 'Spring 任务 1', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:01:00Z' },
+      { id: 2, title: 'Spring 任务 2', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:02:00Z' },
+      { id: 3, title: 'Spring 任务 3', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:03:00Z' },
+    ]
+
+    const makePageExchange = (reqPage: number, totalElements: number, totalPages: number, items: typeof page1Items): HttpExchange => ({
+      method: 'GET',
+      url: `/api/tasks/page?page=${reqPage}&size=3&done=false&priority=HIGH&keyword=Spring`,
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: `get-p${reqPage}-t${totalPages}`,
+      durationMs: 9,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: { items, page: reqPage, size: 3, totalElements, totalPages },
+        error: null,
+        timestamp: '',
+      },
+    })
+
+    const deleteOkExchange: HttpExchange = {
+      method: 'DELETE',
+      url: '/api/tasks/7',
+      status: 204,
+      ok: true,
+      mode: 'live',
+      requestId: 'del-concurrent-7',
+      durationMs: 11,
+      requestBody: null,
+      responseBody: null,
+    }
+
+    const removeSpy = vi.spyOn(taskApi, 'remove')
+    const listPageSpy = vi.spyOn(taskApi, 'listPage')
+
+    try {
+      // 1. 7 tasks (page 2 of 3), delete #7 -> GET p2 returns 6/2 -> concurrent client deletes to 3/1 -> GET p1 returns 3/1 -> GET p0 converges
+      taskStore.page = 2
+      taskStore.totalElements = 7
+      taskStore.totalPages = 3
+      taskStore.tasks = [
+        { id: 7, title: 'Spring 任务 7', done: false, priority: 'HIGH', version: 0, createdAt: '2026-12-11T00:07:00Z' },
+      ]
+
+      removeSpy.mockResolvedValueOnce(deleteOkExchange)
+      listPageSpy
+        .mockResolvedValueOnce(makePageExchange(2, 6, 2, []))
+        .mockResolvedValueOnce(makePageExchange(1, 3, 1, []))
+        .mockResolvedValueOnce(makePageExchange(0, 3, 1, page1Items))
+
+      await taskStore.deleteTask(7)
+
+      expect(listPageSpy).toHaveBeenCalledTimes(3)
+      expect(listPageSpy).toHaveBeenNthCalledWith(1, false, false, 'Spring', 2, 3, 'HIGH')
+      expect(listPageSpy).toHaveBeenNthCalledWith(2, false, false, 'Spring', 1, 3, 'HIGH')
+      expect(listPageSpy).toHaveBeenNthCalledWith(3, false, false, 'Spring', 0, 3, 'HIGH')
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.totalElements).toBe(3)
+      expect(taskStore.totalPages).toBe(1)
+      expect(taskStore.tasks.map(t => t.id)).toEqual([1, 2, 3])
+      expect(taskStore.lastExchange?.method).toBe('DELETE')
+      expect(taskStore.lastExchange?.url).toBe('/api/tasks/7')
+      expect(taskStore.history).toHaveLength(1)
+      expect(taskStore.error).toBe('')
+
+      // 2. Bounded retry cap: continuous concurrent shrinks still clamp page legally and show recoverable prompt
+      listPageSpy.mockClear()
+      taskStore.page = 3
+      taskStore.totalElements = 10
+      taskStore.totalPages = 4
+      taskStore.tasks = [
+        { id: 10, title: 'Spring 任务 10', done: false, priority: 'HIGH', version: 0, createdAt: '2026-12-11T00:10:00Z' },
+      ]
+
+      removeSpy.mockResolvedValueOnce({ ...deleteOkExchange, url: '/api/tasks/10', requestId: 'del-concurrent-10' })
+      listPageSpy
+        .mockResolvedValueOnce(makePageExchange(3, 9, 3, []))
+        .mockResolvedValueOnce(makePageExchange(2, 6, 2, []))
+        .mockResolvedValueOnce(makePageExchange(1, 3, 1, []))
+
+      await taskStore.deleteTask(10)
+
+      expect(listPageSpy).toHaveBeenCalledTimes(3)
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.totalPages).toBe(1)
+      expect(taskStore.page).toBeLessThan(taskStore.totalPages)
+      expect(taskStore.lastExchange?.method).toBe('DELETE')
+      expect(taskStore.lastExchange?.url).toBe('/api/tasks/10')
+      expect(taskStore.error).toContain('刷新列表 (GET)')
+
+      // 3. Normal paged refresh recovers an already out-of-range page
+      listPageSpy.mockClear()
+      taskStore.page = 2
+      taskStore.totalElements = 7
+      taskStore.totalPages = 3
+      listPageSpy
+        .mockResolvedValueOnce(makePageExchange(2, 3, 1, []))
+        .mockResolvedValueOnce(makePageExchange(0, 3, 1, page1Items))
+
+      await taskStore.fetchTasks()
+
+      expect(listPageSpy).toHaveBeenCalledTimes(2)
+      expect(listPageSpy).toHaveBeenNthCalledWith(1, false, false, 'Spring', 2, 3, 'HIGH')
+      expect(listPageSpy).toHaveBeenNthCalledWith(2, false, false, 'Spring', 0, 3, 'HIGH')
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.totalElements).toBe(3)
+      expect(taskStore.totalPages).toBe(1)
+      expect(taskStore.tasks.map(t => t.id)).toEqual([1, 2, 3])
+      expect(taskStore.error).toBe('')
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
 })
