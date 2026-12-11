@@ -82,34 +82,53 @@ test('/lab JPA stage source focus distinguishes naive N+1, fetch-join, history r
 
   const stageGroup = page.getByRole('group', { name: '全栈请求链路阶段' })
   const jpaStageBtn = stageGroup.getByRole('button', { name: /6\. JPA & H2 DB/ })
+  const stageGuidance = page.locator('section[aria-label="全栈请求链路"] .callout-note')
   const codeHeader = page.locator('.lab-code-wrap .code-box-header')
   const activeLine = page.locator('.lab-code-wrap .code-line.is-active')
 
-  // 1. Trigger naive N+1 lazy loading -> JPA stage should focus TaskService lazy subtask access line
-  await page.getByRole('button', { name: /N\+1 懒加载/ }).click()
-  await expect(page.getByText('JPA N+1 查询诊断报告')).toBeVisible()
+  // 0. Generic request on JPA stage uses the default TaskRepository persistence guidance
   await jpaStageBtn.click()
   await expect(jpaStageBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect(stageGuidance).toContainText('JPA & H2 DB（TaskRepository）：')
+  await expect(stageGuidance).toContainText('Spring Data JPA 自动生成 SQL 持久化到 H2 内存数据库')
+
+  // 1. Trigger naive N+1 lazy loading -> JPA stage focuses TaskService lazy line & lazy guidance
+  await page.getByRole('button', { name: /N\+1 懒加载/ }).click()
+  await expect(page.getByText('JPA N+1 查询诊断报告')).toBeVisible()
   await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/task/TaskService.java')
   await expect(activeLine).toContainText('t.getSubtasks().stream()')
+  await expect(stageGuidance).toContainText('TaskService')
+  await expect(stageGuidance).toContainText('先查出主任务列表')
+  await expect(stageGuidance).toContainText('追加 SQL 查询')
 
-  // 2. Trigger JOIN FETCH -> JPA stage should focus TaskRepository.findAllWithSubtasks()
+  // 2. Trigger JOIN FETCH -> JPA stage focuses TaskRepository.findAllWithSubtasks() & JOIN FETCH guidance
   await page.getByRole('button', { name: /JOIN FETCH 优化/ }).click()
   await expect(page.getByText('JOIN FETCH 关联查询报告')).toBeVisible()
   await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/task/TaskRepository.java')
   await expect(activeLine).toContainText('findAllWithSubtasks')
+  await expect(stageGuidance).toContainText('TaskRepository')
+  await expect(stageGuidance).toContainText('一次关联查询同时加载主任务和子任务')
 
-  // 3. History replay: clicking earlier naive exchange switches back to TaskService lazy line
+  // 3. History replay: clicking earlier naive exchange switches back to TaskService lazy line & guidance
   await page.locator('.history-pill-btn', { hasText: '/api/tasks/n-plus-one?mode=naive' }).first().click()
   await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/task/TaskService.java')
   await expect(activeLine).toContainText('t.getSubtasks().stream()')
+  await expect(stageGuidance).toContainText('TaskService')
+  await expect(stageGuidance).toContainText('追加 SQL 查询')
 
-  // 4. History replay: clicking fetch-join exchange switches back to TaskRepository.findAllWithSubtasks
+  // 4. History replay: clicking fetch-join exchange switches back to TaskRepository.findAllWithSubtasks & guidance
   await page.locator('.history-pill-btn', { hasText: '/api/tasks/n-plus-one?mode=fetch-join' }).first().click()
   await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/task/TaskRepository.java')
   await expect(activeLine).toContainText('findAllWithSubtasks')
+  await expect(stageGuidance).toContainText('TaskRepository')
+  await expect(stageGuidance).toContainText('一次关联查询同时加载主任务和子任务')
 
-  // 5. Auth filter highlight remains intact
+  // 5. Switching back to a generic request restores the default JPA stage guidance
+  await page.getByRole('button', { name: '刷新列表 (GET)' }).click()
+  await expect(stageGuidance).toContainText('JPA & H2 DB（TaskRepository）：')
+  await expect(stageGuidance).toContainText('Spring Data JPA 自动生成 SQL 持久化到 H2 内存数据库')
+
+  // 6. Auth filter highlight remains intact
   await page.getByRole('button', { name: '401 无 Token' }).click()
   await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/common/DemoAuthFilter.java')
   await expect(activeLine).toContainText('SC_UNAUTHORIZED')

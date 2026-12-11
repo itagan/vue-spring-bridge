@@ -62,6 +62,20 @@ const stageFocusLine = computed(() => {
   }
   return findLineNumber(stageFile.value.source, activeStage.value.focusMarker)
 })
+const activeStageTech = computed(() => {
+  if (isJpaLazyNPlusOneInspect.value) return 'TaskService · @OneToMany(LAZY)'
+  if (isJpaFetchJoinInspect.value) return 'TaskRepository · LEFT JOIN FETCH'
+  return activeStage.value.tech
+})
+const activeStageSummary = computed(() => {
+  if (isJpaLazyNPlusOneInspect.value) {
+    return 'TaskService.inspectNPlusOne 先查出主任务列表，随后遍历访问每条任务的懒加载子任务时会逐条追加 SQL 查询（N+1）。'
+  }
+  if (isJpaFetchJoinInspect.value) {
+    return 'TaskRepository.findAllWithSubtasks() 通过 LEFT JOIN FETCH 用一次关联查询同时加载主任务和子任务，避免逐条追加子查询。'
+  }
+  return activeStage.value.summary
+})
 
 watch(
   () => pipelineFlow.value.interceptedStageId,
@@ -121,8 +135,8 @@ onMounted(() => {
 
       <div class="callout-note">
         <div>
-          <strong>{{ activeStage.label }}（{{ activeStage.tech }}）：</strong>
-          {{ activeStage.summary }}
+          <strong>{{ activeStage.label }}（{{ activeStageTech }}）：</strong>
+          {{ activeStageSummary }}
         </div>
         <div style="margin-top: 0.45rem; font-size: 0.9rem; color: var(--muted);">
           <strong>阶段指引：</strong>
