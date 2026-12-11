@@ -133,7 +133,7 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  async function syncPagedListAfterMutation(actionLabel: '创建' | '删除') {
+  async function syncPagedListAfterMutation(actionLabel: '创建' | '更新' | '删除') {
     const result = await loadConvergedPage()
     if (result.status === 'ok') return
     if (result.status === 'exhausted') {
@@ -222,18 +222,24 @@ export const useTaskStore = defineStore('tasks', () => {
     )
   }
 
-  async function updateTask(id: number, input: UpdateTaskRequest) {
+  async function updateTask(id: number, input: UpdateTaskRequest): Promise<boolean> {
     const current = tasks.value.find(t => t.id === id)
     const payload: UpdateTaskRequest =
       input.version === undefined && current ? { ...input, version: current.version } : input
+    let updatedOk = false
     await runAction<Task>(
       () => taskApi.update(useDemo.value, id, payload),
-      (updated) => {
+      async (updated) => {
+        updatedOk = true
         if (updated) {
           tasks.value = tasks.value.map(t => (t.id === id ? updated : t))
         }
+        if (pagedMode.value) {
+          await syncPagedListAfterMutation('更新')
+        }
       },
     )
+    return updatedOk
   }
 
   async function deleteTask(id: number) {

@@ -329,3 +329,28 @@ test('/lab paged create updates total/pages without overflowing page 1 and keeps
   await expect(page.locator('.task-list .task-row')).toHaveCount(1)
   await expect(page.locator('.task-list .task-row').first()).toContainText('验证前后端全栈链路')
 })
+
+test('/lab paged update syncs total/list when task leaves active filter and keeps PATCH exchange', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await page.goto('/#/lab')
+
+  const demoModeBtn = page.getByRole('button', { name: '浏览器模拟模式' })
+  await expect(demoModeBtn).toBeVisible()
+  await demoModeBtn.click()
+  await expect(demoModeBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.task-list .task-row')).toHaveCount(3)
+
+  // Enable pagination, filter to "已完成" (1 matching item), then mark it open
+  await page.getByRole('button', { name: '开启分页 (Pageable)' }).click()
+  await expect(page.getByText('共 3 条 · 第 1 / 1 页')).toBeVisible()
+
+  await page.getByRole('button', { name: '已完成', exact: true }).click()
+  await expect(page.getByText('共 1 条 · 第 1 / 1 页')).toBeVisible()
+  await expect(page.locator('.task-list .task-row')).toHaveCount(1)
+
+  await page.getByRole('button', { name: '标为待完成' }).click()
+  await expect(page.getByText('当前筛选条件下暂无任务。')).toBeVisible()
+  await expect(page.getByText('共 0 条 · 第 1 / 1 页')).toBeVisible()
+  await expect(page.locator('.request-head-row .side-badge')).toContainText('PATCH /api/tasks/1')
+  await expect(page.locator('.history-pill-btn', { hasText: 'PATCH /api/tasks/1' })).toHaveCount(1)
+})
