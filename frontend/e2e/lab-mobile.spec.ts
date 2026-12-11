@@ -298,3 +298,34 @@ test('/lab paged delete refreshes last valid page and keeps DELETE exchange', as
   await expect(page.locator('.request-head-row .side-badge')).toContainText('DELETE /api/tasks/')
   await expect(page.locator('.history-pill-btn', { hasText: 'DELETE /api/tasks/' })).toHaveCount(1)
 })
+
+test('/lab paged create updates total/pages without overflowing page 1 and keeps POST exchange', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 844 })
+  await page.goto('/#/lab')
+
+  const demoModeBtn = page.getByRole('button', { name: '浏览器模拟模式' })
+  await expect(demoModeBtn).toBeVisible()
+  await demoModeBtn.click()
+  await expect(demoModeBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.task-list .task-row')).toHaveCount(3)
+
+  // Enable pagination first (3 items -> page 1 / 1, next disabled)
+  await page.getByRole('button', { name: '开启分页 (Pageable)' }).click()
+  await expect(page.getByText('共 3 条 · 第 1 / 1 页')).toBeVisible()
+  const nextPageBtn = page.getByRole('button', { name: '下一页' })
+  await expect(nextPageBtn).toBeDisabled()
+
+  // Create 4th task while in paged mode -> page 1 stays 3 rows, footer updates to 4 items / 2 pages, next enabled, POST preserved
+  await page.getByRole('button', { name: '新增任务 (POST)' }).click()
+  await expect(page.getByText('共 4 条 · 第 1 / 2 页')).toBeVisible()
+  await expect(page.locator('.task-list .task-row')).toHaveCount(3)
+  await expect(nextPageBtn).toBeEnabled()
+  await expect(page.locator('.request-head-row .side-badge')).toContainText('POST /api/tasks')
+  await expect(page.locator('.history-pill-btn', { hasText: 'POST /api/tasks' })).toHaveCount(1)
+
+  // Navigating to page 2 shows the newly created 4th task
+  await nextPageBtn.click()
+  await expect(page.getByText('共 4 条 · 第 2 / 2 页')).toBeVisible()
+  await expect(page.locator('.task-list .task-row')).toHaveCount(1)
+  await expect(page.locator('.task-list .task-row').first()).toContainText('验证前后端全栈链路')
+})
