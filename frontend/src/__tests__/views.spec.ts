@@ -16,6 +16,7 @@ import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlaygro
 import { generateContractFromJson } from '@/utils/contractGenerator'
 import { buildCurlCommand, buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
 import LabConsole from '@/components/LabConsole.vue'
+import LabTracePanel from '@/components/LabTracePanel.vue'
 import CheatsheetView from '@/views/CheatsheetView.vue'
 import ContractGenView from '@/views/ContractGenView.vue'
 import EngineeringView from '@/views/EngineeringView.vue'
@@ -585,6 +586,157 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       expect(taskStore.tasks.map(t => t.title)).toEqual(['切回真实后端后的任务'])
       expect(listSpy).toHaveBeenLastCalledWith(false, undefined, '', undefined)
     } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('handles LabTracePanel curl copy success, clipboard rejection/unavailability, and clears feedback on exchange switch', async () => {
+    const taskStore = useTaskStore()
+    const exchange1: HttpExchange = {
+      method: 'POST',
+      url: '/api/tasks',
+      status: 201,
+      ok: true,
+      mode: 'demo',
+      requestId: 'curl-1',
+      durationMs: 11,
+      requestBody: { title: '第一条任务', priority: 'HIGH' },
+      responseBody: { success: true, data: { id: 1 }, error: null, timestamp: '' },
+    }
+    const exchange2: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks/admin/audit',
+      status: 200,
+      ok: true,
+      mode: 'demo',
+      requestId: 'curl-2',
+      durationMs: 9,
+      requestHeaders: { Authorization: 'Bearer demo-admin-token' },
+      requestBody: null,
+      responseBody: { success: true, data: { role: 'ADMIN' }, error: null, timestamp: '' },
+    }
+    taskStore.history = [exchange2, exchange1]
+    taskStore.lastExchange = exchange1
+
+    const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+    const setClipboard = (value: unknown) => {
+      Object.defineProperty(navigator, 'clipboard', {
+        value,
+        configurable: true,
+      })
+    }
+
+    try {
+      // 1. Clipboard write succeeds -> keeps existing success feedback and hides error fallback
+      const writeTextSuccess = vi.fn().mockResolvedValue(undefined)
+      setClipboard({ writeText: writeTextSuccess })
+
+      const wrapper = mount(LabTracePanel, {
+        props: { inspectedExchange: exchange1 },
+      })
+      const copyBtn = () => wrapper.find('button.btn-curl')
+
+      await copyBtn().trigger('click')
+      await flushPromises()
+
+      expect(writeTextSuccess).toHaveBeenCalledWith(buildCurlCommand(exchange1))
+      expect(copyBtn().text()).toContain('✓ 已复制 curl')
+      expect(wrapper.find('.curl-copy-status').exists()).toBe(false)
+      expect(wrapper.find('textarea.curl-manual-field').exists()).toBe(false)
+
+      // Switching inspected exchange clears active success feedback
+      await wrapper.setProps({ inspectedExchange: exchange2 })
+      await flushPromises()
+      expect(copyBtn().text()).toContain('📋 复制 curl')
+
+      // 2. Clipboard write rejects -> shows accessible alert + readonly selectable command
+      const writeTextReject = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+      setClipboard({ writeText: writeTextReject })
+
+      await copyBtn().trigger('click')
+      await flushPromises()
+
+      expect(copyBtn().text()).toContain('📋 复制 curl')
+      const alertEl = wrapper.find('.curl-copy-status')
+      expect(alertEl.exists()).toBe(true)
+      expect(alertEl.attributes('role')).toBe('alert')
+      expect(alertEl.text()).toContain('无法自动写入剪贴板')
+
+      const manualField = wrapper.find('textarea.curl-manual-field')
+      expect(manualField.exists()).toBe(true)
+      expect((manualField.element as HTMLTextAreaElement).readOnly).toBe(true)
+      expect((manualField.element as HTMLTextAreaElement).value).toBe(buildCurlCommand(exchange2))
+
+      // 3. Switching back to another exchange clears failure feedback and manual field
+      await wrapper.setProps({ inspectedExchange: exchange1 })
+      await flushPromises()
+      expect(wrapper.find('.curl-copy-status').exists()).toBe(false)
+      expect(wrapper.find('textarea.curl-manual-field').exists()).toBe(false)
+
+      // 4. Clipboard API unavailable -> shows accessible alert + readonly selectable command
+      setClipboard(undefined)
+
+      await copyBtn().trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.curl-copy-status').attributes('role')).toBe('alert')
+      const unavailableField = wrapper.find('textarea.curl-manual-field')
+      expect(unavailableField.exists()).toBe(true)
+      expect((unavailableField.element as HTMLTextAreaElement).readOnly).toBe(true)
+      expect((unavailableField.element as HTMLTextAreaElement).value).toBe(buildCurlCommand(exchange1))
+
+      // 5. Out-of-order concurrent copy attempts on the same exchange: latest attempt wins
+      let rejectFirst!: (reason?: unknown) => void
+      let resolveSecond!: () => void
+      const firstAttempt = new Promise<void>((_, reject) => {
+        rejectFirst = reject
+      })
+      const secondAttempt = new Promise<void>((resolve) => {
+        resolveSecond = resolve
+      })
+      const writeTextOutOfOrder = vi
+        .fn()
+        .mockImplementationOnce(() => firstAttempt)
+        .mockImplementationOnce(() => secondAttempt)
+      setClipboard({ writeText: writeTextOutOfOrder })
+
+      await copyBtn().trigger('click')
+      await copyBtn().trigger('click')
+
+      resolveSecond()
+      await flushPromises()
+      expect(copyBtn().text()).toContain('✓ 已复制 curl')
+      expect(wrapper.find('.curl-copy-status').exists()).toBe(false)
+      expect(wrapper.find('textarea.curl-manual-field').exists()).toBe(false)
+
+      rejectFirst(new Error('Stale clipboard failure'))
+      await flushPromises()
+      expect(copyBtn().text()).toContain('✓ 已复制 curl')
+      expect(wrapper.find('.curl-copy-status').exists()).toBe(false)
+      expect(wrapper.find('textarea.curl-manual-field').exists()).toBe(false)
+
+      // 6. Switching exchange A -> B -> A invalidates an in-flight copy attempt started on A
+      let rejectBeforeSwitch!: (reason?: unknown) => void
+      const inFlightBeforeSwitch = new Promise<void>((_, reject) => {
+        rejectBeforeSwitch = reject
+      })
+      setClipboard({ writeText: vi.fn().mockReturnValueOnce(inFlightBeforeSwitch) })
+
+      await copyBtn().trigger('click')
+      await wrapper.setProps({ inspectedExchange: exchange2 })
+      await wrapper.setProps({ inspectedExchange: exchange1 })
+
+      rejectBeforeSwitch(new Error('Stale A->B->A failure'))
+      await flushPromises()
+      expect(copyBtn().text()).toContain('📋 复制 curl')
+      expect(wrapper.find('.curl-copy-status').exists()).toBe(false)
+      expect(wrapper.find('textarea.curl-manual-field').exists()).toBe(false)
+    } finally {
+      if (originalClipboardDescriptor) {
+        Object.defineProperty(navigator, 'clipboard', originalClipboardDescriptor)
+      } else {
+        delete (navigator as unknown as { clipboard?: unknown }).clipboard
+      }
       vi.restoreAllMocks()
     }
   })
