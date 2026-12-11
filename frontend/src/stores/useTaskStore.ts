@@ -57,6 +57,19 @@ export const useTaskStore = defineStore('tasks', () => {
 
   const MAX_PAGE_SYNC_ATTEMPTS = 3
 
+  type PagedLoadResult =
+    | { status: 'ok'; exchange: HttpExchange; data: PageResponse<Task> }
+    | { status: 'exhausted'; exchange: HttpExchange }
+    | { status: 'http-error'; exchange: HttpExchange }
+    | { status: 'invalid-payload'; exchange: HttpExchange }
+    | { status: 'network-error'; err: unknown }
+
+  function formatNetworkError(err: unknown): string {
+    return err instanceof DOMException && err.name === 'TimeoutError'
+      ? '请求超时（>8s），请检查后端服务状态。'
+      : '网络请求未到达后端。请确认 Spring Boot 已在 8080 端口启动，或切换至「浏览器模拟模式」。'
+  }
+
   function getQueryFilters() {
     const doneParam = filter.value === 'all' ? undefined : filter.value === 'done'
     const prioParam = priorityFilter.value === 'ALL' ? undefined : priorityFilter.value
@@ -69,11 +82,19 @@ export const useTaskStore = defineStore('tasks', () => {
     totalPages.value = Math.max(1, data.totalPages)
   }
 
-  async function syncPagedListAfterDelete() {
+  function clampPageToValidRange() {
+    if (page.value >= totalPages.value) {
+      page.value = Math.max(0, totalPages.value - 1)
+    }
+  }
+
+  async function loadConvergedPage(): Promise<PagedLoadResult> {
     const { doneParam, prioParam } = getQueryFilters()
+    let lastPageExchange!: HttpExchange
+
     try {
       for (let attempt = 0; attempt < MAX_PAGE_SYNC_ATTEMPTS; attempt++) {
-        const refreshExchange = await taskApi.listPage(
+        lastPageExchange = await taskApi.listPage(
           useDemo.value,
           doneParam,
           keyword.value,
@@ -81,12 +102,14 @@ export const useTaskStore = defineStore('tasks', () => {
           size.value,
           prioParam,
         )
-        if (!refreshExchange.ok) {
-          throw new Error(`HTTP ${refreshExchange.status}`)
+        if (!lastPageExchange.ok) {
+          clampPageToValidRange()
+          return { status: 'http-error', exchange: lastPageExchange }
         }
-        const data = (refreshExchange.responseBody as ApiResponse<PageResponse<Task>> | null)?.data
+        const data = (lastPageExchange.responseBody as ApiResponse<PageResponse<Task>> | null)?.data
         if (!data) {
-          throw new Error('Missing page response payload')
+          clampPageToValidRange()
+          return { status: 'invalid-payload', exchange: lastPageExchange }
         }
 
         const nextTotalPages = Math.max(1, data.totalPages)
@@ -94,22 +117,30 @@ export const useTaskStore = defineStore('tasks', () => {
         totalPages.value = nextTotalPages
         if (page.value < nextTotalPages) {
           applyPageResponse(data)
-          return
+          return { status: 'ok', exchange: lastPageExchange, data }
         }
+
+        tasks.value = []
         page.value = nextTotalPages - 1
       }
 
       tasks.value = []
-      if (page.value >= totalPages.value) {
-        page.value = Math.max(0, totalPages.value - 1)
-      }
-      error.value = '任务已删除，但分页数据持续变化未能同步，请点击「刷新列表 (GET)」重新加载。'
-    } catch {
-      if (page.value >= totalPages.value) {
-        page.value = Math.max(0, totalPages.value - 1)
-      }
-      error.value = '任务已删除，但分页列表刷新失败，请点击「刷新列表 (GET)」重新同步。'
+      clampPageToValidRange()
+      return { status: 'exhausted', exchange: lastPageExchange }
+    } catch (err) {
+      clampPageToValidRange()
+      return { status: 'network-error', err }
     }
+  }
+
+  async function syncPagedListAfterDelete() {
+    const result = await loadConvergedPage()
+    if (result.status === 'ok') return
+    if (result.status === 'exhausted') {
+      error.value = '任务已删除，但分页数据持续变化未能同步，请点击「刷新列表 (GET)」重新加载。'
+      return
+    }
+    error.value = '任务已删除，但分页列表刷新失败，请点击「刷新列表 (GET)」重新同步。'
   }
 
   async function runAction<T>(
@@ -127,10 +158,7 @@ export const useTaskStore = defineStore('tasks', () => {
         await onSuccess((envelope?.data ?? null) as T, exchange)
       }
     } catch (err) {
-      error.value =
-        err instanceof DOMException && err.name === 'TimeoutError'
-          ? '请求超时（>8s），请检查后端服务状态。'
-          : '网络请求未到达后端。请确认 Spring Boot 已在 8080 端口启动，或切换至「浏览器模拟模式」。'
+      error.value = formatNetworkError(err)
     } finally {
       pending.value = false
     }
@@ -139,46 +167,24 @@ export const useTaskStore = defineStore('tasks', () => {
   async function fetchTasks() {
     const { doneParam, prioParam } = getQueryFilters()
     if (pagedMode.value) {
-      let converged = true
-      await runAction<PageResponse<Task>>(
-        async () => {
-          let lastPageExchange!: HttpExchange
-          for (let attempt = 0; attempt < MAX_PAGE_SYNC_ATTEMPTS; attempt++) {
-            lastPageExchange = await taskApi.listPage(
-              useDemo.value,
-              doneParam,
-              keyword.value,
-              page.value,
-              size.value,
-              prioParam,
-            )
-            if (!lastPageExchange.ok) return lastPageExchange
-            const data = (lastPageExchange.responseBody as ApiResponse<PageResponse<Task>> | null)?.data
-            if (!data) return lastPageExchange
-            const nextTotalPages = Math.max(1, data.totalPages)
-            totalElements.value = data.totalElements
-            totalPages.value = nextTotalPages
-            if (page.value < nextTotalPages) {
-              return lastPageExchange
-            }
-            page.value = nextTotalPages - 1
-          }
-          converged = false
-          return lastPageExchange
-        },
-        (data) => {
-          if (!data) return
-          if (!converged) {
-            tasks.value = []
-            if (page.value >= totalPages.value) {
-              page.value = Math.max(0, totalPages.value - 1)
-            }
-            error.value = '分页数据持续变化未能同步，请再次点击「刷新列表 (GET)」重新加载。'
-            return
-          }
-          applyPageResponse(data)
-        },
-      )
+      if (pending.value) return
+      pending.value = true
+      error.value = ''
+      try {
+        const result = await loadConvergedPage()
+        if (result.status === 'network-error') {
+          error.value = formatNetworkError(result.err)
+          return
+        }
+        recordExchange(result.exchange)
+        if (result.status === 'exhausted') {
+          error.value = '分页数据持续变化未能同步，请再次点击「刷新列表 (GET)」重新加载。'
+        } else if (result.status === 'invalid-payload') {
+          error.value = '分页响应数据格式异常，请再次点击「刷新列表 (GET)」重新加载。'
+        }
+      } finally {
+        pending.value = false
+      }
       return
     }
     await runAction<Task[]>(
