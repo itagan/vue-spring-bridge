@@ -55,9 +55,66 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
+  const MAX_PAGE_SYNC_ATTEMPTS = 3
+
+  function getQueryFilters() {
+    const doneParam = filter.value === 'all' ? undefined : filter.value === 'done'
+    const prioParam = priorityFilter.value === 'ALL' ? undefined : priorityFilter.value
+    return { doneParam, prioParam }
+  }
+
+  function applyPageResponse(data: PageResponse<Task>) {
+    tasks.value = data.items
+    totalElements.value = data.totalElements
+    totalPages.value = Math.max(1, data.totalPages)
+  }
+
+  async function syncPagedListAfterDelete() {
+    const { doneParam, prioParam } = getQueryFilters()
+    try {
+      for (let attempt = 0; attempt < MAX_PAGE_SYNC_ATTEMPTS; attempt++) {
+        const refreshExchange = await taskApi.listPage(
+          useDemo.value,
+          doneParam,
+          keyword.value,
+          page.value,
+          size.value,
+          prioParam,
+        )
+        if (!refreshExchange.ok) {
+          throw new Error(`HTTP ${refreshExchange.status}`)
+        }
+        const data = (refreshExchange.responseBody as ApiResponse<PageResponse<Task>> | null)?.data
+        if (!data) {
+          throw new Error('Missing page response payload')
+        }
+
+        const nextTotalPages = Math.max(1, data.totalPages)
+        totalElements.value = data.totalElements
+        totalPages.value = nextTotalPages
+        if (page.value < nextTotalPages) {
+          applyPageResponse(data)
+          return
+        }
+        page.value = nextTotalPages - 1
+      }
+
+      tasks.value = []
+      if (page.value >= totalPages.value) {
+        page.value = Math.max(0, totalPages.value - 1)
+      }
+      error.value = '任务已删除，但分页数据持续变化未能同步，请点击「刷新列表 (GET)」重新加载。'
+    } catch {
+      if (page.value >= totalPages.value) {
+        page.value = Math.max(0, totalPages.value - 1)
+      }
+      error.value = '任务已删除，但分页列表刷新失败，请点击「刷新列表 (GET)」重新同步。'
+    }
+  }
+
   async function runAction<T>(
     fn: () => Promise<HttpExchange>,
-    onSuccess?: (data: T, exchange: HttpExchange) => void,
+    onSuccess?: (data: T, exchange: HttpExchange) => void | Promise<void>,
   ) {
     if (pending.value) return
     pending.value = true
@@ -67,7 +124,7 @@ export const useTaskStore = defineStore('tasks', () => {
       recordExchange(exchange)
       if (exchange.ok && onSuccess) {
         const envelope = exchange.responseBody as ApiResponse<T> | null
-        onSuccess((envelope?.data ?? null) as T, exchange)
+        await onSuccess((envelope?.data ?? null) as T, exchange)
       }
     } catch (err) {
       error.value =
@@ -80,17 +137,46 @@ export const useTaskStore = defineStore('tasks', () => {
   }
 
   async function fetchTasks() {
-    const doneParam = filter.value === 'all' ? undefined : filter.value === 'done'
-    const prioParam = priorityFilter.value === 'ALL' ? undefined : priorityFilter.value
+    const { doneParam, prioParam } = getQueryFilters()
     if (pagedMode.value) {
+      let converged = true
       await runAction<PageResponse<Task>>(
-        () => taskApi.listPage(useDemo.value, doneParam, keyword.value, page.value, size.value, prioParam),
-        (data) => {
-          if (data) {
-            tasks.value = data.items
+        async () => {
+          let lastPageExchange!: HttpExchange
+          for (let attempt = 0; attempt < MAX_PAGE_SYNC_ATTEMPTS; attempt++) {
+            lastPageExchange = await taskApi.listPage(
+              useDemo.value,
+              doneParam,
+              keyword.value,
+              page.value,
+              size.value,
+              prioParam,
+            )
+            if (!lastPageExchange.ok) return lastPageExchange
+            const data = (lastPageExchange.responseBody as ApiResponse<PageResponse<Task>> | null)?.data
+            if (!data) return lastPageExchange
+            const nextTotalPages = Math.max(1, data.totalPages)
             totalElements.value = data.totalElements
-            totalPages.value = Math.max(1, data.totalPages)
+            totalPages.value = nextTotalPages
+            if (page.value < nextTotalPages) {
+              return lastPageExchange
+            }
+            page.value = nextTotalPages - 1
           }
+          converged = false
+          return lastPageExchange
+        },
+        (data) => {
+          if (!data) return
+          if (!converged) {
+            tasks.value = []
+            if (page.value >= totalPages.value) {
+              page.value = Math.max(0, totalPages.value - 1)
+            }
+            error.value = '分页数据持续变化未能同步，请再次点击「刷新列表 (GET)」重新加载。'
+            return
+          }
+          applyPageResponse(data)
         },
       )
       return
@@ -142,8 +228,12 @@ export const useTaskStore = defineStore('tasks', () => {
   async function deleteTask(id: number) {
     await runAction<null>(
       () => taskApi.remove(useDemo.value, id),
-      () => {
+      async () => {
         tasks.value = tasks.value.filter(t => t.id !== id)
+        if (!pagedMode.value) return
+        totalElements.value = Math.max(0, totalElements.value - 1)
+        totalPages.value = Math.max(1, Math.ceil(totalElements.value / size.value))
+        await syncPagedListAfterDelete()
       },
     )
   }
