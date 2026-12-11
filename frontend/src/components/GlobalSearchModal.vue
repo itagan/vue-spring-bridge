@@ -17,7 +17,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
-  close: []
+  close: [pendingNavigation?: Promise<unknown>]
 }>()
 
 interface SearchResult {
@@ -33,7 +33,18 @@ const router = useRouter()
 const learning = useLearningStore()
 const query = ref('')
 const activeIdx = ref(0)
+const modalRef = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLInputElement | null>(null)
+const resultsRef = ref<HTMLUListElement | null>(null)
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ')
 
 const allItems = computed<SearchResult[]>(() => [
   {
@@ -152,22 +163,88 @@ watch(results, () => {
 })
 
 function selectItem(item: SearchResult) {
-  router.push(item.to)
-  emit('close')
+  const pendingNavigation = Promise.resolve(router.push(item.to)).catch(() => undefined)
+  emit('close', pendingNavigation)
+}
+
+function getFocusableElements(): HTMLElement[] {
+  if (!modalRef.value) return []
+  return Array.from(modalRef.value.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.getAttribute('aria-hidden') === 'true' || el.closest('[aria-hidden="true"]')) return false
+    if (el.hasAttribute('inert') || el.closest('[inert]')) return false
+    const style = window.getComputedStyle(el)
+    return style.display !== 'none' && style.visibility !== 'hidden'
+  })
+}
+
+function syncActiveResult(moveFocus: boolean) {
+  const items = resultsRef.value?.querySelectorAll<HTMLButtonElement>('button.search-item')
+  const activeEl = items?.[activeIdx.value]
+  if (!activeEl) return
+  if (moveFocus) {
+    activeEl.focus()
+  }
+  if (typeof activeEl.scrollIntoView === 'function') {
+    activeEl.scrollIntoView({ block: 'nearest' })
+  }
 }
 
 function handleKeydown(e: KeyboardEvent) {
   if (!props.open) return
+
   if (e.key === 'Escape') {
+    e.preventDefault()
     emit('close')
-  } else if (e.key === 'ArrowDown') {
+    return
+  }
+
+  if (e.key === 'Tab') {
+    const focusables = getFocusableElements()
+    if (!focusables.length) {
+      e.preventDefault()
+      return
+    }
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+
+    if (!active || !modalRef.value?.contains(active)) {
+      e.preventDefault()
+      ;(e.shiftKey ? last : first).focus()
+      return
+    }
+    if (e.shiftKey && active === first) {
+      e.preventDefault()
+      last.focus()
+      return
+    }
+    if (!e.shiftKey && active === last) {
+      e.preventDefault()
+      first.focus()
+      return
+    }
+    return
+  }
+
+  const target = (e.target instanceof HTMLElement ? e.target : document.activeElement) as HTMLElement | null
+  const inInput = target === inputRef.value
+  const focusedResultBtn = target?.closest<HTMLButtonElement>('button.search-item') ?? null
+  const inResults = Boolean(focusedResultBtn && resultsRef.value?.contains(focusedResultBtn))
+  if (!inInput && !inResults) return
+
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    if (!results.value.length) return
     e.preventDefault()
-    activeIdx.value = (activeIdx.value + 1) % Math.max(1, results.value.length)
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault()
-    activeIdx.value =
-      (activeIdx.value - 1 + Math.max(1, results.value.length)) % Math.max(1, results.value.length)
-  } else if (e.key === 'Enter' && results.value[activeIdx.value]) {
+    const delta = e.key === 'ArrowDown' ? 1 : -1
+    let baseIdx = activeIdx.value
+    if (inResults && focusedResultBtn && resultsRef.value) {
+      const items = Array.from(resultsRef.value.querySelectorAll<HTMLButtonElement>('button.search-item'))
+      const domIdx = items.indexOf(focusedResultBtn)
+      if (domIdx >= 0) baseIdx = domIdx
+    }
+    activeIdx.value = (baseIdx + delta + results.value.length) % results.value.length
+    syncActiveResult(inResults)
+  } else if (inInput && e.key === 'Enter' && !e.isComposing && results.value[activeIdx.value]) {
     e.preventDefault()
     selectItem(results.value[activeIdx.value])
   }
@@ -187,7 +264,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
       aria-label="全站快速检索"
       @click.self="emit('close')"
     >
-      <div class="search-modal">
+      <div ref="modalRef" class="search-modal">
         <div class="search-input-row">
           <input
             ref="inputRef"
@@ -198,13 +275,14 @@ onUnmounted(() => window.removeEventListener('keydown', handleKeydown))
           <button type="button" class="btn-ghost" @click="emit('close')">Esc</button>
         </div>
 
-        <ul v-if="results.length" class="search-results">
+        <ul v-if="results.length" ref="resultsRef" class="search-results">
           <li v-for="(item, idx) in results" :key="item.id">
             <button
               type="button"
               class="search-item"
               :class="{ 'is-selected': idx === activeIdx }"
               @mouseenter="activeIdx = idx"
+              @focus="activeIdx = idx"
               @click="selectItem(item)"
             >
               <span class="stage-badge" :class="item.badgeClass">{{ item.kind }}</span>

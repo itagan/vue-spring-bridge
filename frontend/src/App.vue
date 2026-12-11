@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onMounted, onUnmounted, ref } from 'vue'
+import { defineAsyncComponent, nextTick, onMounted, onUnmounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useLearningStore } from '@/stores/useLearningStore'
 
@@ -10,6 +10,8 @@ const route = useRoute()
 const learning = useLearningStore()
 const searchOpen = ref(false)
 const shortcutOpen = ref(false)
+const searchTriggerRef = ref<HTMLButtonElement | null>(null)
+let lastFocusedBeforeSearch: HTMLElement | null = null
 
 interface NavEntry {
   to: string
@@ -31,10 +33,52 @@ function isNavActive(item: NavEntry): boolean {
   return item.matches.some(prefix => route.path === prefix || route.path.startsWith(`${prefix}/`))
 }
 
+function isUsableFocusTarget(el: HTMLElement | null): el is HTMLElement {
+  if (!el || !el.isConnected) return false
+  if (el === document.body || el === document.documentElement) return false
+  if ('disabled' in el && Boolean((el as HTMLButtonElement).disabled)) return false
+  if (el.getAttribute('aria-hidden') === 'true' || el.closest('[aria-hidden="true"]')) return false
+  if (el.hasAttribute('inert') || el.closest('[inert]')) return false
+  let cur: HTMLElement | null = el
+  while (cur && cur !== document.body) {
+    const style = window.getComputedStyle(cur)
+    if (style.display === 'none' || style.visibility === 'hidden') return false
+    cur = cur.parentElement
+  }
+  return true
+}
+
+function openSearch() {
+  if (searchOpen.value) return
+  lastFocusedBeforeSearch = document.activeElement instanceof HTMLElement ? document.activeElement : null
+  searchOpen.value = true
+}
+
+async function closeSearch(pendingNavigation?: Promise<unknown>) {
+  if (!searchOpen.value) return
+  const targetToRestore = lastFocusedBeforeSearch
+  lastFocusedBeforeSearch = null
+  searchOpen.value = false
+  if (pendingNavigation) {
+    await pendingNavigation.catch(() => undefined)
+  }
+  await nextTick()
+  if (searchOpen.value) return
+  if (isUsableFocusTarget(targetToRestore)) {
+    targetToRestore.focus()
+    if (document.activeElement === targetToRestore) return
+  }
+  searchTriggerRef.value?.focus()
+}
+
 function onGlobalShortcut(e: KeyboardEvent) {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
     e.preventDefault()
-    searchOpen.value = !searchOpen.value
+    if (searchOpen.value) {
+      void closeSearch()
+    } else {
+      openSearch()
+    }
     return
   }
   const tag = (e.target as HTMLElement | null)?.tagName
@@ -106,10 +150,11 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalShortcut))
         </div>
 
         <button
+          ref="searchTriggerRef"
           type="button"
           class="toolbar-btn search-trigger-btn"
           title="全站快速检索课程、速查、语法、工程与源码 (Ctrl/Cmd + K)"
-          @click="searchOpen = true"
+          @click="openSearch"
         >
           <span>搜索</span>
           <kbd class="kbd-badge">⌘K</kbd>
@@ -153,6 +198,6 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalShortcut))
     </RouterLink>
   </nav>
 
-  <GlobalSearchModal v-if="searchOpen" :open="searchOpen" @close="searchOpen = false" />
+  <GlobalSearchModal v-if="searchOpen" :open="searchOpen" @close="closeSearch" />
   <ShortcutHelpModal v-if="shortcutOpen" :open="shortcutOpen" @close="shortcutOpen = false" />
 </template>
