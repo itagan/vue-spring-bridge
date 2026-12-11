@@ -1490,4 +1490,220 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       vi.restoreAllMocks()
     }
   })
+
+  it('syncs paged list after create, respects active filters, preserves POST exchange, and recovers on refresh failure', async () => {
+    const taskStore = useTaskStore()
+    taskStore.setDemoMode(false)
+    taskStore.pagedMode = true
+    taskStore.page = 0
+    taskStore.size = 3
+    taskStore.totalElements = 3
+    taskStore.totalPages = 1
+
+    const initialThree = [
+      { id: 1, title: '任务 1', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:01:00Z' },
+      { id: 2, title: '任务 2', done: false, priority: 'MEDIUM' as const, version: 0, createdAt: '2026-12-11T00:02:00Z' },
+      { id: 3, title: '任务 3', done: true, priority: 'LOW' as const, version: 0, createdAt: '2026-12-11T00:03:00Z' },
+    ]
+    const createdTask4 = {
+      id: 4,
+      title: '第 4 条新任务',
+      done: false,
+      priority: 'HIGH' as const,
+      version: 0,
+      createdAt: '2026-12-11T00:04:00Z',
+    }
+    taskStore.tasks = [...initialThree]
+
+    const createSpy = vi.spyOn(taskApi, 'create')
+    const listPageSpy = vi.spyOn(taskApi, 'listPage')
+
+    try {
+      // 1. 3 -> 4 in paged mode: page 1 stays 3 rows, footer updates to 4 items / 2 pages, POST exchange & single history preserved
+      createSpy.mockResolvedValueOnce({
+        method: 'POST',
+        url: '/api/tasks',
+        status: 201,
+        ok: true,
+        mode: 'live',
+        requestId: 'post-paged-4',
+        durationMs: 12,
+        requestBody: { title: createdTask4.title, priority: 'HIGH' },
+        responseBody: { success: true, data: createdTask4, error: null, timestamp: '' },
+      })
+      listPageSpy.mockResolvedValueOnce({
+        method: 'GET',
+        url: '/api/tasks/page?page=0&size=3',
+        status: 200,
+        ok: true,
+        mode: 'live',
+        requestId: 'get-after-post-4',
+        durationMs: 10,
+        requestBody: null,
+        responseBody: {
+          success: true,
+          data: { items: initialThree, page: 0, size: 3, totalElements: 4, totalPages: 2 },
+          error: null,
+          timestamp: '',
+        },
+      })
+
+      await taskStore.createTask({ title: createdTask4.title, priority: 'HIGH' })
+
+      expect(createSpy).toHaveBeenCalledTimes(1)
+      expect(listPageSpy).toHaveBeenCalledWith(false, undefined, '', 0, 3, undefined)
+      expect(taskStore.tasks).toHaveLength(3)
+      expect(taskStore.totalElements).toBe(4)
+      expect(taskStore.totalPages).toBe(2)
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.lastExchange?.method).toBe('POST')
+      expect(taskStore.lastExchange?.url).toBe('/api/tasks')
+      expect(taskStore.history).toHaveLength(1)
+      expect(taskStore.history[0].requestId).toBe('post-paged-4')
+      expect(taskStore.error).toBe('')
+
+      // 2. Created task not matching active filter/priority/keyword is NOT mixed into the filtered page
+      listPageSpy.mockClear()
+      taskStore.filter = 'done'
+      taskStore.priorityFilter = 'LOW'
+      taskStore.keyword = '任务 3'
+      taskStore.tasks = [initialThree[2]]
+      taskStore.totalElements = 1
+      taskStore.totalPages = 1
+
+      const nonMatchingTask = {
+        id: 5,
+        title: '不匹配的新任务',
+        done: false,
+        priority: 'HIGH' as const,
+        version: 0,
+        createdAt: '2026-12-11T00:05:00Z',
+      }
+      createSpy.mockResolvedValueOnce({
+        method: 'POST',
+        url: '/api/tasks',
+        status: 201,
+        ok: true,
+        mode: 'live',
+        requestId: 'post-nonmatch-5',
+        durationMs: 11,
+        requestBody: { title: nonMatchingTask.title, priority: 'HIGH' },
+        responseBody: { success: true, data: nonMatchingTask, error: null, timestamp: '' },
+      })
+      listPageSpy.mockResolvedValueOnce({
+        method: 'GET',
+        url: '/api/tasks/page?page=0&size=3&done=true&priority=LOW&keyword=%E4%BB%BB%E5%8A%A1+3',
+        status: 200,
+        ok: true,
+        mode: 'live',
+        requestId: 'get-filtered-after-post-5',
+        durationMs: 9,
+        requestBody: null,
+        responseBody: {
+          success: true,
+          data: { items: [initialThree[2]], page: 0, size: 3, totalElements: 1, totalPages: 1 },
+          error: null,
+          timestamp: '',
+        },
+      })
+
+      await taskStore.createTask({ title: nonMatchingTask.title, priority: 'HIGH' })
+
+      expect(listPageSpy).toHaveBeenCalledWith(false, true, '任务 3', 0, 3, 'LOW')
+      expect(taskStore.tasks.map(t => t.id)).toEqual([3])
+      expect(taskStore.totalElements).toBe(1)
+      expect(taskStore.lastExchange?.requestId).toBe('post-nonmatch-5')
+
+      // 3. Silent GET refresh fails after successful POST -> recoverable prompt, POST preserved, manual refresh recovers without retrying POST
+      listPageSpy.mockClear()
+      taskStore.filter = 'all'
+      taskStore.priorityFilter = 'ALL'
+      taskStore.keyword = ''
+      taskStore.tasks = [...initialThree]
+      taskStore.totalElements = 3
+      taskStore.totalPages = 1
+
+      createSpy.mockResolvedValueOnce({
+        method: 'POST',
+        url: '/api/tasks',
+        status: 201,
+        ok: true,
+        mode: 'live',
+        requestId: 'post-refresh-fail-6',
+        durationMs: 10,
+        requestBody: { title: '刷新失败的新任务', priority: 'MEDIUM' },
+        responseBody: { success: true, data: { ...createdTask4, id: 6, title: '刷新失败的新任务' }, error: null, timestamp: '' },
+      })
+      listPageSpy.mockRejectedValueOnce(new Error('refresh network down'))
+
+      await taskStore.createTask({ title: '刷新失败的新任务', priority: 'MEDIUM' })
+
+      expect(taskStore.pending).toBe(false)
+      expect(taskStore.tasks).toHaveLength(3)
+      expect(taskStore.lastExchange?.method).toBe('POST')
+      expect(taskStore.lastExchange?.requestId).toBe('post-refresh-fail-6')
+      expect(taskStore.history.filter(ex => ex.requestId === 'post-refresh-fail-6')).toHaveLength(1)
+      expect(taskStore.error).toContain('任务已创建')
+      expect(taskStore.error).toContain('刷新列表 (GET)')
+
+      listPageSpy.mockResolvedValueOnce({
+        method: 'GET',
+        url: '/api/tasks/page?page=0&size=3',
+        status: 200,
+        ok: true,
+        mode: 'live',
+        requestId: 'get-recover-after-post-6',
+        durationMs: 9,
+        requestBody: null,
+        responseBody: {
+          success: true,
+          data: { items: initialThree, page: 0, size: 3, totalElements: 4, totalPages: 2 },
+          error: null,
+          timestamp: '',
+        },
+      })
+      await taskStore.fetchTasks()
+      expect(taskStore.error).toBe('')
+      expect(taskStore.totalElements).toBe(4)
+      expect(taskStore.totalPages).toBe(2)
+      expect(createSpy).toHaveBeenCalledTimes(3)
+
+      // 4. 400 validation failure in paged mode and non-paged create do NOT call listPage
+      listPageSpy.mockClear()
+      createSpy.mockResolvedValueOnce({
+        method: 'POST',
+        url: '/api/tasks',
+        status: 400,
+        ok: false,
+        mode: 'live',
+        requestId: 'post-400',
+        durationMs: 7,
+        requestBody: { title: '   ', priority: 'MEDIUM' },
+        responseBody: { success: false, data: null, error: { code: 'VALIDATION_ERROR', message: '请输入任务标题', fieldErrors: { title: '请输入任务标题' } }, timestamp: '' },
+      })
+      await taskStore.createTask({ title: '   ', priority: 'MEDIUM' })
+      expect(listPageSpy).not.toHaveBeenCalled()
+      expect(taskStore.lastExchange?.status).toBe(400)
+      expect(taskStore.error).toContain('请输入任务标题')
+
+      taskStore.pagedMode = false
+      taskStore.tasks = [...initialThree]
+      createSpy.mockResolvedValueOnce({
+        method: 'POST',
+        url: '/api/tasks',
+        status: 201,
+        ok: true,
+        mode: 'live',
+        requestId: 'post-nonpaged',
+        durationMs: 8,
+        requestBody: { title: createdTask4.title, priority: 'HIGH' },
+        responseBody: { success: true, data: createdTask4, error: null, timestamp: '' },
+      })
+      await taskStore.createTask({ title: createdTask4.title, priority: 'HIGH' })
+      expect(listPageSpy).not.toHaveBeenCalled()
+      expect(taskStore.tasks.map(t => t.id)).toEqual([1, 2, 3, 4])
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
 })

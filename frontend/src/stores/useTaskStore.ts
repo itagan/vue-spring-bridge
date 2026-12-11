@@ -133,14 +133,14 @@ export const useTaskStore = defineStore('tasks', () => {
     }
   }
 
-  async function syncPagedListAfterDelete() {
+  async function syncPagedListAfterMutation(actionLabel: '创建' | '删除') {
     const result = await loadConvergedPage()
     if (result.status === 'ok') return
     if (result.status === 'exhausted') {
-      error.value = '任务已删除，但分页数据持续变化未能同步，请点击「刷新列表 (GET)」重新加载。'
+      error.value = `任务已${actionLabel}，但分页数据持续变化未能同步，请点击「刷新列表 (GET)」重新加载。`
       return
     }
-    error.value = '任务已删除，但分页列表刷新失败，请点击「刷新列表 (GET)」重新同步。'
+    error.value = `任务已${actionLabel}，但分页列表刷新失败，请点击「刷新列表 (GET)」重新同步。`
   }
 
   async function runAction<T>(
@@ -211,8 +211,13 @@ export const useTaskStore = defineStore('tasks', () => {
   async function createTask(input: CreateTaskRequest) {
     await runAction<Task>(
       () => taskApi.create(useDemo.value, input),
-      (created) => {
-        if (created) tasks.value = [...tasks.value, created]
+      async (created) => {
+        if (!created) return
+        if (pagedMode.value) {
+          await syncPagedListAfterMutation('创建')
+          return
+        }
+        tasks.value = [...tasks.value, created]
       },
     )
   }
@@ -239,7 +244,7 @@ export const useTaskStore = defineStore('tasks', () => {
         if (!pagedMode.value) return
         totalElements.value = Math.max(0, totalElements.value - 1)
         totalPages.value = Math.max(1, Math.ceil(totalElements.value / size.value))
-        await syncPagedListAfterDelete()
+        await syncPagedListAfterMutation('删除')
       },
     )
   }
