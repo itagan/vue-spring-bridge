@@ -72,6 +72,10 @@ onBeforeUnmount(() => {
   clearCurlFeedback()
 })
 
+function formatSourceLabel(mode: HttpExchange['mode']): string {
+  return mode === 'live' ? 'Spring Boot' : '浏览器模拟'
+}
+
 function formatJson(value: unknown): string {
   if (value === null || value === undefined) return '无正文'
   return JSON.stringify(value, null, 2)
@@ -108,9 +112,9 @@ async function copyCurl() {
     <div v-if="store.history.length" style="margin-top: 1.1rem;">
       <div class="history-head-row">
         <div class="sidebar-group-title" style="margin: 0;">最近请求历史（点击可回看报文）</div>
-        <div v-if="isViewingHistory" class="history-replay-bar">
+        <div v-if="isViewingHistory && shownExchange" class="history-replay-bar">
           <span class="history-replay-badge" role="status">
-            正在回看历史请求（{{ shownExchange?.method }} {{ shownExchange?.url }}）
+            正在回看历史请求（{{ formatSourceLabel(shownExchange.mode) }} · {{ shownExchange.method }} {{ shownExchange.url }}）
           </span>
           <button
             type="button"
@@ -131,6 +135,12 @@ async function copyCurl() {
           :aria-pressed="shownExchange === item"
           @click="selectHistoryItem(item)"
         >
+          <span
+            class="exchange-source-tag"
+            :class="item.mode === 'live' ? 'is-live' : 'is-demo'"
+          >
+            {{ formatSourceLabel(item.mode) }}
+          </span>
           {{ item.method }} {{ item.url }} · {{ item.status }} ({{ item.durationMs }}ms)
         </button>
       </div>
@@ -140,7 +150,14 @@ async function copyCurl() {
       <div class="dual-col">
         <div class="request-head-row">
           <span class="side-badge">
-            请求报文 · {{ shownExchange.method }} {{ shownExchange.url }}
+            请求报文 ·
+            <span
+              class="exchange-source-tag"
+              :class="shownExchange.mode === 'live' ? 'is-live' : 'is-demo'"
+            >
+              {{ formatSourceLabel(shownExchange.mode) }}
+            </span>
+            · {{ shownExchange.method }} {{ shownExchange.url }}
           </span>
           <button type="button" class="btn-ghost btn-curl" @click="copyCurl">
             {{ copiedCurl ? '✓ 已复制 curl' : '📋 复制 curl' }}
@@ -276,6 +293,32 @@ async function copyCurl() {
   background: var(--green-soft);
   color: var(--green);
   font-weight: 600;
+}
+
+.exchange-source-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  line-height: 1.3;
+  font-weight: 600;
+  padding: 0.08rem 0.42rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--muted);
+  vertical-align: middle;
+  margin-right: 0.2rem;
+}
+
+.exchange-source-tag.is-live {
+  background: var(--green-soft);
+  border-color: var(--green-border);
+  color: var(--green);
+}
+
+.exchange-source-tag.is-demo {
+  background: var(--warn-bg);
+  border-color: var(--warn-border);
+  color: var(--warn-ink);
 }
 
 .history-pill-btn {
