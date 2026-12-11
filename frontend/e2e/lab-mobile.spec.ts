@@ -16,6 +16,16 @@ for (const width of VIEWPORT_WIDTHS) {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/#/lab')
 
+    const liveModeBtn = page.getByRole('button', { name: '真实 Spring Boot (8080)' })
+    await expect(liveModeBtn).toBeDisabled()
+    await expect(liveModeBtn).toHaveAttribute('aria-describedby', 'lab-pages-mode-note')
+
+    const pagesModeNote = page.locator('#lab-pages-mode-note')
+    await expect(pagesModeNote).toBeVisible()
+    await expect(pagesModeNote).toHaveAttribute('role', 'note')
+    await expect(pagesModeNote).toContainText('线上实验使用浏览器模拟')
+    await expect(pagesModeNote).toContainText('在本地启动前端和 Spring Boot 后端')
+
     const demoModeBtn = page.getByRole('button', { name: '浏览器模拟模式' })
     await expect(demoModeBtn).toBeVisible()
     await demoModeBtn.click()
