@@ -15,6 +15,7 @@ import { runDemoAdminAudit, runDemoCreate, runDemoDelete, runDemoNPlusOne, runDe
 import { canRunInSandbox, runJsSnippet, stripBasicTypeScript, wrapJavaForPlayground } from '@/utils/codeRunner'
 import { generateContractFromJson } from '@/utils/contractGenerator'
 import { buildCurlCommand, buildExecutionTrace, resolvePipelineFlow } from '@/utils/executionTrace'
+import App from '@/App.vue'
 import LabConsole from '@/components/LabConsole.vue'
 import LabTracePanel from '@/components/LabTracePanel.vue'
 import CheatsheetView from '@/views/CheatsheetView.vue'
@@ -1933,6 +1934,166 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       expect(taskStore.tasks[0].done).toBe(true)
     } finally {
       vi.restoreAllMocks()
+    }
+  })
+
+  it('traps Tab/Shift+Tab in GlobalSearchModal, restores focus on close, and scopes Arrow/Enter to input or results', async () => {
+    const router = makeTestRouter()
+    await router.push('/start')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+
+    try {
+      await flushPromises()
+
+      const dirBtn = wrapper.findAll('button.dir-seg-btn')[0].element as HTMLButtonElement
+      const searchTrigger = wrapper.find('button.search-trigger-btn').element as HTMLButtonElement
+      dirBtn.focus()
+      expect(document.activeElement).toBe(dirBtn)
+
+      // 1. Open via Ctrl+K -> focuses search input immediately
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      const getDialog = () => document.body.querySelector<HTMLElement>('[role="dialog"][aria-label="全站快速检索"]')
+      const getInput = () => getDialog()?.querySelector<HTMLInputElement>('input[type="search"]') ?? null
+      const getCloseBtn = () => getDialog()?.querySelector<HTMLButtonElement>('.search-input-row button.btn-ghost') ?? null
+      const getResultBtns = () => Array.from(getDialog()?.querySelectorAll<HTMLButtonElement>('button.search-item') ?? [])
+
+      expect(getDialog()).not.toBeNull()
+      expect(document.activeElement).toBe(getInput())
+
+      // 2. Empty results: Tab from Esc wraps to input, Shift+Tab from input wraps to Esc
+      const inputEl = getInput()!
+      inputEl.value = '___no_matching_query_xyz___'
+      inputEl.dispatchEvent(new Event('input', { bubbles: true }))
+      await flushPromises()
+      expect(getResultBtns()).toHaveLength(0)
+
+      const closeBtn = getCloseBtn()!
+      closeBtn.focus()
+      const tabFromClose = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      closeBtn.dispatchEvent(tabFromClose)
+      expect(tabFromClose.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(inputEl)
+
+      const shiftTabFromInput = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+      inputEl.dispatchEvent(shiftTabFromInput)
+      expect(shiftTabFromInput.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(closeBtn)
+
+      // 3. Escape closes modal and restores focus to previous usable element (dirBtn)
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getDialog()).toBeNull()
+      expect(document.activeElement).toBe(dirBtn)
+
+      // 4. With results: Shift+Tab wraps to last result, Tab from last wraps to input, Enter on Esc is NOT intercepted
+      const tempBtn = document.createElement('button')
+      tempBtn.type = 'button'
+      tempBtn.textContent = '临时按钮'
+      document.body.appendChild(tempBtn)
+      tempBtn.focus()
+      expect(document.activeElement).toBe(tempBtn)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))
+      await flushPromises()
+      await flushPromises()
+
+      const inputEl2 = getInput()!
+      const closeBtn2 = getCloseBtn()!
+      const resultBtns = getResultBtns()
+      expect(resultBtns.length).toBeGreaterThanOrEqual(2)
+      expect(document.activeElement).toBe(inputEl2)
+
+      const shiftTabToLast = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+      inputEl2.dispatchEvent(shiftTabToLast)
+      expect(shiftTabToLast.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(resultBtns[resultBtns.length - 1])
+
+      const tabFromLast = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      resultBtns[resultBtns.length - 1].dispatchEvent(tabFromLast)
+      expect(tabFromLast.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(inputEl2)
+
+      // Focusing Esc close button: Enter/ArrowDown must NOT be intercepted for result selection
+      closeBtn2.focus()
+      const enterOnClose = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      closeBtn2.dispatchEvent(enterOnClose)
+      expect(enterOnClose.defaultPrevented).toBe(false)
+      expect(router.currentRoute.value.path).toBe('/start')
+
+      // Reset activeIdx to index 0 after earlier Shift+Tab wrap, then test ArrowDown in input context
+      resultBtns[0].focus()
+      await flushPromises()
+      inputEl2.focus()
+      const arrowDown = new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true })
+      inputEl2.dispatchEvent(arrowDown)
+      await flushPromises()
+      expect(arrowDown.defaultPrevented).toBe(true)
+      expect(resultBtns[1].classList.contains('is-selected')).toBe(true)
+      expect(document.activeElement).toBe(inputEl2)
+
+      // Remove previously focused tempBtn before closing -> fallback focus goes to search trigger button
+      tempBtn.remove()
+      closeBtn2.click()
+      await flushPromises()
+      expect(getDialog()).toBeNull()
+      expect(document.activeElement).toBe(searchTrigger)
+
+      // 5. Focused first result + mouseenter on second result: Enter on first result must NOT be intercepted for hovered item
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))
+      await flushPromises()
+      await flushPromises()
+
+      const defaultResults = getResultBtns()
+      expect(defaultResults.length).toBeGreaterThanOrEqual(2)
+      defaultResults[0].focus()
+      defaultResults[1].dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }))
+      await flushPromises()
+      expect(defaultResults[1].classList.contains('is-selected')).toBe(true)
+      expect(document.activeElement).toBe(defaultResults[0])
+
+      const enterOnFocusedResult = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })
+      defaultResults[0].dispatchEvent(enterOnFocusedResult)
+      expect(enterOnFocusedResult.defaultPrevented).toBe(false)
+      expect(router.currentRoute.value.path).toBe('/start')
+
+      // Close before testing route-unmount focus fallback
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await flushPromises()
+
+      // 6. Focus link inside /start main content -> Ctrl+K -> click search result to /guide -> waits for navigation & falls back to searchTrigger
+      const mainLink = wrapper.find('#main-content a').element as HTMLAnchorElement
+      mainLink.focus()
+      expect(document.activeElement).toBe(mainLink)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))
+      await flushPromises()
+      await flushPromises()
+
+      const navInput = getInput()!
+      navInput.value = 'pom.xml'
+      navInput.dispatchEvent(new Event('input', { bubbles: true }))
+      await flushPromises()
+
+      const pomResult = getResultBtns().find(btn => btn.textContent?.includes('backend/pom.xml'))
+      expect(pomResult).toBeTruthy()
+      pomResult!.click()
+      await flushPromises()
+      await flushPromises()
+
+      expect(getDialog()).toBeNull()
+      expect(router.currentRoute.value.path).toBe('/guide')
+      expect(mainLink.isConnected).toBe(false)
+      expect(document.activeElement).toBe(searchTrigger)
+    } finally {
+      wrapper.unmount()
     }
   })
 })
