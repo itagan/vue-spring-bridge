@@ -19,7 +19,7 @@
   - **八大架构体系对比 (`/compare`)**：深入拆解运行时并发模型、类型擦除 vs 字节码反射、状态与持久化、分层通信、测试与安全边界，支持底部连续专题切换与掌握标记。
 - **看 · 真实源码与权威名站 (`/guide`)**：通过 Vite `?raw` 直接读取本仓库 27 个前后端真实源码文件（动态行号定位导读、长文件行数提示与一键展开全高阅读）、跨端术语词典，以及**精选权威延伸站点与版本演进专区**（集成阮一峰《ES6 入门教程》与《TypeScript 教程》、`zh.javascript.info` 现代 JS 教程、Vue 官方 2→3 迁移对比、`Component Party` 跨版本并排对比、Vue 3.0~3.5 演进里程碑表与 `Java Almanac` / `Dev.java`）。
 - **练 · 实验、沙盒与测验 (`/lab` & `/playground` & `/quiz`)**：
-  - **链路实验室 (`/lab`)**：可视化 6 阶段全栈请求链路与**实时过关/拦截状态灯（`✓ 通过` / `⚠ 拦截` / `未触达`）**，触发 `401`/`403`/`400`/`404`/`409` 时自动定位到拦截层源码（含 `DemoAuthFilter.java` 鉴权拦截行）；支持真实后端（8080）与浏览器模拟模式无缝切换，提供请求头展示与**一键复制等效 `curl` 命令**，亲手验证 CRUD、行内 `PATCH`、`GET /api/tasks/stats` Stream 分组统计、枚举优先级过滤与 `@Version` 乐观锁冲突，透视参数化 SQL 与 `X-Request-Id`。
+  - **链路实验室 (`/lab`)**：可视化 6 阶段全栈请求链路与**实时过关/拦截状态灯（`✓ 通过` / `⚠ 拦截` / `未触达`）**，触发 `401`/`403`/`400`/`404`/`409` 时自动定位到拦截层源码（含 `DemoAuthFilter.java` 鉴权拦截行）；支持真实后端（8080）与浏览器模拟模式无缝切换，提供请求头展示与**一键复制等效 `curl` 命令**，亲手验证 CRUD、行内 `PATCH`、`GET /api/tasks/stats` 聚合统计与 `@Cacheable`（`X-Cache: HIT/MISS`）、枚举优先级过滤、`@Version` 乐观锁冲突，以及 **JPA N+1 vs `LEFT JOIN FETCH` 对比演练**（点击「🐢 N+1 懒加载」或「⚡ JOIN FETCH 优化」，初始 3 条主任务下分别呈现 **4 条 vs 1 条** SQL 与 `X-Sql-Count` 响应头；GitHub Pages / 浏览器模拟模式显示**推算 SQL 次数**，本地 Spring Boot 后端基于 `SqlStatementCounter` 返回单次请求**实测 SQL 次数**，点击请求历史回看报文时第 6 阶段会同步切换对应源码高亮与阶段说明），透视参数化 SQL 与 `X-Request-Id`。
   - **双端机制沙盒 (`/playground`)**：内置 10 大必做跨端陷阱互动实验（`||` vs `??`、`===` vs `Objects.equals`、`0.1+0.2` vs `BigDecimal`、`Boolean([])`、`arr.sort()` 原地篡改、EventLoop 微任务时序、`forEach` 异步不等待、`JSON.stringify` 丢 `undefined`、`Promise.all` vs `allSettled` 并发容错、`{ ...obj }` 浅拷贝串改），采用 **Web Worker 隔离执行（超时硬中断防死循环）**，实时改代码看结果并支持一键生成可运行 `Main.java`。
   - **闯关测验 (`/quiz`)**：汇总全站核心陷阱题，内置**「📕 错题本」待复习队列**（答错自动收录、下次复习一次答对自动销账），支持答错重试与题号矩阵跳转。
 
@@ -62,4 +62,12 @@ npm --prefix frontend run typecheck
 npm --prefix frontend run test
 npm --prefix frontend run build
 npm --prefix frontend run build -- --mode pages --base /vue-spring-bridge/
+
+# 前端浏览器回归测试（Playwright Chromium，覆盖 /lab 360/390/768px 视口与六阶段源码/说明定位）
+cd frontend
+npm ci
+npx --no-install playwright install chromium
+npm run test:e2e
 ```
+
+GitHub Actions CI（`.github/workflows/ci.yml`）已自动运行前端类型检查、Vitest 单元测试、Playwright Chromium 浏览器回归测试（`npm run test:e2e`）、前端构建及后端 Maven 集成测试。
