@@ -2227,4 +2227,77 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       wrapper.unmount()
     }
   })
+
+  it('ignores LearnView ArrowLeft/ArrowRight navigation while shortcut help or global search modal is open and restores it on close', async () => {
+    const router = makeTestRouter()
+    await router.push('/learn/fe-1-2')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+
+    try {
+      await flushPromises()
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-2')
+
+      const getHelpDialog = () => document.body.querySelector<HTMLElement>('[role="dialog"][aria-label="键盘快捷键速查"]')
+      const getHelpCloseBtn = () => getHelpDialog()?.querySelector<HTMLButtonElement>('.shortcut-header button.btn-ghost') ?? null
+      const getSearchDialog = () => document.body.querySelector<HTMLElement>('[role="dialog"][aria-label="全站快速检索"]')
+      const getSearchResults = () => Array.from(getSearchDialog()?.querySelectorAll<HTMLButtonElement>('button.search-item') ?? [])
+
+      // 1. Open shortcut help on /learn/fe-1-2 -> ArrowRight & ArrowLeft must NOT change background lesson
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(getHelpDialog()).not.toBeNull()
+      expect(document.activeElement).toBe(getHelpCloseBtn())
+
+      getHelpCloseBtn()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-2')
+
+      getHelpCloseBtn()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-2')
+
+      // 2. Switch to global search via Ctrl+K -> ArrowLeft/ArrowRight on result button must NOT change background lesson
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))
+      await vi.dynamicImportSettled()
+      await flushPromises()
+      expect(getHelpDialog()).toBeNull()
+      expect(getSearchDialog()).not.toBeNull()
+
+      const firstResult = getSearchResults()[0]
+      expect(firstResult).toBeTruthy()
+      firstResult.focus()
+      firstResult.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-2')
+
+      firstResult.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-2')
+
+      // 3. Close search modal -> ArrowRight & ArrowLeft immediately navigate lessons again, while modifier keys remain ignored
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getSearchDialog()).toBeNull()
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', ctrlKey: true, bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-2')
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-3')
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-2')
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })
