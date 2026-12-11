@@ -102,9 +102,25 @@ function moduleDoneCount(moduleId: string) {
   return { done, total: mod.lessons.length }
 }
 
+function hasOpenModalDialog(): boolean {
+  return document.querySelector('[role="dialog"][aria-modal="true"]') !== null
+}
+
 function onKeyNav(e: KeyboardEvent) {
-  const tag = (e.target as HTMLElement | null)?.tagName
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.metaKey || e.ctrlKey || e.altKey) {
+  if (e.defaultPrevented || hasOpenModalDialog()) {
+    return
+  }
+  const target = e.target as HTMLElement | null
+  const tag = target?.tagName
+  if (
+    tag === 'INPUT'
+    || tag === 'TEXTAREA'
+    || tag === 'SELECT'
+    || target?.isContentEditable
+    || e.metaKey
+    || e.ctrlKey
+    || e.altKey
+  ) {
     return
   }
   if (e.key === 'ArrowLeft' && resolved.value.prev) {
