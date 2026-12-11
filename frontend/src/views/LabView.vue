@@ -101,27 +101,33 @@ onMounted(() => {
           <h2>业务链路实验室</h2>
           <p>点击下方任意环节查看对应层源码（动态定位关键行），并在控制台发送真实或模拟请求。</p>
         </div>
-        <div class="pill-group" role="group" aria-label="运行模式与实战切换">
-          <div class="subview-switch" role="navigation" aria-label="实验与测验切换">
-            <RouterLink to="/lab" class="subview-pill is-active">🔬 链路实验</RouterLink>
-            <RouterLink to="/playground" class="subview-pill">⚡ 双端沙盒</RouterLink>
-            <RouterLink to="/quiz" class="subview-pill">🎯 闯关测验</RouterLink>
+        <div class="lab-mode-controls">
+          <div class="pill-group" role="group" aria-label="运行模式与实战切换">
+            <div class="subview-switch" role="navigation" aria-label="实验与测验切换">
+              <RouterLink to="/lab" class="subview-pill is-active">🔬 链路实验</RouterLink>
+              <RouterLink to="/playground" class="subview-pill">⚡ 双端沙盒</RouterLink>
+              <RouterLink to="/quiz" class="subview-pill">🎯 闯关测验</RouterLink>
+            </div>
+            <button
+              type="button"
+              :disabled="store.isPagesBuild"
+              :aria-describedby="store.isPagesBuild ? 'lab-pages-mode-note' : undefined"
+              :aria-pressed="!store.useDemo"
+              @click="store.setDemoMode(false); inspectedExchange = null; store.fetchTasks()"
+            >
+              真实 Spring Boot (8080)
+            </button>
+            <button
+              type="button"
+              :aria-pressed="store.useDemo"
+              @click="store.setDemoMode(true); inspectedExchange = null; store.fetchTasks()"
+            >
+              浏览器模拟模式
+            </button>
           </div>
-          <button
-            type="button"
-            :disabled="store.isPagesBuild"
-            :aria-pressed="!store.useDemo"
-            @click="store.setDemoMode(false); inspectedExchange = null; store.fetchTasks()"
-          >
-            真实 Spring Boot (8080)
-          </button>
-          <button
-            type="button"
-            :aria-pressed="store.useDemo"
-            @click="store.setDemoMode(true); inspectedExchange = null; store.fetchTasks()"
-          >
-            浏览器模拟模式
-          </button>
+          <p v-if="store.isPagesBuild" id="lab-pages-mode-note" class="pages-mode-note" role="note">
+            线上实验使用浏览器模拟。要使用真实后端，请在本地启动前端和 Spring Boot 后端。
+          </p>
         </div>
       </div>
 
@@ -194,6 +200,24 @@ onMounted(() => {
 .lab-card :deep(.subview-switch) {
   max-width: 100%;
   flex-wrap: wrap;
+}
+
+.lab-mode-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pages-mode-note {
+  margin: 0;
+  max-width: 100%;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .lab-code-wrap {
