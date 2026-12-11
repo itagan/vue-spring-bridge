@@ -2096,4 +2096,135 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       wrapper.unmount()
     }
   })
+
+  it('traps focus in ShortcutHelpModal, restores focus on all close paths, and enforces mutual exclusion with GlobalSearchModal', async () => {
+    const router = makeTestRouter()
+    await router.push('/start')
+    await router.isReady()
+
+    const wrapper = mount(App, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+
+    try {
+      await flushPromises()
+
+      const dirBtn = wrapper.findAll('button.dir-seg-btn')[0].element as HTMLButtonElement
+      const searchTrigger = wrapper.find('button.search-trigger-btn').element as HTMLButtonElement
+      const getModals = () => Array.from(document.body.querySelectorAll<HTMLElement>('[role="dialog"][aria-modal="true"]'))
+      const getHelpDialog = () => document.body.querySelector<HTMLElement>('[role="dialog"][aria-label="键盘快捷键速查"]')
+      const getHelpCloseBtn = () => getHelpDialog()?.querySelector<HTMLButtonElement>('.shortcut-header button.btn-ghost') ?? null
+      const getSearchDialog = () => document.body.querySelector<HTMLElement>('[role="dialog"][aria-label="全站快速检索"]')
+      const getSearchInput = () => getSearchDialog()?.querySelector<HTMLInputElement>('input[type="search"]') ?? null
+      const getSearchResults = () => Array.from(getSearchDialog()?.querySelectorAll<HTMLButtonElement>('button.search-item') ?? [])
+
+      // 1. Focus direction button -> press ? -> Help opens, focuses Esc 关闭, traps Tab/Shift+Tab
+      dirBtn.focus()
+      expect(document.activeElement).toBe(dirBtn)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(getModals()).toHaveLength(1)
+      expect(getHelpDialog()).not.toBeNull()
+      const helpCloseBtn = getHelpCloseBtn()!
+      expect(document.activeElement).toBe(helpCloseBtn)
+
+      const tabInHelp = new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true })
+      helpCloseBtn.dispatchEvent(tabInHelp)
+      expect(tabInHelp.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(helpCloseBtn)
+
+      const shiftTabInHelp = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true })
+      helpCloseBtn.dispatchEvent(shiftTabInHelp)
+      expect(shiftTabInHelp.defaultPrevented).toBe(true)
+      expect(document.activeElement).toBe(helpCloseBtn)
+
+      // 2. Close Help via Escape, ?, close button, and backdrop -> all restore focus to dirBtn
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getHelpDialog()).toBeNull()
+      expect(document.activeElement).toBe(dirBtn)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getHelpDialog()).not.toBeNull()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getHelpDialog()).toBeNull()
+      expect(document.activeElement).toBe(dirBtn)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
+      await flushPromises()
+      getHelpCloseBtn()!.click()
+      await flushPromises()
+      expect(getHelpDialog()).toBeNull()
+      expect(document.activeElement).toBe(dirBtn)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
+      await flushPromises()
+      getHelpDialog()!.click()
+      await flushPromises()
+      expect(getHelpDialog()).toBeNull()
+      expect(document.activeElement).toBe(dirBtn)
+
+      // 3. Help open -> Ctrl+K switches cleanly to Search (only 1 modal) -> closing Search restores original dirBtn focus
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getHelpDialog()).not.toBeNull()
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true, cancelable: true }))
+      await vi.dynamicImportSettled()
+      await flushPromises()
+
+      expect(getModals()).toHaveLength(1)
+      expect(getHelpDialog()).toBeNull()
+      expect(getSearchDialog()).not.toBeNull()
+      const searchInput = getSearchInput()!
+      expect(document.activeElement).toBe(searchInput)
+
+      // 4. While Search is open: ? in search input is NOT prevented and does not open Help; ? on result button does not open Help
+      const qInInput = new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true })
+      searchInput.dispatchEvent(qInInput)
+      await flushPromises()
+      expect(qInInput.defaultPrevented).toBe(false)
+      expect(getHelpDialog()).toBeNull()
+      expect(getModals()).toHaveLength(1)
+
+      const firstResult = getSearchResults()[0]
+      expect(firstResult).toBeTruthy()
+      firstResult.focus()
+      const qOnResult = new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true })
+      firstResult.dispatchEvent(qOnResult)
+      await flushPromises()
+      expect(getHelpDialog()).toBeNull()
+      expect(getModals()).toHaveLength(1)
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getSearchDialog()).toBeNull()
+      expect(document.activeElement).toBe(dirBtn)
+
+      // 5. Fallback when element focused before opening Help is removed -> restores focus to searchTrigger
+      const tempBtn = document.createElement('button')
+      tempBtn.type = 'button'
+      tempBtn.textContent = '临时帮助触发'
+      document.body.appendChild(tempBtn)
+      tempBtn.focus()
+
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: '?', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getHelpDialog()).not.toBeNull()
+
+      tempBtn.remove()
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+      await flushPromises()
+      expect(getHelpDialog()).toBeNull()
+      expect(document.activeElement).toBe(searchTrigger)
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

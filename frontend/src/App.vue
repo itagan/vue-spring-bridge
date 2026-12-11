@@ -11,7 +11,7 @@ const learning = useLearningStore()
 const searchOpen = ref(false)
 const shortcutOpen = ref(false)
 const searchTriggerRef = ref<HTMLButtonElement | null>(null)
-let lastFocusedBeforeSearch: HTMLElement | null = null
+let lastFocusedBeforeModal: HTMLElement | null = null
 
 interface NavEntry {
   to: string
@@ -48,27 +48,52 @@ function isUsableFocusTarget(el: HTMLElement | null): el is HTMLElement {
   return true
 }
 
-function openSearch() {
-  if (searchOpen.value) return
-  lastFocusedBeforeSearch = document.activeElement instanceof HTMLElement ? document.activeElement : null
-  searchOpen.value = true
+function captureFocusBeforeModal() {
+  if (searchOpen.value || shortcutOpen.value) return
+  lastFocusedBeforeModal = document.activeElement instanceof HTMLElement ? document.activeElement : null
 }
 
-async function closeSearch(pendingNavigation?: Promise<unknown>) {
-  if (!searchOpen.value) return
-  const targetToRestore = lastFocusedBeforeSearch
-  lastFocusedBeforeSearch = null
-  searchOpen.value = false
-  if (pendingNavigation) {
-    await pendingNavigation.catch(() => undefined)
-  }
-  await nextTick()
-  if (searchOpen.value) return
+function restoreFocus(targetToRestore: HTMLElement | null) {
+  if (searchOpen.value || shortcutOpen.value) return
   if (isUsableFocusTarget(targetToRestore)) {
     targetToRestore.focus()
     if (document.activeElement === targetToRestore) return
   }
   searchTriggerRef.value?.focus()
+}
+
+function openSearch() {
+  if (searchOpen.value) return
+  captureFocusBeforeModal()
+  shortcutOpen.value = false
+  searchOpen.value = true
+}
+
+async function closeSearch(pendingNavigation?: Promise<unknown>) {
+  if (!searchOpen.value) return
+  const targetToRestore = lastFocusedBeforeModal
+  lastFocusedBeforeModal = null
+  searchOpen.value = false
+  if (pendingNavigation) {
+    await pendingNavigation.catch(() => undefined)
+  }
+  await nextTick()
+  restoreFocus(targetToRestore)
+}
+
+function openShortcutHelp() {
+  if (shortcutOpen.value || searchOpen.value) return
+  captureFocusBeforeModal()
+  shortcutOpen.value = true
+}
+
+async function closeShortcutHelp() {
+  if (!shortcutOpen.value) return
+  const targetToRestore = lastFocusedBeforeModal
+  lastFocusedBeforeModal = null
+  shortcutOpen.value = false
+  await nextTick()
+  restoreFocus(targetToRestore)
 }
 
 function onGlobalShortcut(e: KeyboardEvent) {
@@ -86,8 +111,13 @@ function onGlobalShortcut(e: KeyboardEvent) {
     return
   }
   if (e.key === '?') {
+    if (searchOpen.value) return
     e.preventDefault()
-    shortcutOpen.value = !shortcutOpen.value
+    if (shortcutOpen.value) {
+      void closeShortcutHelp()
+    } else {
+      openShortcutHelp()
+    }
   }
 }
 
@@ -199,5 +229,5 @@ onUnmounted(() => window.removeEventListener('keydown', onGlobalShortcut))
   </nav>
 
   <GlobalSearchModal v-if="searchOpen" :open="searchOpen" @close="closeSearch" />
-  <ShortcutHelpModal v-if="shortcutOpen" :open="shortcutOpen" @close="shortcutOpen = false" />
+  <ShortcutHelpModal v-if="shortcutOpen" :open="shortcutOpen" @close="closeShortcutHelp" />
 </template>
