@@ -233,10 +233,14 @@ test('/lab history replay shows return-to-latest control, restores latest via ke
   await expect(replayBadge).toBeVisible()
   await expect(replayBadge).toHaveAttribute('role', 'status')
   await expect(replayBadge).toContainText('正在回看历史请求')
+  await expect(replayBadge).toContainText('浏览器模拟')
   await expect(returnLatestBtn).toBeVisible()
+  await expect(olderNaivePill).toContainText('浏览器模拟')
   await expect(olderNaivePill).toHaveAttribute('aria-pressed', 'true')
+  await expect(historyPills.first()).toContainText('浏览器模拟')
   await expect(historyPills.first()).toHaveAttribute('aria-pressed', 'false')
   await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/task/TaskService.java')
+  await expect(requestBadge).toContainText('浏览器模拟')
   await expect(requestBadge).toContainText('/api/tasks/n-plus-one?mode=naive')
 
   const overflowDuringReplay = await page.evaluate(() => ({
@@ -256,6 +260,7 @@ test('/lab history replay shows return-to-latest control, restores latest via ke
   await expect(olderNaivePill).toHaveAttribute('aria-pressed', 'false')
   await expect(historyPills.first()).toBeFocused()
   await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/task/TaskRepository.java')
+  await expect(requestBadge).toContainText('浏览器模拟')
   await expect(requestBadge).toContainText('/api/tasks/n-plus-one?mode=fetch-join')
 
   const overflowAfterReturn = await page.evaluate(() => ({

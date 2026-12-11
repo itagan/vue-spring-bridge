@@ -815,4 +815,125 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       vi.restoreAllMocks()
     }
   })
+
+  it('labels Lab history and active exchange by each HttpExchange.mode without mixing Spring Boot and browser simulation', async () => {
+    const router = makeTestRouter()
+    await router.push('/lab')
+    await router.isReady()
+
+    const taskStore = useTaskStore()
+    expect(taskStore.isPagesBuild).toBe(false)
+    expect(taskStore.useDemo).toBe(false)
+
+    const liveExchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'live-src-1',
+      durationMs: 18,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: [
+          {
+            id: 301,
+            title: 'Spring Boot 真实任务',
+            done: false,
+            priority: 'HIGH',
+            version: 0,
+            createdAt: '2026-12-11T00:00:00Z',
+          },
+        ],
+        error: null,
+        timestamp: '2026-12-11T00:00:00Z',
+      },
+    }
+
+    const demoExchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks',
+      status: 200,
+      ok: true,
+      mode: 'demo',
+      requestId: 'demo-src-2',
+      durationMs: 6,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: [
+          {
+            id: 302,
+            title: '浏览器模拟任务',
+            done: false,
+            priority: 'LOW',
+            version: 0,
+            createdAt: '2026-12-11T00:01:00Z',
+          },
+        ],
+        error: null,
+        timestamp: '2026-12-11T00:01:00Z',
+      },
+    }
+
+    const listSpy = vi.spyOn(taskApi, 'list').mockImplementation(async (useDemo) => (
+      useDemo ? demoExchange : liveExchange
+    ))
+
+    // 1. Send a real Spring Boot request first, then switch to browser simulation and send a demo request
+    await taskStore.fetchTasks()
+    taskStore.setDemoMode(true)
+    await taskStore.fetchTasks()
+    expect(taskStore.pending).toBe(false)
+    expect(taskStore.history.length).toBe(2)
+
+    listSpy.mockClear()
+
+    const wrapper = mount(LabView, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+
+    try {
+      await flushPromises()
+
+      const historyBtns = () => wrapper.findAll('button.history-pill-btn')
+      const requestBadge = () => wrapper.find('.request-head-row .side-badge')
+
+      // Latest is demo (浏览器模拟), older stays live (Spring Boot) even though store.useDemo is true
+      expect(historyBtns()[0].text()).toContain('浏览器模拟')
+      expect(historyBtns()[0].attributes('aria-pressed')).toBe('true')
+      expect(historyBtns()[1].text()).toContain('Spring Boot')
+      expect(historyBtns()[1].attributes('aria-pressed')).toBe('false')
+      expect(requestBadge().text()).toContain('浏览器模拟')
+      expect(wrapper.text()).toContain('浏览器模拟任务')
+
+      // 2. Replay older Spring Boot entry -> badge, replay banner, response JSON, and selection sync to live
+      await historyBtns()[1].trigger('click')
+      await flushPromises()
+
+      expect(historyBtns()[1].attributes('aria-pressed')).toBe('true')
+      expect(historyBtns()[0].attributes('aria-pressed')).toBe('false')
+      expect(wrapper.find('.history-replay-badge').text()).toContain('Spring Boot')
+      expect(requestBadge().text()).toContain('Spring Boot')
+      expect(wrapper.text()).toContain('Spring Boot 真实任务')
+      expect(listSpy).not.toHaveBeenCalled()
+
+      // 3. Return to latest -> badge, response JSON, and selection restore to 浏览器模拟 with zero extra requests
+      await wrapper.find('button.btn-return-latest').trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.history-replay-badge').exists()).toBe(false)
+      expect(historyBtns()[0].attributes('aria-pressed')).toBe('true')
+      expect(historyBtns()[1].attributes('aria-pressed')).toBe('false')
+      expect(requestBadge().text()).toContain('浏览器模拟')
+      expect(wrapper.text()).toContain('浏览器模拟任务')
+      expect(taskStore.history.length).toBe(2)
+      expect(listSpy).not.toHaveBeenCalled()
+    } finally {
+      wrapper.unmount()
+      vi.restoreAllMocks()
+    }
+  })
 })
