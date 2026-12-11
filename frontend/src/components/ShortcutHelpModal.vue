@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 
 const props = defineProps<{
   open: boolean
@@ -8,6 +8,18 @@ const props = defineProps<{
 const emit = defineEmits<{
   close: []
 }>()
+
+const modalRef = ref<HTMLElement | null>(null)
+const closeBtnRef = ref<HTMLButtonElement | null>(null)
+
+const FOCUSABLE_SELECTOR = [
+  'a[href]',
+  'button:not([disabled])',
+  'input:not([disabled])',
+  'select:not([disabled])',
+  'textarea:not([disabled])',
+  '[tabindex]:not([tabindex="-1"])',
+].join(', ')
 
 const shortcuts = [
   { keys: '⌘K / Ctrl+K', desc: '唤出全站即时搜索（课程、速查、工程、语法卡、源码）' },
@@ -18,9 +30,61 @@ const shortcuts = [
   { keys: 'Esc', desc: '关闭当前打开的搜索或快捷键弹窗' },
 ]
 
+watch(
+  () => props.open,
+  async (isOpen) => {
+    if (isOpen) {
+      await nextTick()
+      closeBtnRef.value?.focus()
+    }
+  },
+  { immediate: true },
+)
+
+function getFocusableElements(): HTMLElement[] {
+  if (!modalRef.value) return []
+  return Array.from(modalRef.value.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter((el) => {
+    if (el.getAttribute('aria-hidden') === 'true' || el.closest('[aria-hidden="true"]')) return false
+    if (el.hasAttribute('inert') || el.closest('[inert]')) return false
+    const style = window.getComputedStyle(el)
+    return style.display !== 'none' && style.visibility !== 'hidden'
+  })
+}
+
 function onKey(e: KeyboardEvent) {
-  if (props.open && e.key === 'Escape') {
+  if (!props.open) return
+
+  if (e.key === 'Escape') {
+    e.preventDefault()
     emit('close')
+    return
+  }
+
+  if (e.key === 'Tab') {
+    const focusables = getFocusableElements()
+    if (!focusables.length) {
+      e.preventDefault()
+      return
+    }
+    const first = focusables[0]
+    const last = focusables[focusables.length - 1]
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null
+
+    if (!active || !modalRef.value?.contains(active)) {
+      e.preventDefault()
+      ;(e.shiftKey ? last : first).focus()
+      return
+    }
+    if (e.shiftKey && active === first) {
+      e.preventDefault()
+      last.focus()
+      return
+    }
+    if (!e.shiftKey && active === last) {
+      e.preventDefault()
+      first.focus()
+      return
+    }
   }
 }
 
@@ -38,10 +102,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       aria-label="键盘快捷键速查"
       @click.self="emit('close')"
     >
-      <div class="shortcut-modal">
+      <div ref="modalRef" class="shortcut-modal">
         <div class="shortcut-header">
           <strong>⌨️ 全站效率快捷键</strong>
-          <button type="button" class="btn-ghost" @click="emit('close')">Esc 关闭</button>
+          <button ref="closeBtnRef" type="button" class="btn-ghost" @click="emit('close')">Esc 关闭</button>
         </div>
 
         <ul class="shortcut-list">
