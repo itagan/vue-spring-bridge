@@ -1347,4 +1347,147 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       vi.restoreAllMocks()
     }
   })
+
+  it('clears stale old-page items and keeps page legal when a follow-up page GET fails after an out-of-range response', async () => {
+    const taskStore = useTaskStore()
+    taskStore.setDemoMode(false)
+    taskStore.pagedMode = true
+    taskStore.filter = 'open'
+    taskStore.priorityFilter = 'HIGH'
+    taskStore.keyword = 'Spring'
+    taskStore.size = 3
+
+    const page1Items = [
+      { id: 1, title: 'Spring 任务 1', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:01:00Z' },
+      { id: 2, title: 'Spring 任务 2', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:02:00Z' },
+      { id: 3, title: 'Spring 任务 3', done: false, priority: 'HIGH' as const, version: 0, createdAt: '2026-12-11T00:03:00Z' },
+    ]
+    const stalePage2Leftover = {
+      id: 5,
+      title: '旧第 2 页残留任务',
+      done: false,
+      priority: 'HIGH' as const,
+      version: 0,
+      createdAt: '2026-12-11T00:05:00Z',
+    }
+
+    const outOfRangePage2Exchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks/page?page=1&size=3&done=false&priority=HIGH&keyword=Spring',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'get-oor-p1',
+      durationMs: 9,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: { items: [], page: 1, size: 3, totalElements: 3, totalPages: 1 },
+        error: null,
+        timestamp: '',
+      },
+    }
+
+    const validPage1Exchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks/page?page=0&size=3&done=false&priority=HIGH&keyword=Spring',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'get-recovered-p0',
+      durationMs: 10,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: { items: page1Items, page: 0, size: 3, totalElements: 3, totalPages: 1 },
+        error: null,
+        timestamp: '',
+      },
+    }
+
+    const removeSpy = vi.spyOn(taskApi, 'remove')
+    const listPageSpy = vi.spyOn(taskApi, 'listPage')
+
+    try {
+      // 1. After deleting #4 on page 2 (leaving stale #5), 1st GET returns out-of-range (totalPages=1), follow-up GET fails
+      taskStore.page = 1
+      taskStore.totalElements = 5
+      taskStore.totalPages = 2
+      taskStore.tasks = [
+        { id: 4, title: '待删任务 4', done: false, priority: 'HIGH', version: 0, createdAt: '2026-12-11T00:04:00Z' },
+        stalePage2Leftover,
+      ]
+
+      removeSpy.mockResolvedValueOnce({
+        method: 'DELETE',
+        url: '/api/tasks/4',
+        status: 204,
+        ok: true,
+        mode: 'live',
+        requestId: 'del-stale-4',
+        durationMs: 11,
+        requestBody: null,
+        responseBody: null,
+      })
+      listPageSpy
+        .mockResolvedValueOnce(outOfRangePage2Exchange)
+        .mockRejectedValueOnce(new Error('follow-up page GET failed'))
+
+      await taskStore.deleteTask(4)
+
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.totalPages).toBe(1)
+      expect(taskStore.page).toBeLessThan(taskStore.totalPages)
+      expect(taskStore.tasks).toEqual([])
+      expect(taskStore.lastExchange?.method).toBe('DELETE')
+      expect(taskStore.lastExchange?.url).toBe('/api/tasks/4')
+      expect(taskStore.history).toHaveLength(1)
+      expect(taskStore.error).toContain('刷新列表 (GET)')
+
+      // Manual refresh recovers cleanly to page 0 without retrying DELETE
+      listPageSpy.mockResolvedValueOnce(validPage1Exchange)
+      await taskStore.fetchTasks()
+      expect(taskStore.error).toBe('')
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.tasks.map(t => t.id)).toEqual([1, 2, 3])
+      expect(removeSpy).toHaveBeenCalledTimes(1)
+
+      // 2. Normal paged refresh: out-of-range response followed by HTTP 500 on clamped page clears stale items and recovers on next refresh
+      listPageSpy.mockClear()
+      taskStore.page = 1
+      taskStore.totalElements = 5
+      taskStore.totalPages = 2
+      taskStore.tasks = [stalePage2Leftover]
+
+      listPageSpy
+        .mockResolvedValueOnce(outOfRangePage2Exchange)
+        .mockResolvedValueOnce({
+          method: 'GET',
+          url: '/api/tasks/page?page=0&size=3&done=false&priority=HIGH&keyword=Spring',
+          status: 500,
+          ok: false,
+          mode: 'live',
+          requestId: 'get-p0-500',
+          durationMs: 12,
+          requestBody: null,
+          responseBody: { success: false, data: null, error: { code: 'INTERNAL_ERROR', message: '服务端临时错误', fieldErrors: {} }, timestamp: '' },
+        })
+
+      await taskStore.fetchTasks()
+
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.totalPages).toBe(1)
+      expect(taskStore.tasks).toEqual([])
+      expect(taskStore.lastExchange?.status).toBe(500)
+      expect(taskStore.error).toContain('服务端临时错误')
+
+      listPageSpy.mockResolvedValueOnce(validPage1Exchange)
+      await taskStore.fetchTasks()
+      expect(taskStore.error).toBe('')
+      expect(taskStore.page).toBe(0)
+      expect(taskStore.tasks.map(t => t.id)).toEqual([1, 2, 3])
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
 })
