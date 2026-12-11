@@ -1706,4 +1706,233 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       vi.restoreAllMocks()
     }
   })
+
+  it('syncs paged list after PATCH update, closes inline edit on save even if refresh fails, and keeps edit on PATCH failure', async () => {
+    const taskStore = useTaskStore()
+    taskStore.setDemoMode(false)
+    taskStore.pagedMode = true
+    taskStore.page = 0
+    taskStore.size = 3
+
+    const doneTask = {
+      id: 1,
+      title: 'Spring 已完成任务',
+      done: true,
+      priority: 'HIGH' as const,
+      version: 0,
+      createdAt: '2026-12-11T00:01:00Z',
+    }
+    const openTask = {
+      ...doneTask,
+      done: false,
+      version: 1,
+    }
+
+    const updateSpy = vi.spyOn(taskApi, 'update')
+    const listPageSpy = vi.spyOn(taskApi, 'listPage')
+
+    try {
+      // 1. Toggling done -> open under filter='done' syncs totalElements 1 -> 0 and keeps PATCH exchange/single history
+      taskStore.filter = 'done'
+      taskStore.priorityFilter = 'HIGH'
+      taskStore.keyword = 'Spring'
+      taskStore.tasks = [doneTask]
+      taskStore.totalElements = 1
+      taskStore.totalPages = 1
+
+      updateSpy.mockResolvedValueOnce({
+        method: 'PATCH',
+        url: '/api/tasks/1',
+        status: 200,
+        ok: true,
+        mode: 'live',
+        requestId: 'patch-toggle-1',
+        durationMs: 11,
+        requestBody: { done: false, version: 0 },
+        responseBody: { success: true, data: openTask, error: null, timestamp: '' },
+      })
+      listPageSpy.mockResolvedValueOnce({
+        method: 'GET',
+        url: '/api/tasks/page?page=0&size=3&done=true&priority=HIGH&keyword=Spring',
+        status: 200,
+        ok: true,
+        mode: 'live',
+        requestId: 'get-after-patch-1',
+        durationMs: 9,
+        requestBody: null,
+        responseBody: {
+          success: true,
+          data: { items: [], page: 0, size: 3, totalElements: 0, totalPages: 1 },
+          error: null,
+          timestamp: '',
+        },
+      })
+
+      const savedToggle = await taskStore.updateTask(1, { done: false })
+
+      expect(savedToggle).toBe(true)
+      expect(listPageSpy).toHaveBeenCalledWith(false, true, 'Spring', 0, 3, 'HIGH')
+      expect(taskStore.tasks).toEqual([])
+      expect(taskStore.totalElements).toBe(0)
+      expect(taskStore.totalPages).toBe(1)
+      expect(taskStore.lastExchange?.method).toBe('PATCH')
+      expect(taskStore.lastExchange?.requestId).toBe('patch-toggle-1')
+      expect(taskStore.history).toHaveLength(1)
+      expect(taskStore.error).toBe('')
+
+      // 2. Inline edit in LabConsole: PATCH succeeds & changes priority/title out of filter -> list syncs & inline edit closes
+      listPageSpy.mockClear()
+      taskStore.filter = 'open'
+      taskStore.priorityFilter = 'HIGH'
+      taskStore.keyword = 'Spring'
+      taskStore.tasks = [openTask]
+      taskStore.totalElements = 1
+      taskStore.totalPages = 1
+
+      const consoleWrapper = mount(LabConsole)
+      try {
+        await consoleWrapper.findAll('button').find(b => b.text().trim() === '编辑 (PATCH)')!.trigger('click')
+        await consoleWrapper.find('input[aria-label="编辑标题"]').setValue('改为普通标题')
+        await consoleWrapper.find('select[aria-label="编辑优先级"]').setValue('LOW')
+
+        const editedOutOfFilter = { ...openTask, title: '改为普通标题', priority: 'LOW' as const, version: 2 }
+        updateSpy.mockResolvedValueOnce({
+          method: 'PATCH',
+          url: '/api/tasks/1',
+          status: 200,
+          ok: true,
+          mode: 'live',
+          requestId: 'patch-inline-2',
+          durationMs: 10,
+          requestBody: { title: '改为普通标题', priority: 'LOW', version: 1 },
+          responseBody: { success: true, data: editedOutOfFilter, error: null, timestamp: '' },
+        })
+        listPageSpy.mockResolvedValueOnce({
+          method: 'GET',
+          url: '/api/tasks/page?page=0&size=3&done=false&priority=HIGH&keyword=Spring',
+          status: 200,
+          ok: true,
+          mode: 'live',
+          requestId: 'get-after-inline-2',
+          durationMs: 9,
+          requestBody: null,
+          responseBody: {
+            success: true,
+            data: { items: [], page: 0, size: 3, totalElements: 0, totalPages: 1 },
+            error: null,
+            timestamp: '',
+          },
+        })
+
+        await consoleWrapper.find('li.task-row form').trigger('submit')
+        await flushPromises()
+
+        expect(listPageSpy).toHaveBeenCalledWith(false, false, 'Spring', 0, 3, 'HIGH')
+        expect(consoleWrapper.find('input[aria-label="编辑标题"]').exists()).toBe(false)
+        expect(taskStore.tasks).toEqual([])
+        expect(taskStore.totalElements).toBe(0)
+        expect(taskStore.lastExchange?.requestId).toBe('patch-inline-2')
+
+        // 3. Inline edit PATCH succeeds, silent GET refresh fails -> still exits inline edit, keeps PATCH, shows recoverable prompt
+        listPageSpy.mockClear()
+        taskStore.filter = 'all'
+        taskStore.priorityFilter = 'ALL'
+        taskStore.keyword = ''
+        taskStore.tasks = [openTask]
+        taskStore.totalElements = 1
+        taskStore.totalPages = 1
+        await flushPromises()
+
+        await consoleWrapper.findAll('button').find(b => b.text().trim() === '编辑 (PATCH)')!.trigger('click')
+        await consoleWrapper.find('input[aria-label="编辑标题"]').setValue('保存成功但刷新失败')
+
+        updateSpy.mockResolvedValueOnce({
+          method: 'PATCH',
+          url: '/api/tasks/1',
+          status: 200,
+          ok: true,
+          mode: 'live',
+          requestId: 'patch-refresh-fail-3',
+          durationMs: 10,
+          requestBody: { title: '保存成功但刷新失败', priority: 'HIGH', version: 1 },
+          responseBody: { success: true, data: { ...openTask, title: '保存成功但刷新失败', version: 2 }, error: null, timestamp: '' },
+        })
+        listPageSpy.mockRejectedValueOnce(new Error('paged refresh network error'))
+
+        await consoleWrapper.find('li.task-row form').trigger('submit')
+        await flushPromises()
+
+        expect(consoleWrapper.find('input[aria-label="编辑标题"]').exists()).toBe(false)
+        expect(taskStore.lastExchange?.requestId).toBe('patch-refresh-fail-3')
+        expect(taskStore.history.filter(ex => ex.requestId === 'patch-refresh-fail-3')).toHaveLength(1)
+        expect(taskStore.error).toContain('任务已更新')
+        expect(taskStore.error).toContain('刷新列表 (GET)')
+
+        // 4. Genuine PATCH failure (400) keeps inline edit open with the user's edited input
+        listPageSpy.mockClear()
+        await consoleWrapper.findAll('button').find(b => b.text().trim() === '编辑 (PATCH)')!.trigger('click')
+        await consoleWrapper.find('input[aria-label="编辑标题"]').setValue('   ')
+
+        updateSpy.mockResolvedValueOnce({
+          method: 'PATCH',
+          url: '/api/tasks/1',
+          status: 400,
+          ok: false,
+          mode: 'live',
+          requestId: 'patch-400',
+          durationMs: 8,
+          requestBody: { title: '   ', priority: 'HIGH', version: 2 },
+          responseBody: { success: false, data: null, error: { code: 'VALIDATION_ERROR', message: '标题不能为空', fieldErrors: { title: '标题不能为空' } }, timestamp: '' },
+        })
+
+        await consoleWrapper.find('li.task-row form').trigger('submit')
+        await flushPromises()
+
+        expect(listPageSpy).not.toHaveBeenCalled()
+        expect(consoleWrapper.find('input[aria-label="编辑标题"]').exists()).toBe(true)
+        expect((consoleWrapper.find('input[aria-label="编辑标题"]').element as HTMLInputElement).value).toBe('   ')
+        expect(taskStore.error).toContain('标题不能为空')
+      } finally {
+        consoleWrapper.unmount()
+      }
+
+      // 5. 409 conflict in paged mode & non-paged update do NOT call listPage
+      listPageSpy.mockClear()
+      updateSpy.mockResolvedValueOnce({
+        method: 'PATCH',
+        url: '/api/tasks/1',
+        status: 409,
+        ok: false,
+        mode: 'live',
+        requestId: 'patch-409',
+        durationMs: 8,
+        requestBody: { done: true, version: -1 },
+        responseBody: { success: false, data: null, error: { code: 'CONFLICT', message: '数据已被其他请求修改，请刷新后重试', fieldErrors: {} }, timestamp: '' },
+      })
+      const saved409 = await taskStore.updateTask(1, { done: true, version: -1 })
+      expect(saved409).toBe(false)
+      expect(listPageSpy).not.toHaveBeenCalled()
+      expect(taskStore.lastExchange?.status).toBe(409)
+
+      taskStore.pagedMode = false
+      taskStore.tasks = [openTask]
+      updateSpy.mockResolvedValueOnce({
+        method: 'PATCH',
+        url: '/api/tasks/1',
+        status: 200,
+        ok: true,
+        mode: 'live',
+        requestId: 'patch-nonpaged',
+        durationMs: 8,
+        requestBody: { done: true, version: 1 },
+        responseBody: { success: true, data: { ...openTask, done: true, version: 2 }, error: null, timestamp: '' },
+      })
+      const savedNonPaged = await taskStore.updateTask(1, { done: true })
+      expect(savedNonPaged).toBe(true)
+      expect(listPageSpy).not.toHaveBeenCalled()
+      expect(taskStore.tasks[0].done).toBe(true)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
 })

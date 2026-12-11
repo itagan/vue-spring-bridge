@@ -70,8 +70,8 @@ function startEdit(task: Task) {
 
 async function saveEdit(id: number) {
   emit('clearInspected')
-  await store.updateTask(id, { title: editTitle.value, priority: editPriority.value })
-  if (!store.error) {
+  const saved = await store.updateTask(id, { title: editTitle.value, priority: editPriority.value })
+  if (saved) {
     editingId.value = null
   }
 }
