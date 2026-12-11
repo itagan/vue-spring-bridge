@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { debugPlaybook } from '@/data/guideMeta'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
@@ -23,6 +23,29 @@ const executionTrace = computed(() =>
   shownExchange.value ? buildExecutionTrace(shownExchange.value) : null,
 )
 const copiedCurl = ref(false)
+const curlCopyError = ref('')
+const manualCurlCommand = ref('')
+let copyResetTimer: ReturnType<typeof setTimeout> | null = null
+let copyAttemptSeq = 0
+
+function clearCurlFeedback() {
+  copyAttemptSeq += 1
+  if (copyResetTimer !== null) {
+    clearTimeout(copyResetTimer)
+    copyResetTimer = null
+  }
+  copiedCurl.value = false
+  curlCopyError.value = ''
+  manualCurlCommand.value = ''
+}
+
+watch(shownExchange, () => {
+  clearCurlFeedback()
+})
+
+onBeforeUnmount(() => {
+  clearCurlFeedback()
+})
 
 function formatJson(value: unknown): string {
   if (value === null || value === undefined) return '无正文'
@@ -30,14 +53,27 @@ function formatJson(value: unknown): string {
 }
 
 async function copyCurl() {
-  if (!shownExchange.value) return
-  const cmd = buildCurlCommand(shownExchange.value)
+  const targetExchange = shownExchange.value
+  if (!targetExchange) return
+  const cmd = buildCurlCommand(targetExchange)
+  clearCurlFeedback()
+  const attemptId = copyAttemptSeq
   try {
+    if (!navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+      throw new Error('Clipboard API unavailable')
+    }
     await navigator.clipboard.writeText(cmd)
+    if (attemptId !== copyAttemptSeq || shownExchange.value !== targetExchange) return
     copiedCurl.value = true
-    setTimeout(() => { copiedCurl.value = false }, 1500)
+    copyResetTimer = setTimeout(() => {
+      if (attemptId !== copyAttemptSeq) return
+      copiedCurl.value = false
+      copyResetTimer = null
+    }, 1500)
   } catch {
-    // Ignore clipboard errors in restricted environments
+    if (attemptId !== copyAttemptSeq || shownExchange.value !== targetExchange) return
+    curlCopyError.value = '无法自动写入剪贴板，请手动选中下方 curl 命令复制。'
+    manualCurlCommand.value = cmd
   }
 }
 </script>
@@ -69,6 +105,17 @@ async function copyCurl() {
           <button type="button" class="btn-ghost btn-curl" @click="copyCurl">
             {{ copiedCurl ? '✓ 已复制 curl' : '📋 复制 curl' }}
           </button>
+        </div>
+        <div v-if="curlCopyError" class="curl-copy-fallback">
+          <p class="curl-copy-status" role="alert">{{ curlCopyError }}</p>
+          <textarea
+            class="curl-manual-field"
+            :value="manualCurlCommand"
+            readonly
+            rows="2"
+            aria-label="可手动复制的 curl 命令"
+            @focus="($event.target as HTMLTextAreaElement).select()"
+          />
         </div>
         <div v-if="shownExchange.requestHeaders" class="header-preview">
           <span v-for="(val, key) in shownExchange.requestHeaders" :key="key">
@@ -182,6 +229,41 @@ async function copyCurl() {
 .btn-curl {
   font-size: 0.78rem;
   padding: 0.2rem 0.55rem;
+}
+
+.curl-copy-fallback {
+  margin: 0.35rem 0 0.45rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 8px;
+  border: 1px solid var(--warn-border);
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+  min-width: 0;
+  max-width: 100%;
+}
+
+.curl-copy-status {
+  margin: 0 0 0.4rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.curl-manual-field {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  resize: vertical;
+  padding: 0.45rem 0.6rem;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font: 0.78rem/1.45 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  overflow-wrap: anywhere;
+  word-break: break-all;
 }
 
 .header-preview {

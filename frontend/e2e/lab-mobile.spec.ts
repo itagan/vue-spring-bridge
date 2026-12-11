@@ -143,3 +143,55 @@ test('/lab JPA stage source focus distinguishes naive N+1, fetch-join, history r
   await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/common/DemoAuthFilter.java')
   await expect(activeLine).toContainText('SC_UNAUTHORIZED')
 })
+
+test('/lab curl copy failure shows accessible fallback, clears on history switch, and stays within 360px', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      value: {
+        writeText: () => Promise.reject(new Error('Clipboard permission denied')),
+      },
+      configurable: true,
+    })
+  })
+
+  await page.setViewportSize({ width: 360, height: 844 })
+  await page.goto('/#/lab')
+
+  const demoModeBtn = page.getByRole('button', { name: '浏览器模拟模式' })
+  await expect(demoModeBtn).toBeVisible()
+  await demoModeBtn.click()
+  await expect(demoModeBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.task-list .task-row').first()).toBeVisible()
+
+  // Trigger a second request with a longer URL/headers so we have multiple history items
+  await page.getByRole('button', { name: /JOIN FETCH 优化/ }).click()
+  await expect(page.getByText('JOIN FETCH 关联查询报告')).toBeVisible()
+
+  const copyCurlBtn = page.getByRole('button', { name: /复制 curl/ })
+  await copyCurlBtn.scrollIntoViewIfNeeded()
+  await copyCurlBtn.click()
+
+  const alertStatus = page.locator('.curl-copy-status')
+  await expect(alertStatus).toBeVisible()
+  await expect(alertStatus).toHaveAttribute('role', 'alert')
+  await expect(alertStatus).toContainText('无法自动写入剪贴板')
+
+  const manualField = page.getByRole('textbox', { name: '可手动复制的 curl 命令' })
+  await expect(manualField).toBeVisible()
+  await expect(manualField).toHaveAttribute('readonly', '')
+  await expect(manualField).toHaveValue(/curl -i -X GET "http:\/\/localhost:8080\/api\/tasks\/n-plus-one\?mode=fetch-join"/)
+
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }))
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.clientWidth)
+
+  // Switching to an earlier history entry clears the previous copy failure feedback
+  const earlierHistoryBtn = page.locator('.history-pill-btn', { hasText: 'GET /api/tasks ·' }).first()
+  await earlierHistoryBtn.scrollIntoViewIfNeeded()
+  await earlierHistoryBtn.click()
+
+  await expect(alertStatus).toHaveCount(0)
+  await expect(manualField).toHaveCount(0)
+})
