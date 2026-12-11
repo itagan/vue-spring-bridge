@@ -54,6 +54,14 @@ async function handleNPlusOne(mode: 'naive' | 'fetch-join') {
   await store.inspectNPlusOne(mode)
 }
 
+function setStatusFilter(next: 'all' | 'open' | 'done') {
+  if (store.pending) return
+  store.filter = next
+  store.page = 0
+  emit('clearInspected')
+  store.fetchTasks()
+}
+
 function startEdit(task: Task) {
   editingId.value = task.id
   editTitle.value = task.title
@@ -136,22 +144,25 @@ async function saveEdit(id: number) {
         <span>筛选：</span>
         <button
           type="button"
+          :disabled="store.pending"
           :aria-pressed="store.filter === 'all'"
-          @click="store.filter = 'all'; store.page = 0; emit('clearInspected'); store.fetchTasks()"
+          @click="setStatusFilter('all')"
         >
           全部
         </button>
         <button
           type="button"
+          :disabled="store.pending"
           :aria-pressed="store.filter === 'open'"
-          @click="store.filter = 'open'; store.page = 0; emit('clearInspected'); store.fetchTasks()"
+          @click="setStatusFilter('open')"
         >
           待完成
         </button>
         <button
           type="button"
+          :disabled="store.pending"
           :aria-pressed="store.filter === 'done'"
-          @click="store.filter = 'done'; store.page = 0; emit('clearInspected'); store.fetchTasks()"
+          @click="setStatusFilter('done')"
         >
           已完成
         </button>

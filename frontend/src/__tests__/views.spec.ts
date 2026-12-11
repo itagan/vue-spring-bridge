@@ -936,4 +936,138 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       vi.restoreAllMocks()
     }
   })
+
+  it('disables LabConsole status filter buttons while GET /api/tasks is pending and filters cleanly after release', async () => {
+    const router = makeTestRouter()
+    await router.push('/lab')
+    await router.isReady()
+
+    const taskStore = useTaskStore()
+    expect(taskStore.isPagesBuild).toBe(false)
+    expect(taskStore.useDemo).toBe(false)
+
+    let resolveInitialList!: (exchange: HttpExchange) => void
+    const delayedInitialList = new Promise<HttpExchange>((resolve) => {
+      resolveInitialList = resolve
+    })
+
+    const initialAllExchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'status-pending-1',
+      durationMs: 25,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: [
+          {
+            id: 401,
+            title: '待办状态任务',
+            done: false,
+            priority: 'HIGH',
+            version: 0,
+            createdAt: '2026-12-11T00:00:00Z',
+          },
+          {
+            id: 402,
+            title: '已完成状态任务',
+            done: true,
+            priority: 'MEDIUM',
+            version: 0,
+            createdAt: '2026-12-11T00:01:00Z',
+          },
+        ],
+        error: null,
+        timestamp: '2026-12-11T00:01:00Z',
+      },
+    }
+
+    const doneFilteredExchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks?done=true',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'status-done-2',
+      durationMs: 14,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: [
+          {
+            id: 402,
+            title: '已完成状态任务',
+            done: true,
+            priority: 'MEDIUM',
+            version: 0,
+            createdAt: '2026-12-11T00:01:00Z',
+          },
+        ],
+        error: null,
+        timestamp: '2026-12-11T00:02:00Z',
+      },
+    }
+
+    const listSpy = vi.spyOn(taskApi, 'list')
+    listSpy.mockImplementationOnce(() => delayedInitialList)
+    listSpy.mockResolvedValueOnce(doneFilteredExchange)
+
+    const wrapper = mount(LabView, {
+      global: { plugins: [router] },
+    })
+
+    try {
+      await flushPromises()
+
+      const allBtn = wrapper.findAll('button').find(b => b.text().trim() === '全部')!
+      const openBtn = wrapper.findAll('button').find(b => b.text().trim() === '待完成')!
+      const doneBtn = wrapper.findAll('button').find(b => b.text().trim() === '已完成')!
+
+      // While initial GET /api/tasks is pending, all three status buttons are disabled and clicking "已完成" has no effect
+      expect(taskStore.pending).toBe(true)
+      expect((allBtn.element as HTMLButtonElement).disabled).toBe(true)
+      expect((openBtn.element as HTMLButtonElement).disabled).toBe(true)
+      expect((doneBtn.element as HTMLButtonElement).disabled).toBe(true)
+      expect(allBtn.attributes('aria-pressed')).toBe('true')
+      expect(openBtn.attributes('aria-pressed')).toBe('false')
+      expect(doneBtn.attributes('aria-pressed')).toBe('false')
+
+      await doneBtn.trigger('click')
+      expect(taskStore.filter).toBe('all')
+      expect(allBtn.attributes('aria-pressed')).toBe('true')
+      expect(doneBtn.attributes('aria-pressed')).toBe('false')
+      expect(listSpy).toHaveBeenCalledTimes(1)
+
+      // Release the delayed initial GET /api/tasks: buttons become enabled and no extra request was sent
+      resolveInitialList(initialAllExchange)
+      await flushPromises()
+
+      expect(taskStore.pending).toBe(false)
+      expect((allBtn.element as HTMLButtonElement).disabled).toBe(false)
+      expect((openBtn.element as HTMLButtonElement).disabled).toBe(false)
+      expect((doneBtn.element as HTMLButtonElement).disabled).toBe(false)
+      expect(taskStore.lastExchange?.url).toBe('/api/tasks')
+      expect(listSpy).toHaveBeenCalledTimes(1)
+
+      // After release, clicking "已完成" sends GET /api/tasks?done=true and updates selection, exchange, and task list
+      await doneBtn.trigger('click')
+      await flushPromises()
+
+      expect(listSpy).toHaveBeenCalledTimes(2)
+      expect(listSpy).toHaveBeenLastCalledWith(false, true, '', undefined)
+      expect(taskStore.filter).toBe('done')
+      expect(doneBtn.attributes('aria-pressed')).toBe('true')
+      expect(allBtn.attributes('aria-pressed')).toBe('false')
+      expect(wrapper.find('.request-head-row .side-badge').text()).toContain('/api/tasks?done=true')
+      const renderedTitles = wrapper.findAll('.task-list .task-row').map(row => row.text())
+      expect(renderedTitles).toHaveLength(1)
+      expect(renderedTitles[0]).toContain('已完成状态任务')
+    } finally {
+      wrapper.unmount()
+      vi.restoreAllMocks()
+    }
+  })
 })
