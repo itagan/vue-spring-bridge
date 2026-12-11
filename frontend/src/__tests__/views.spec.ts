@@ -20,6 +20,7 @@ import CheatsheetView from '@/views/CheatsheetView.vue'
 import ContractGenView from '@/views/ContractGenView.vue'
 import EngineeringView from '@/views/EngineeringView.vue'
 import GuideView from '@/views/GuideView.vue'
+import LabView from '@/views/LabView.vue'
 import LearnView from '@/views/LearnView.vue'
 import PlaygroundView from '@/views/PlaygroundView.vue'
 import QuizView from '@/views/QuizView.vue'
@@ -437,6 +438,152 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       await flushPromises()
       expect(taskStore.nPlusOneReportMode).toBe('live')
       expect(consoleWrapper.text()).toContain('实测 SQL 次数（后端统计）')
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('blocks LabView mode switching while GET /api/tasks is pending and switches cleanly after release', async () => {
+    const router = makeTestRouter()
+    await router.push('/lab')
+    await router.isReady()
+
+    const taskStore = useTaskStore()
+    expect(taskStore.isPagesBuild).toBe(false)
+    expect(taskStore.useDemo).toBe(false)
+
+    let resolveDelayedLive!: (exchange: HttpExchange) => void
+    const delayedLivePromise = new Promise<HttpExchange>((resolve) => {
+      resolveDelayedLive = resolve
+    })
+
+    const liveInitialExchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks',
+      status: 200,
+      ok: true,
+      mode: 'live',
+      requestId: 'live-delayed-1',
+      durationMs: 42,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: [
+          {
+            id: 101,
+            title: '延迟返回的真实后端任务',
+            done: false,
+            priority: 'HIGH',
+            version: 0,
+            createdAt: '2026-12-10T00:00:00Z',
+          },
+        ],
+        error: null,
+        timestamp: '2026-12-10T00:00:00Z',
+      },
+    }
+
+    const liveSecondExchange: HttpExchange = {
+      ...liveInitialExchange,
+      requestId: 'live-switch-back-2',
+      responseBody: {
+        success: true,
+        data: [
+          {
+            id: 102,
+            title: '切回真实后端后的任务',
+            done: false,
+            priority: 'MEDIUM',
+            version: 0,
+            createdAt: '2026-12-10T00:01:00Z',
+          },
+        ],
+        error: null,
+        timestamp: '2026-12-10T00:01:00Z',
+      },
+    }
+
+    const demoExchange: HttpExchange = {
+      method: 'GET',
+      url: '/api/tasks',
+      status: 200,
+      ok: true,
+      mode: 'demo',
+      requestId: 'demo-after-release',
+      durationMs: 8,
+      requestBody: null,
+      responseBody: {
+        success: true,
+        data: [
+          {
+            id: 201,
+            title: '浏览器模拟任务',
+            done: false,
+            priority: 'LOW',
+            version: 0,
+            createdAt: '2026-12-10T00:02:00Z',
+          },
+        ],
+        error: null,
+        timestamp: '2026-12-10T00:02:00Z',
+      },
+    }
+
+    const listSpy = vi.spyOn(taskApi, 'list')
+    listSpy.mockImplementationOnce(() => delayedLivePromise)
+    listSpy.mockImplementation(async (useDemo) => (useDemo ? demoExchange : liveSecondExchange))
+
+    try {
+      const wrapper = mount(LabView, {
+        global: { plugins: [router] },
+      })
+      await flushPromises()
+
+      const liveBtn = wrapper.findAll('button').find(b => b.text().trim() === '真实 Spring Boot (8080)')!
+      const demoBtn = wrapper.findAll('button').find(b => b.text().trim() === '浏览器模拟模式')!
+
+      // While initial GET /api/tasks is pending, both buttons are disabled and clicking demo does not switch mode
+      expect(taskStore.pending).toBe(true)
+      expect((liveBtn.element as HTMLButtonElement).disabled).toBe(true)
+      expect((demoBtn.element as HTMLButtonElement).disabled).toBe(true)
+      expect(wrapper.find('#lab-pages-mode-note').exists()).toBe(false)
+
+      await demoBtn.trigger('click')
+      expect(taskStore.useDemo).toBe(false)
+      expect(listSpy).toHaveBeenCalledTimes(1)
+
+      // Release the delayed live response: real data stays in live mode and both buttons become enabled
+      resolveDelayedLive(liveInitialExchange)
+      await flushPromises()
+
+      expect(taskStore.pending).toBe(false)
+      expect(taskStore.useDemo).toBe(false)
+      expect(taskStore.lastExchange?.mode).toBe('live')
+      expect(taskStore.tasks.map(t => t.title)).toEqual(['延迟返回的真实后端任务'])
+      expect((liveBtn.element as HTMLButtonElement).disabled).toBe(false)
+      expect((demoBtn.element as HTMLButtonElement).disabled).toBe(false)
+
+      // After release, switching to browser simulation loads demo data
+      await demoBtn.trigger('click')
+      await flushPromises()
+
+      expect(taskStore.useDemo).toBe(true)
+      expect(demoBtn.attributes('aria-pressed')).toBe('true')
+      expect(liveBtn.attributes('aria-pressed')).toBe('false')
+      expect(taskStore.lastExchange?.mode).toBe('demo')
+      expect(taskStore.tasks.map(t => t.title)).toEqual(['浏览器模拟任务'])
+      expect(listSpy).toHaveBeenLastCalledWith(true, undefined, '', undefined)
+
+      // Switching back to real Spring Boot also works in local build
+      await liveBtn.trigger('click')
+      await flushPromises()
+
+      expect(taskStore.useDemo).toBe(false)
+      expect(liveBtn.attributes('aria-pressed')).toBe('true')
+      expect(demoBtn.attributes('aria-pressed')).toBe('false')
+      expect(taskStore.lastExchange?.mode).toBe('live')
+      expect(taskStore.tasks.map(t => t.title)).toEqual(['切回真实后端后的任务'])
+      expect(listSpy).toHaveBeenLastCalledWith(false, undefined, '', undefined)
     } finally {
       vi.restoreAllMocks()
     }

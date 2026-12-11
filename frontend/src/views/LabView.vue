@@ -86,6 +86,14 @@ watch(
   },
 )
 
+function switchMode(useDemo: boolean) {
+  if (store.pending) return
+  if (!useDemo && store.isPagesBuild) return
+  store.setDemoMode(useDemo)
+  inspectedExchange.value = null
+  store.fetchTasks()
+}
+
 onMounted(() => {
   if (!store.tasks.length) {
     store.fetchTasks()
@@ -110,17 +118,18 @@ onMounted(() => {
             </div>
             <button
               type="button"
-              :disabled="store.isPagesBuild"
+              :disabled="store.isPagesBuild || store.pending"
               :aria-describedby="store.isPagesBuild ? 'lab-pages-mode-note' : undefined"
               :aria-pressed="!store.useDemo"
-              @click="store.setDemoMode(false); inspectedExchange = null; store.fetchTasks()"
+              @click="switchMode(false)"
             >
               真实 Spring Boot (8080)
             </button>
             <button
               type="button"
+              :disabled="store.pending"
               :aria-pressed="store.useDemo"
-              @click="store.setDemoMode(true); inspectedExchange = null; store.fetchTasks()"
+              @click="switchMode(true)"
             >
               浏览器模拟模式
             </button>
