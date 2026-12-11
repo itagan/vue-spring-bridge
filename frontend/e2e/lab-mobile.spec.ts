@@ -195,3 +195,72 @@ test('/lab curl copy failure shows accessible fallback, clears on history switch
   await expect(alertStatus).toHaveCount(0)
   await expect(manualField).toHaveCount(0)
 })
+
+test('/lab history replay shows return-to-latest control, restores latest via keyboard without extra request, and fits 360px', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 844 })
+  await page.goto('/#/lab')
+
+  const demoModeBtn = page.getByRole('button', { name: '浏览器模拟模式' })
+  await expect(demoModeBtn).toBeVisible()
+  await demoModeBtn.click()
+  await expect(demoModeBtn).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.task-list .task-row').first()).toBeVisible()
+
+  await page.getByRole('button', { name: /N\+1 懒加载/ }).click()
+  await expect(page.getByText('JPA N+1 查询诊断报告')).toBeVisible()
+
+  await page.getByRole('button', { name: /JOIN FETCH 优化/ }).click()
+  await expect(page.getByText('JOIN FETCH 关联查询报告')).toBeVisible()
+
+  const stageGroup = page.getByRole('group', { name: '全栈请求链路阶段' })
+  const jpaStageBtn = stageGroup.getByRole('button', { name: /6\. JPA & H2 DB/ })
+  await jpaStageBtn.scrollIntoViewIfNeeded()
+  await jpaStageBtn.click()
+
+  const codeHeader = page.locator('.lab-code-wrap .code-box-header')
+  const requestBadge = page.locator('.request-head-row .side-badge')
+  const historyPills = page.locator('.history-pill-btn')
+  const historyCountBefore = await historyPills.count()
+  expect(historyCountBefore).toBeGreaterThanOrEqual(2)
+
+  // Replay older naive N+1 entry
+  const olderNaivePill = historyPills.filter({ hasText: '/api/tasks/n-plus-one?mode=naive' }).first()
+  await olderNaivePill.scrollIntoViewIfNeeded()
+  await olderNaivePill.click()
+
+  const replayBadge = page.locator('.history-replay-badge')
+  const returnLatestBtn = page.getByRole('button', { name: '返回最新请求' })
+  await expect(replayBadge).toBeVisible()
+  await expect(replayBadge).toHaveAttribute('role', 'status')
+  await expect(replayBadge).toContainText('正在回看历史请求')
+  await expect(returnLatestBtn).toBeVisible()
+  await expect(olderNaivePill).toHaveAttribute('aria-pressed', 'true')
+  await expect(historyPills.first()).toHaveAttribute('aria-pressed', 'false')
+  await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/task/TaskService.java')
+  await expect(requestBadge).toContainText('/api/tasks/n-plus-one?mode=naive')
+
+  const overflowDuringReplay = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }))
+  expect(overflowDuringReplay.scrollWidth).toBeLessThanOrEqual(overflowDuringReplay.clientWidth)
+
+  // Activate "返回最新请求" via keyboard (Enter)
+  await returnLatestBtn.focus()
+  await page.keyboard.press('Enter')
+
+  await expect(replayBadge).toHaveCount(0)
+  await expect(returnLatestBtn).toHaveCount(0)
+  await expect(historyPills).toHaveCount(historyCountBefore)
+  await expect(historyPills.first()).toHaveAttribute('aria-pressed', 'true')
+  await expect(olderNaivePill).toHaveAttribute('aria-pressed', 'false')
+  await expect(historyPills.first()).toBeFocused()
+  await expect(codeHeader).toContainText('backend/src/main/java/learn/bridge/task/TaskRepository.java')
+  await expect(requestBadge).toContainText('/api/tasks/n-plus-one?mode=fetch-join')
+
+  const overflowAfterReturn = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }))
+  expect(overflowAfterReturn.scrollWidth).toBeLessThanOrEqual(overflowAfterReturn.clientWidth)
+})

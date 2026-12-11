@@ -740,4 +740,79 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       vi.restoreAllMocks()
     }
   })
+
+  it('allows replaying older Lab history and returning to latest without extra requests while restoring focus', async () => {
+    const router = makeTestRouter()
+    await router.push('/lab')
+    await router.isReady()
+
+    const taskStore = useTaskStore()
+    taskStore.setDemoMode(true)
+
+    // Deterministically complete initial task load and two distinct history entries before mounting LabView
+    await taskStore.fetchTasks()
+    await taskStore.inspectNPlusOne('naive')
+    await taskStore.inspectNPlusOne('fetch-join')
+    expect(taskStore.pending).toBe(false)
+
+    const wrapper = mount(LabView, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+
+    try {
+      await flushPromises()
+
+      // Switch to stage 6 (JPA & H2 DB) so source focus reflects the inspected exchange
+      const jpaStageBtn = wrapper.findAll('button').find(b => b.text().includes('6. JPA & H2 DB'))!
+      await jpaStageBtn.trigger('click')
+      await flushPromises()
+
+      const historyCountBefore = taskStore.history.length
+      expect(historyCountBefore).toBeGreaterThanOrEqual(2)
+      expect(wrapper.find('.history-replay-badge').exists()).toBe(false)
+      expect(wrapper.find('button.btn-return-latest').exists()).toBe(false)
+
+      const listSpy = vi.spyOn(taskApi, 'list')
+      const nPlusOneSpy = vi.spyOn(taskApi, 'inspectNPlusOne')
+
+      // Select the older naive N+1 entry
+      const historyBtns = () => wrapper.findAll('button.history-pill-btn')
+      const olderNaiveBtn = historyBtns().find(b => b.text().includes('/api/tasks/n-plus-one?mode=naive'))!
+      await olderNaiveBtn.trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.history-replay-badge').exists()).toBe(true)
+      expect(wrapper.find('.history-replay-badge').attributes('role')).toBe('status')
+      expect(wrapper.find('.history-replay-badge').text()).toContain('正在回看历史请求')
+      expect(wrapper.find('button.btn-return-latest').exists()).toBe(true)
+
+      expect(olderNaiveBtn.attributes('aria-pressed')).toBe('true')
+      expect(historyBtns()[0].attributes('aria-pressed')).toBe('false')
+      expect(wrapper.find('.lab-code-wrap .code-box-header').text()).toContain('TaskService.java')
+      expect(wrapper.find('.request-head-row .side-badge').text()).toContain('/api/tasks/n-plus-one?mode=naive')
+
+      // Click "返回最新请求" -> returns to fetch-join without extra requests or new history entries, and focuses latest pill
+      const returnBtn = wrapper.find('button.btn-return-latest')
+      ;(returnBtn.element as HTMLButtonElement).focus()
+      await returnBtn.trigger('click')
+      await flushPromises()
+
+      expect(wrapper.find('.history-replay-badge').exists()).toBe(false)
+      expect(wrapper.find('button.btn-return-latest').exists()).toBe(false)
+      expect(taskStore.history.length).toBe(historyCountBefore)
+      expect(listSpy).not.toHaveBeenCalled()
+      expect(nPlusOneSpy).not.toHaveBeenCalled()
+
+      const latestBtn = historyBtns()[0]
+      expect(latestBtn.attributes('aria-pressed')).toBe('true')
+      expect(olderNaiveBtn.attributes('aria-pressed')).toBe('false')
+      expect(document.activeElement).toBe(latestBtn.element)
+      expect(wrapper.find('.lab-code-wrap .code-box-header').text()).toContain('TaskRepository.java')
+      expect(wrapper.find('.request-head-row .side-badge').text()).toContain('/api/tasks/n-plus-one?mode=fetch-join')
+    } finally {
+      wrapper.unmount()
+      vi.restoreAllMocks()
+    }
+  })
 })

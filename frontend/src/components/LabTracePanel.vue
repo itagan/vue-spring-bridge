@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch, type ComponentPublicInstance } from 'vue'
 import { debugPlaybook } from '@/data/guideMeta'
 import { useLearningStore } from '@/stores/useLearningStore'
 import { useTaskStore } from '@/stores/useTaskStore'
@@ -13,15 +13,40 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   inspect: [exchange: HttpExchange]
+  clearInspected: []
 }>()
 
 const store = useTaskStore()
 const learning = useLearningStore()
 
 const shownExchange = computed(() => props.inspectedExchange ?? store.lastExchange)
+const isViewingHistory = computed(
+  () => Boolean(props.inspectedExchange && store.lastExchange && props.inspectedExchange !== store.lastExchange),
+)
 const executionTrace = computed(() =>
   shownExchange.value ? buildExecutionTrace(shownExchange.value) : null,
 )
+const historyBtnRefs = ref<Array<HTMLButtonElement | null>>([])
+
+function setHistoryBtnRef(el: Element | ComponentPublicInstance | null, idx: number) {
+  historyBtnRefs.value[idx] = el instanceof HTMLButtonElement ? el : null
+}
+
+function selectHistoryItem(item: HttpExchange) {
+  if (item === store.lastExchange) {
+    emit('clearInspected')
+    return
+  }
+  emit('inspect', item)
+}
+
+async function returnToLatest() {
+  emit('clearInspected')
+  await nextTick()
+  const latestIdx = store.history.findIndex(item => item === store.lastExchange)
+  const targetIdx = latestIdx >= 0 ? latestIdx : 0
+  historyBtnRefs.value[targetIdx]?.focus()
+}
 const copiedCurl = ref(false)
 const curlCopyError = ref('')
 const manualCurlCommand = ref('')
@@ -81,15 +106,30 @@ async function copyCurl() {
 <template>
   <div>
     <div v-if="store.history.length" style="margin-top: 1.1rem;">
-      <div class="sidebar-group-title" style="margin-top: 0;">最近请求历史（点击可回看报文）</div>
+      <div class="history-head-row">
+        <div class="sidebar-group-title" style="margin: 0;">最近请求历史（点击可回看报文）</div>
+        <div v-if="isViewingHistory" class="history-replay-bar">
+          <span class="history-replay-badge" role="status">
+            正在回看历史请求（{{ shownExchange?.method }} {{ shownExchange?.url }}）
+          </span>
+          <button
+            type="button"
+            class="btn-return-latest"
+            @click="returnToLatest"
+          >
+            返回最新请求
+          </button>
+        </div>
+      </div>
       <div class="pill-group">
         <button
           v-for="(item, idx) in store.history"
           :key="item.requestId + '-' + idx"
+          :ref="(el) => setHistoryBtnRef(el, idx)"
           type="button"
           class="history-pill-btn"
           :aria-pressed="shownExchange === item"
-          @click="emit('inspect', item)"
+          @click="selectHistoryItem(item)"
         >
           {{ item.method }} {{ item.url }} · {{ item.status }} ({{ item.durationMs }}ms)
         </button>
@@ -197,6 +237,47 @@ async function copyCurl() {
 </template>
 
 <style scoped>
+.history-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.4rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.history-replay-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.history-replay-badge {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  color: var(--warn-ink);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.btn-return-latest {
+  font-size: 0.8rem;
+  padding: 0.24rem 0.6rem;
+  border-color: var(--green-border);
+  background: var(--green-soft);
+  color: var(--green);
+  font-weight: 600;
+}
+
 .history-pill-btn {
   max-width: 100%;
   overflow-wrap: anywhere;
