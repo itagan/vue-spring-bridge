@@ -182,7 +182,11 @@ onMounted(() => {
 
     <section class="card lab-card" aria-label="实时请求控制台">
       <LabConsole @clear-inspected="inspectedExchange = null" />
-      <LabTracePanel :inspected-exchange="inspectedExchange" @inspect="inspectedExchange = $event" />
+      <LabTracePanel
+        :inspected-exchange="inspectedExchange"
+        @inspect="inspectedExchange = $event"
+        @clear-inspected="inspectedExchange = null"
+      />
     </section>
   </div>
 </template>
