@@ -2300,4 +2300,106 @@ describe('Page-level views (Learn / Cheatsheet / Engineering / Quiz / Syntax)', 
       wrapper.unmount()
     }
   })
+
+  it('resumes each track lesson when switching direction on /learn, preserves direct links, avoids redirecting on other pages, and survives reload', async () => {
+    const router = makeTestRouter()
+    await router.push('/learn/fe-1-3')
+    await router.isReady()
+
+    let wrapper = mount(App, {
+      attachTo: document.body,
+      global: { plugins: [router] },
+    })
+
+    try {
+      await flushPromises()
+      const store = useLearningStore()
+      const getFeToBeBtn = () => wrapper.findAll('button.dir-seg-btn').find(b => b.text().trim() === '前端 → 后端')!
+      const getBeToFeBtn = () => wrapper.findAll('button.dir-seg-btn').find(b => b.text().trim() === '后端 → 前端')!
+
+      // 1. No prior java-to-vue record: switching from /learn/fe-1-3 falls back to be-1-1 and syncs URL
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-3')
+      expect(store.direction).toBe('vue-to-java')
+      expect(store.lastLessonByDir['vue-to-java']).toBe('fe-1-3')
+
+      await getBeToFeBtn().trigger('click')
+      await flushPromises()
+      expect(store.direction).toBe('java-to-vue')
+      expect(router.currentRoute.value.params.lessonId).toBe('be-1-1')
+      expect(store.lastLessonByDir['java-to-vue']).toBe('be-1-1')
+      expect(store.lastLessonByDir['vue-to-java']).toBe('fe-1-3')
+
+      // 2. Direct links set each track's resume position; bidirectional topbar switching preserves both
+      await router.push('/learn/be-2-1')
+      await flushPromises()
+      expect(store.direction).toBe('java-to-vue')
+      expect(router.currentRoute.value.params.lessonId).toBe('be-2-1')
+      expect(store.lastLessonByDir['java-to-vue']).toBe('be-2-1')
+
+      await router.push('/learn/fe-1-3')
+      await flushPromises()
+      expect(store.direction).toBe('vue-to-java')
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-3')
+
+      await getBeToFeBtn().trigger('click')
+      await flushPromises()
+      expect(store.direction).toBe('java-to-vue')
+      expect(router.currentRoute.value.params.lessonId).toBe('be-2-1')
+      expect(store.lastLessonByDir['java-to-vue']).toBe('be-2-1')
+
+      // 3. Repeatedly clicking the already-active direction does not alter the current lesson
+      await getBeToFeBtn().trigger('click')
+      await flushPromises()
+      expect(store.direction).toBe('java-to-vue')
+      expect(router.currentRoute.value.params.lessonId).toBe('be-2-1')
+
+      await getFeToBeBtn().trigger('click')
+      await flushPromises()
+      expect(store.direction).toBe('vue-to-java')
+      expect(router.currentRoute.value.params.lessonId).toBe('fe-1-3')
+
+      // 4. Direct share link to another be-* lesson still opens that exact lesson and switches direction
+      await router.push('/learn/be-1-2')
+      await flushPromises()
+      expect(store.direction).toBe('java-to-vue')
+      expect(router.currentRoute.value.params.lessonId).toBe('be-1-2')
+      expect(store.lastLessonByDir['java-to-vue']).toBe('be-1-2')
+
+      // 5. Switching direction on non-/learn routes does not redirect to /learn
+      await router.push('/start')
+      await flushPromises()
+      await getFeToBeBtn().trigger('click')
+      await flushPromises()
+      expect(store.direction).toBe('vue-to-java')
+      expect(router.currentRoute.value.path).toBe('/start')
+
+      await getBeToFeBtn().trigger('click')
+      await flushPromises()
+      expect(store.direction).toBe('java-to-vue')
+      expect(router.currentRoute.value.path).toBe('/start')
+
+      // 6. Simulated page reload restores persisted per-direction resume positions
+      wrapper.unmount()
+      setActivePinia(createPinia())
+      const reloadedRouter = makeTestRouter()
+      await reloadedRouter.push('/learn/be-1-2')
+      await reloadedRouter.isReady()
+
+      wrapper = mount(App, {
+        attachTo: document.body,
+        global: { plugins: [reloadedRouter] },
+      })
+      await flushPromises()
+
+      await getFeToBeBtn().trigger('click')
+      await flushPromises()
+      expect(reloadedRouter.currentRoute.value.params.lessonId).toBe('fe-1-3')
+
+      await getBeToFeBtn().trigger('click')
+      await flushPromises()
+      expect(reloadedRouter.currentRoute.value.params.lessonId).toBe('be-1-2')
+    } finally {
+      wrapper.unmount()
+    }
+  })
 })

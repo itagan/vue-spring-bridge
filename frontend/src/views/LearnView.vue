@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { findLessonById, getTrack, tracks } from '@/data/curriculum'
+import { findLessonById, flattenLessons, getTrack, tracks } from '@/data/curriculum'
 import { stackComparisons } from '@/data/stackComparisons'
 import { syntaxTopics } from '@/data/syntaxTopics'
 import { useLearningStore } from '@/stores/useLearningStore'
@@ -36,7 +36,11 @@ watch(
 const activeTrack = computed(() => getTrack(learning.direction))
 
 const resolved = computed(() => {
-  const targetId = paramLessonId.value ?? learning.trackProgress.resumeLesson.id
+  const id = paramLessonId.value
+  const belongsToActiveTrack = id
+    ? flattenLessons(learning.direction).some(item => item.lesson.id === id)
+    : false
+  const targetId = belongsToActiveTrack ? id : learning.trackProgress.resumeLesson.id
   return findLessonById(learning.direction, targetId)
 })
 
